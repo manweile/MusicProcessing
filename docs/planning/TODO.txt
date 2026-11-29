@@ -49,7 +49,7 @@ DOXYGEN:
     ie what is doxygen vs python definitions of public, private, protected, etc
     a) see audio_normalization.py for class example
     b) see commands.py for module example
-  TODO
+  IN PROGRESS
 
   4) update workflow markdown for changes
     a) added optional target input to both playlist updating functions
@@ -83,7 +83,7 @@ DOXYGEN:
   6) update Ubuntu Doxygen and Graphviz to match Windows
     a) doxygen -> 1.18, Graphviz ->?
   TODO
-TODO
+IN PROGRESS
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -199,7 +199,7 @@ CI/CD:
   3) consider splitting python-app.yml
     a) getting complex in re handling remote Github Ci vs Github Local Actions
     b) might be better off to have 1 GLA guard that calls a dedicated to GLA workflow
-  TODO
+  IN PROGRESS
 
   4) check if Ubuntu docker engine needs an update
     a) updated on Windows Nov 28th to version 4.100.1, docker engine at 29.9.3
@@ -374,11 +374,6 @@ GUI:
   12) Add color to each function action sub panel border.
     a) wil be temp until GUI layout complete
     b) makes it easier to visualize layouts
-  TODO
-
-  13) programmatically figure out monitor resolution
-    a) use it to size app frame
-    b) divide it in half to set splitter sash
   TODO
 
   14) exception handling & logging in task_runner

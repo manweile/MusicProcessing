@@ -449,3 +449,8 @@ DISPOSED:
     b) test very basic gui functionality; existing test suite handles the models
     c) update testing.md
   COMPLETED
+
+  51) programmatically figure out monitor resolution
+    a) use it to size app frame
+    b) divide it in half to set splitter sash
+  COMPLETED
