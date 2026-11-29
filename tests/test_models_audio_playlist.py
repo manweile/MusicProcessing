@@ -15,6 +15,7 @@
 
 # Standard Modules
 import os                                                   # for test fixture path operations
+import tempfile                                             # for temporary directory structures
 import unittest                                             # for direct test-suite execution
 from unittest import TestCase                               # for test-case assertions and lifecycle hooks
 from unittest.mock import patch                             # for warning-log interception
@@ -100,7 +101,6 @@ class TestAudioPlaylist(TestCase):
         self.assertEqual(cm.exception.message, f"PlaylistError no file delimiter in {line}")
 
 
-
     def test_get_audio_name_m4a(self):
         '''
         @brief Test M4A audio-name parsing from an EXTINF line.
@@ -178,6 +178,44 @@ class TestAudioPlaylist(TestCase):
         expected_inf = []
 
         with open(self.generated_m3u, "r") as generated_file, open(self.expected_m3u, "r") as expected_file:
+            for generated_line, expected_line in zip(generated_file, expected_file):
+                if "#EXTINF:0," in generated_line:
+                    generated_inf.append(generated_line)
+                if "#EXTINF:0," in expected_line:
+                    expected_inf.append(expected_line)
+
+        self.assertEqual(generated_inf, expected_inf, "List contents should be equal")
+
+
+    def test_update_playlist_with_target(self):
+        '''
+        @brief Test playlist path updates with a specified target directory.
+
+        @details Verifies existing audio paths are written to the target directory and missing audio paths produce warnings.
+
+        @test Happy path.
+
+        @param self {TestAudioPlaylist} The instance of the test class.
+        '''
+
+        # create temp tld and add it to post cleanup
+        temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-unittest--")
+        self.addCleanup(temp_dir.cleanup)
+
+        # create temp target directory inside the temp tld
+        temp_target = os.path.join(temp_dir.name, "Finalized")
+        os.makedirs(temp_target, exist_ok=True)
+
+        playlist.update_playlist(TEST_M3U, target=temp_target)
+
+        updated_m3u = os.path.join(temp_target, "test.m3u")
+        m3u_exists = os.path.exists(updated_m3u)
+        self.assertTrue(m3u_exists)
+
+        generated_inf = []
+        expected_inf = []
+
+        with open(updated_m3u, "r") as generated_file, open(self.expected_m3u, "r") as expected_file:
             for generated_line, expected_line in zip(generated_file, expected_file):
                 if "#EXTINF:0," in generated_line:
                     generated_inf.append(generated_line)

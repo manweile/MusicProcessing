@@ -1,15 +1,15 @@
 from Test Result terminal:
 ----------------------------------------------------------------------
-Ran 173 tests in 188.128s
+Ran 174 tests in 200.128s
 
 OK
 Finished running tests!
 
 from Test Explorer UI:
-185/185
+186/186
 
 There 4 test suites with sub tests, for total of 12
-Thats why test UI says 185 tests, but test results terminal says 173
+Thats why test UI says 186 tests, but test results terminal says 174
 
 3 in TestAudioArt.test_unpack_asf_image_malformed_data:
   image payload is truncated

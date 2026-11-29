@@ -50,6 +50,14 @@ DOXYGEN:
     a) see audio_normalization.py for class example
     b) see commands.py for module example
   TODO
+
+  4) update workflow markdown for changes
+    a) added optional target input to both playlist updating functions
+    b) need to say which functions are CLI only, GUI only, or CLI & GUI
+      i) note that explicit single file ebu, peak and rms are only available under CLI
+    c) should add GUI instructions to workflow as well
+    d)
+  TODO
 TODO
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -166,6 +174,16 @@ CI/CD:
   3) consider splitting python-app.yml
     a) getting complex in re handling remote Github Ci vs Github Local Actions
     b) might be better off to have 1 GLA guard that calls a dedicated to GLA workflow
+  TODO
+
+  4) check if Ubuntu docker engine needs an update
+    a) updated on Windows Nov 28th to version 4.100.1, docker engine at 29.9.3
+    b) Ubuntu is at docker engine 29.9.0, Docker Desktop not installed (don't need it on Ubuntu)
+  TODO
+
+  5) update act
+    a) suggested 0.2.99 on Windows, currently at 0.2.97
+    b) Ubuntu is at 0.2.82
   TODO
 TODO
 

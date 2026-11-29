@@ -121,12 +121,12 @@ class AudioPlaylist():
             return audio
 
 
-    def update_playlist(self, input_m3u: str) -> None:
+    def update_playlist(self, input_m3u: str, target: str = None):
         '''
         @brief Updates an old playlist relative pathing.
 
         @details Updates relative paths in an M3U playlist.<br>
-        Creates the updated playlist in the generated-files directory.<br>
+        Creates the updated playlist in the generated-files directory or target directory.<br>
         Uses the playlist directory as the search root for referenced audio files.<br>
         Expects the updated playlist to be moved to the music top level directory.
 
@@ -136,10 +136,11 @@ class AudioPlaylist():
         So a proper relative path will be artist/album/title.mp3
         @param self {AudioPlaylist} The instance of the class.
         @param input_m3u {str} The full file path to playlist needing conversion.
-        @return {None} This function does not return any value.
+        @param target {str} The optional target directory for exported files.
 
-        @exception OSError A system related error occurred.
-        @exception Exception A common baseclass exception to handle unforeseen errors.
+        @exception os_error {OSError} A system related error occurred.
+        @exception p_error {PlaylistError} A playlist related error occurred.
+        @exception e_error {Exception} A common baseclass exception to handle unforeseen errors.
         '''
 
         extheader = "#EXTM3U"
@@ -155,8 +156,22 @@ class AudioPlaylist():
 
             playlist_dir = os.path.dirname(input_m3u)
 
-            # new m3u file gets created in generated files directory so can later be move to correct tld
-            export_path = GENERATED_PATH
+            # determine export directory
+            if target:
+                # if target exists and is not a directory we have a problem
+                if os.path.exists(target) and not os.path.isdir(target):
+                    logger.error(f"PlaylistError target {target} is not a directory", exc_info=True)
+                    raise PlaylistError(f"PlaylistError target {target} is not a directory")
+
+                # likewise if the target is the same as the input file's parent directory
+                if Path(target) == Path(playlist_dir):
+                    logger.error(f"PlaylistError target {target} is the same as the input file's parent directory", exc_info=True)
+                    raise PlaylistError(f"PlaylistError target {target} is the same as the input file's parent directory")
+
+                export_path = target
+            else:
+                export_path = GENERATED_PATH
+
             input_basename = os.path.basename(input_m3u)
             export_m3u = os.path.join(export_path, input_basename)
 
@@ -200,7 +215,7 @@ class AudioPlaylist():
             logger.info(f"Updated {input_basename}\n")
 
 
-    def update_walk(self, tld_path: str) -> None:
+    def update_walk(self, tld_path: str, target: str = None):
         '''
         @brief Updates playlists relative pathing.
 
@@ -209,9 +224,9 @@ class AudioPlaylist():
         @param self {AudioPlaylist} The instance of the class.
         @param tld_path {str} The top level directory where playlist and music files are located.<br>
         The start path must be a valid top-level directory containing artist folders, and only a tld.
-        @return {None} This function does not return any value.
+        @param target {str} Optional, the target directory for exported files. Defaults to None.
 
-        @exception Exception A common baseclass exception to handle unforeseen errors.
+        @exception e_error {Exception} A common baseclass exception to handle unforeseen errors.
         '''
 
         try:
@@ -226,7 +241,7 @@ class AudioPlaylist():
                         continue
 
                     input_file_path = os.path.join(dir_path, file)
-                    self.update_playlist(input_file_path)
+                    self.update_playlist(input_file_path, target)
 
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} updating m3u files in tld_path: {tld_path}", stack_info=True)

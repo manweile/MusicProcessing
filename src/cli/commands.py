@@ -406,7 +406,7 @@ def update_genres(tld_path: str, csv_path: str):
     metadata.update_genres(tld_path, csv_path)
 
 
-def update_playlist(input_m3u: str):
+def update_playlist(input_m3u: str, target: str = None):
     '''
     @brief Updates playlist-relative paths.
 
@@ -414,21 +414,23 @@ def update_playlist(input_m3u: str):
     Assumes the playlist is in the top-level directory containing its referenced audio files.
 
     @param input_m3u {str} The path to the playlist file.
+    @param target {str} The optional target directory for exported files.
     '''
 
-    playlist.update_playlist(input_m3u)
+    playlist.update_playlist(input_m3u, target)
 
 
-def update_walk(tld_path: str):
+def update_walk(tld_path: str, target: str = None):
     '''
     @brief Updates playlist-relative paths in a directory.
 
     @details Updates paths in all playlist files under the specified directory.
 
     @param tld_path {str} The top-level directory containing playlists.
+    @param target {str} The optional target directory for exported files.
     '''
 
-    playlist.update_walk(tld_path)
+    playlist.update_walk(tld_path, target)
 ## @}
 
 

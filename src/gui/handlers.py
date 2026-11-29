@@ -559,9 +559,7 @@ class EventHandlers:
             # get the normalization type from the GUI
             norm_type = self.mainFrame.levelAudioChoice.GetStringSelection().lower()
 
-            # callback = self.mainFrame.show_generated_files
-            # self.mainFrame.taskRunner.run_task(self.normalization.level_normalize_walk, tld, norm_type, on_success=callback)
-            self.mainFrame.taskRunner.run_task(self.normalization.level_normalize_walk, tld, norm_type)
+            self.mainFrame.taskRunner.run_task(self.normalization.level_normalize_walk, tld, norm_type, dest)
 
         except Exception as e_error:
             wx.MessageBox(f"An error occurred: {e_error}", "Error", wx.ICON_ERROR)
@@ -626,15 +624,24 @@ class EventHandlers:
 
         try:
             # get the top-level directory from the GUI and validate it before updating a directory walk
-            tld = self.mainFrame.playlistUpdatePath.GetValue().strip()
+            tld = self.mainFrame.updatePlaylistSrcPath.GetValue().strip()
 
             # not a valid directory, return early
             if not self._validate_dir(tld):
                 return
 
-            # callback = self.mainFrame._show_generated_playlist_dialog
-            # self.mainFrame.taskRunner.run_task(self.playlist.update_walk, tld, on_success=callback)
-            self.mainFrame.taskRunner.run_task(self.playlist.update_walk, tld)
+            # get the optional target path from the GUI and validate it if provided
+            dest = self.mainFrame.updatePlaylistDestPath.GetValue().strip()
+
+            # not a valid directory, return early
+            if dest and not self._validate_dir(dest):
+                return
+
+            # handle empty destination path by setting it to None
+            if dest == "":
+                dest = None
+
+            self.mainFrame.taskRunner.run_task(self.playlist.update_walk, tld, dest)
 
         except Exception as e_error:
             wx.MessageBox(f"An error occurred: {e_error}", "Error", wx.ICON_ERROR)
@@ -655,15 +662,24 @@ class EventHandlers:
 
         try:
             # get the M3U file path from the GUI and validate it before updating the playlist
-            m3u_file = self.mainFrame.updatePlaylistFilePath.GetValue().strip()
+            m3u_file = self.mainFrame.updatePlaylistFileSrcPath.GetValue().strip()
 
             # not a valid file, return early
             if not self._validate_file(m3u_file):
                 return
 
-            # callback = self.mainFrame._show_generated_playlist_dialog
-            # self.mainFrame.taskRunner.run_task(self.playlist.update_playlist, m3u_file, on_success=callback)
-            self.mainFrame.taskRunner.run_task(self.playlist.update_playlist, m3u_file)
+            # get the optional target path from the GUI and validate it if provided
+            dest = self.mainFrame.updatePlaylistDestPath.GetValue().strip()
+
+            # not a valid directory, return early
+            if dest and not self._validate_dir(dest):
+                return
+
+            # handle empty destination path by setting it to None
+            if dest == "":
+                dest = None
+
+            self.mainFrame.taskRunner.run_task(self.playlist.update_playlist, m3u_file, dest)
 
         except Exception as e_error:
             wx.MessageBox(f"An error occurred: {e_error}", "Error", wx.ICON_ERROR)
@@ -718,6 +734,8 @@ class EventHandlers:
         try:
             # get the top-level directory and validate it before removing albums
             tld = self.mainFrame.removeAlbumsWalkTld.GetValue().strip()
+
+            # not a valid directory, return early
             if not self._validate_dir(tld):
                 return
 
@@ -742,6 +760,8 @@ class EventHandlers:
         try:
             # get the top-level directory and validate it before removing files from the set list
             tld = self.mainFrame.removeListPath.GetValue().strip()
+
+            # not a valid directory, return early
             if not self._validate_dir(tld):
                 return
 

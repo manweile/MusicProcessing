@@ -1,3 +1,5 @@
+<!-- markdownlint-disable MD033 -->
+
 # Milestone 7.1e: GUI Functional-Test Baseline
 
 This plan is part of the [MVC refactoring plan](mvc.plan.prompt.md), Milestone 7.

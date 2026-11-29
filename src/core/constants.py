@@ -33,6 +33,11 @@ ASF_TYPE = "ASF"
 # @details Identifies audio files during filesystem processing.
 AUDIO_EXTS = [".mp3", ".m4a", ".wma", ".flac"]
 
+## @var AUDIO_WILDCARD
+# @brief wxPython file dialog wildcard string for audio files.
+# @details Formats audio extensions for use with wx.FileDialog in the format "Audio files (*.ext1;*.ext2;...)|*.ext1;*.ext2;..."
+AUDIO_WILDCARD = "Audio files (*.mp3;*.m4a;*.wma;*.flac)|*.mp3;*.m4a;*.wma;*.flac"
+
 ## @var AUDIO_FILES
 # @brief Supported Mutagen audio file types.
 # @details Identifies the Mutagen class names handled by the project.
@@ -73,6 +78,26 @@ FOLDER_ART = "Folder.jpg"
 # @details Defines the EBU R128 normalization target recommended for streaming.
 ILT = "-16.0"
 
+## @var LEVEL_EBU
+# @brief EBU loudness level type.
+# @details Identifies the EBU R128 loudness normalization type.
+LEVEL_EBU = "ebu"
+
+## @var LEVEL_PEAK
+# @brief Peak loudness level type.
+# @details Identifies the peak loudness normalization type.
+LEVEL_PEAK = "peak"
+
+## @var LEVEL_RMS
+# @brief RMS loudness level type.
+# @details Identifies the RMS loudness normalization type.
+LEVEL_RMS = "rms"
+
+## @var LEVEL_TYPES
+# @brief Supported loudness level types.
+# @details Identifies the different loudness normalization types handled by the project.
+LEVEL_TYPES = ["ebu", "peak", "rms"]
+
 ## @var LOG_DIR
 # @brief Log output directory name.
 # @details Identifies the directory used for generated log files.
@@ -103,13 +128,11 @@ M4A_EXT = ".m4a"
 # @details Identifies MP3 files independently of the supported-extension list.
 MP3_EXT = ".mp3"
 
-# @todo single use in audio_metadata.py
 ## @var MP3_TYPE
 # @brief MP3 Mutagen audio file type.
 # @details Identifies the Mutagen class name for MP3 files.
 MP3_TYPE = "MP3"
 
-# @todo single use in audio_metadata.py
 ## @var MP4_TYPE
 # @brief MP4 Mutagen audio file type.
 # @details Identifies the Mutagen class name for MP4 files.
@@ -129,6 +152,11 @@ PLAYLIST_EXTS = [".m3u"]
 # @brief Supported playlist file types.
 # @details Identifies the supported playlist formats.
 PLAYLIST_TYPES = ["m3u"]
+
+## @var PLAYLIST_WILDCARD
+# @brief Playlist file wildcard pattern.
+# @details Identifies the wildcard pattern used for browsing playlist files
+PLAYLIST_WILDCARD = "Playlist files (*.m3u)|*.m3u"
 
 ## @var RESULT_DIR
 # @brief Result output directory name.
@@ -164,6 +192,7 @@ __all__ = [
     "ASF_TYPE",
     "AUDIO_EXTS",
     "AUDIO_FILES",
+    "AUDIO_WILDCARD",
     "CSV_DIR",
     "CSV_EXT",
     "ERROR_LOG_FORMAT",
@@ -171,6 +200,10 @@ __all__ = [
     "FLAC_TYPE",
     "FOLDER_ART",
     "ILT",
+    "LEVEL_EBU",
+    "LEVEL_PEAK",
+    "LEVEL_RMS",
+    "LEVEL_TYPES",
     "LOG_DIR",
     "LOG_EXT",
     "LRA",
@@ -182,6 +215,7 @@ __all__ = [
     "MUSIC_TLD",
     "PLAYLIST_EXTS",
     "PLAYLIST_TYPES",
+    "PLAYLIST_WILDCARD",
     "RESULT_DIR",
     "RESULT_EXT",
     "TP",

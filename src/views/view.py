@@ -38,7 +38,7 @@ class View(Protocol):
         # display an error message to the user in the concrete view implementation
         ...
 
-
+    # @todo remove
     def show_generated_files(self):
         '''
         @brief Display generated files.

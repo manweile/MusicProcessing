@@ -339,13 +339,19 @@ def build_parser(prog: str | None = None) -> CustomArgumentParser:
             "update-playlist",
             "Update playlist file songs path",
             commands.update_playlist,
-            ((constants.ARG_CLI_PLAYLIST, existing_file, constants.ARG_HELP_PLAYLIST, False),)
+            (
+                (constants.ARG_CLI_PLAYLIST, existing_file, constants.ARG_HELP_PLAYLIST, False),
+                (constants.ARG_CLI_TARGET, existing_path, constants.ARG_HELP_OPT_TARGET, True)
+            )
         ),
         (
             "update-walk",
             "Update playlist files songs path",
             commands.update_walk,
-            ((constants.ARG_CLI_TLD, existing_path, constants.ARG_HELP_TLD, False),)
+            (
+                (constants.ARG_CLI_TLD, existing_path, constants.ARG_HELP_TLD, False),
+                (constants.ARG_CLI_TARGET, existing_path, constants.ARG_HELP_OPT_TARGET, True)
+            )
         )
     )
 

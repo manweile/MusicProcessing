@@ -21,9 +21,12 @@ from src.core.logging_config import bootstrap_logging       # for package loggin
 
 # Local Module Constants
 from src.core.constants import AUDIO_EXTS                   # for audio file extensions
+from src.core.constants import AUDIO_WILDCARD               # for audio file wildcard string
 from src.core.constants import MP3_EXT                      # file extension for MP3 files
+from src.core.constants import LEVEL_TYPES                  # Supported loudness level types
 from src.core.constants import MUSIC_TLD                    # top level directory for music files
 from src.core.constants import PLAYLIST_EXTS                # supported playlist file extensions
+from src.core.constants import PLAYLIST_WILDCARD            # playlist file wildcard pattern
 from src.core.constants import RESULT_DIR                   # directory for storing test results
 from src.core.constants import RESULT_EXT                   # file extension for result files
 from src.core.paths import GENERATED_PATH                   # for generated files path
@@ -206,13 +209,17 @@ class MainFrame(wx.Frame):
 
     # controls for playlist file updating
     # controls for directory playlist files update
-    playlistUpdatePath: wx.TextCtrl                         # Text control input for playlist update top-level directory
-    playlistUpdateSource: wx.Button                         # Button control for browsing playlist update top-level directory
-    playlistUpdateDir: wx.Button                            # Button control for updating directory playlist
+    updatePlaylistSrcPath: wx.TextCtrl                      # Text control input for playlist update top-level directory
+    updatePlaylistSource: wx.Button                         # Button control for browsing playlist update top-level directory
+    updatePlaylistDestPath: wx.TextCtrl                     # Text control input for playlist update destination directory
+    updatePlaylistTarget: wx.Button                         # Button control for browsing playlist update destination directory
+    updatePlaylistDir: wx.Button                            # Button control for updating directory playlist
 
     # controls for specific playlist file update
-    updatePlaylistFilePath: wx.TextCtrl                     # Text control input for the playlist update file path
-    updatePlaylistFileBrowse: wx.Button                     # Button control for browsing the playlist update file path
+    updatePlaylistFileSrcPath: wx.TextCtrl                  # Text control input for the playlist update file path
+    updatePlaylistFileSource: wx.Button                     # Button control for browsing the playlist update file path
+    updatePlaylistFileDestPath: wx.TextCtrl                 # Text control input for the playlist update destination file path
+    updatePlaylistFileTarget: wx.Button                     # Button control for browsing the playlist update destination file path
     updatePlaylistFile: wx.Button                           # Button control for updating the playlist file
 
     # controls for removal of folders & files
@@ -574,7 +581,7 @@ class MainFrame(wx.Frame):
         self.renameFilesSource.Bind(wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_dir(evt, self.renameFilesPath))
 
         # create the remove from set list button
-        self.renameFiles = wx.Button(bulkPanel, label="Rename Files Walk", name="renameFiles")
+        self.renameFiles = wx.Button(bulkPanel, label="Rename AudioFiles", name="renameFiles")
         self.renameFiles.Bind(wx.EVT_BUTTON, self.eventHandlers.on_rename_files_walk)
 
         # create a horizontal sizer for the browse and setting buttons
@@ -629,12 +636,9 @@ class MainFrame(wx.Frame):
         renamePathLabel = wx.StaticText(filePanel, label="Audio file path:")
 
         # create path input and browse button controls for selecting the audio file
-        # @todo needs to be all audio file types
-        # @todo use audio_exts constant to build wildcard string for audio files
-        wildcard_exts = "Audio files (*.flac;*.mp3;*.m4a;*.wma)|*.flac;*.mp3;*.m4a;*.wma"
         self.renameAudioFilePath, self.renameAudioFileSource = self._make_source_controls(filePanel, "renameAudioFilePath", "renameAudioFileSource")
         self.renameAudioFileSource.Bind(
-            wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_file(evt, self.renameAudioFilePath, wildcard_exts)
+            wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_file(evt, self.renameAudioFilePath, AUDIO_WILDCARD)
         )
 
         # create the rename audio file button
@@ -727,8 +731,8 @@ class MainFrame(wx.Frame):
         bulkSizer = wx.StaticBoxSizer(bulkBox, wx.VERTICAL)
 
         # create static text for describing section & starting path label and file type selection
-        briefDesc = wx.StaticText(bulkPanel, label="Extracts album art from all audio files in a directory walk")
-        resultDesc = wx.StaticText(bulkPanel, label="The extracted album art will be saved alongside the audio files")
+        briefDesc = wx.StaticText(bulkPanel, label="Exports album art from all audio files in a directory walk")
+        resultDesc = wx.StaticText(bulkPanel, label="For each album folder, one embedded album art file is co-located with the audio")
         startPathLabel = wx.StaticText(bulkPanel, label="Starting path, tld or fld:")
         fileTypeLabel = wx.StaticText(bulkPanel, label="Extract from Audio Ext:")
 
@@ -791,15 +795,13 @@ class MainFrame(wx.Frame):
         fileSizer = wx.StaticBoxSizer(fileBox, wx.VERTICAL)
 
         # create static text for describing section & audio file path label
-        briefDesc = wx.StaticText(filePanel, label="Extracts album art from specific audio file")
-        resultDesc = wx.StaticText(filePanel, label="The extracted album art will be saved alongside the audio file")
+        briefDesc = wx.StaticText(filePanel, label="Exports album art from a specific audio file")
+        resultDesc = wx.StaticText(filePanel, label="The embedded album art file is co-located with the audio")
         audioFilePathLabel = wx.StaticText(filePanel, label="Audio file path:")
 
         # create path input and browse button controls for selecting the audio file
-        # @todo use audio_exts constant to build
-        wildcard_exts = "Audio files (*.flac;*.mp3;*.m4a;*.wma)|*.flac;*.mp3;*.m4a;*.wma"
         self.extractArtFilePath, self.extractArtFileBrowse = self._make_source_controls(filePanel, "extractArtFilePath", "extractArtFileBrowse")
-        self.extractArtFileBrowse.Bind(wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_file(evt, self.extractArtFilePath, wildcard_exts))
+        self.extractArtFileBrowse.Bind(wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_file(evt, self.extractArtFilePath, AUDIO_WILDCARD))
 
         # create the extract file art button
         self.extractArtFile = wx.Button(filePanel, label="Extract File Art", name="extractArtFile")
@@ -854,8 +856,8 @@ class MainFrame(wx.Frame):
         bulkSizer = wx.StaticBoxSizer(bulkBox, wx.VERTICAL)
 
         # create static text for describing section & starting path label
-        briefDesc = wx.StaticText(bulkPanel, label="Sets album art file for an album directory from project source folder")
-        detailDesc = wx.StaticText(bulkPanel, label="Copies a matching AlbumArt JPEG into the album directory when it is available")
+        briefDesc = wx.StaticText(bulkPanel, label="Sets album art file for an album folder from project resources folder")
+        detailDesc = wx.StaticText(bulkPanel, label="Copies a matching album name JPEG into the matching album folder when it is available")
         startPathLabel = wx.StaticText(bulkPanel, label="Starting path, tld or fld:")
 
         # create controls for selecting the starting path for setting album art
@@ -1026,12 +1028,10 @@ class MainFrame(wx.Frame):
         destPathLabel = wx.StaticText(filePanel, label="Destination path:")
 
         # create path input and browse button controls for selecting the audio file
-        # @todo use audio_exts constant to build wildcard string for audio files
-        wildcard_exts = "Audio files (*.flac;*.mp3;*.m4a;*.wma)|*.flac;*.mp3;*.m4a;*.wma"
         self.convertAudioFileSrcPath, self.convertAudioFileSource = self._make_source_controls(
             filePanel, "convertAudioFileSrcPath", "convertAudioSource")
         self.convertAudioFileSource.Bind(
-            wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_file(evt, self.convertAudioFileSrcPath, wildcard_exts))
+            wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_file(evt, self.convertAudioFileSrcPath, AUDIO_WILDCARD))
 
         # create optional target path controls
         self.convertAudioFileDestPath, self.convertAudioFileTarget = self._make_target_controls(
@@ -1268,11 +1268,7 @@ class MainFrame(wx.Frame):
         self.levelAudioTarget.Bind(wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_dir(evt, self.levelAudioDestPath))
 
         # level type drop list for bulk leveling
-        # @todo add a level types constant LEVEL_TYPES = ["ebu", "peak", "rms"]
-        # @todo add singular type constants (LEVEL_EBU = "ebu", LEVEL_PEAK = "peak", LEVEL_RMS = "rms")
-        # @todo use the LEVEL_TYPES constant to populate the level_types list
-        level_types = ["ebu", "peak", "rms"]
-        self.levelAudioChoice = wx.Choice(bulkPanel, choices=level_types, name="levelAudioChoice")
+        self.levelAudioChoice = wx.Choice(bulkPanel, choices=LEVEL_TYPES, name="levelAudioChoice")
         self.levelAudioChoice.SetSelection(0)
         self.levelAudioChoice.SetToolTip("Select normalization type: ebu (loudness), peak (peak level), or rms (RMS level)")
 
@@ -1349,11 +1345,7 @@ class MainFrame(wx.Frame):
             wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_dir(evt, self.levelAudioFileDestPath))
 
         # level type drop list for single file leveling
-        # @todo add a level types constant LEVEL_TYPES = ["ebu", "peak", "rms"]
-        # @todo add singular type constants (LEVEL_EBU = "ebu", LEVEL_PEAK = "peak", LEVEL_RMS = "rms")
-        # @todo use the LEVEL_TYPES constant to populate the level_types list
-        level_types = ["ebu", "peak", "rms"]
-        self.levelAudioFileChoice = wx.Choice(filePanel, choices=level_types, name="levelAudioChoice")
+        self.levelAudioFileChoice = wx.Choice(filePanel, choices=LEVEL_TYPES, name="levelAudioChoice")
         self.levelAudioFileChoice.SetSelection(0)
         self.levelAudioFileChoice.SetToolTip("Select normalization type: ebu (loudness), peak (peak level), or rms (RMS level)")
 
@@ -1445,34 +1437,40 @@ class MainFrame(wx.Frame):
 
         # create static text for describing section & starting path label
         briefDesc = wx.StaticText(bulkPanel, label="Updates all playlist files in a directory walk")
-        resultDesc = wx.StaticText(bulkPanel, label="The updated playlists will be saved in project default output location")
+        resultDesc = wx.StaticText(bulkPanel, label="Processed files saved in default output folder or specified target folder")
         startPathLabel = wx.StaticText(bulkPanel, label="Starting path, tld only:")
+        destPathLabel = wx.StaticText(bulkPanel, label="Destination path:")
 
         # create controls for selecting the starting path for bulk updating
-        self.playlistUpdatePath, self.playlistUpdateSource = self._make_source_controls(bulkPanel, "playlistUpdatePath", "playlistUpdateSource")
-        self.playlistUpdateSource.Bind(wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_dir(evt, self.playlistUpdatePath))
+        self.updatePlaylistSrcPath, self.updatePlaylistSource = self._make_source_controls(
+            bulkPanel, "updatePlaylistSrcPath", "updatePlaylistSource")
+        self.updatePlaylistSource.Bind(wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_dir(evt, self.updatePlaylistSrcPath))
+
+        # create the optional target path controls for selecting the destination folder
+        self.updatePlaylistDestPath, self.updatePlaylistTarget = self._make_target_controls(
+            bulkPanel, "updatePlaylistDestPath", "updatePlaylistTarget")
+        self.updatePlaylistTarget.Bind(wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_dir(evt, self.updatePlaylistDestPath))
 
         # create the update playlist button
-        self.playlistUpdateDir = wx.Button(bulkPanel, label="Update All Playlists", name="playlistUpdateDir")
-        self.playlistUpdateDir.Bind(wx.EVT_BUTTON, self.eventHandlers.on_update_playlist_walk)
-
-        # create a horizontal sizer for the browse and convert buttons
-        buttonSizer = wx.BoxSizer(wx.HORIZONTAL)
-        buttonSizer.Add(self.playlistUpdateSource, 0, wx.RIGHT, 8)
-        buttonSizer.Add(self.playlistUpdateDir, 0)
-
-        # create a horizontal sizer for the file path row
-        pathRowSizer = wx.BoxSizer(wx.HORIZONTAL)
-        pathRowSizer.Add(self.playlistUpdatePath, 1, wx.EXPAND | wx.RIGHT, 8)
-        pathRowSizer.Add(buttonSizer, 0, wx.ALIGN_CENTER_VERTICAL)
+        self.updatePlaylistDir = wx.Button(bulkPanel, label="Update All Playlists", name="updatePlaylistDir")
+        self.updatePlaylistDir.Bind(wx.EVT_BUTTON, self.eventHandlers.on_update_playlist_walk)
 
         # add info text controls to the grid layout
         bulkGrid.Add(briefDesc, pos=(0, 0), span=(1, 3), flag=wx.EXPAND)
         bulkGrid.Add(resultDesc, pos=(1, 0), span=(1, 3), flag=wx.EXPAND)
 
-        # order the top level directory controls in the bulk directory update subpanel grid
+        # add the source path controls to the grid layout
         bulkGrid.Add(startPathLabel, pos=(2, 0), flag=wx.ALIGN_CENTER_VERTICAL)
-        bulkGrid.Add(pathRowSizer, pos=(2, 1), span=(1, 3), flag=wx.EXPAND)
+        bulkGrid.Add(self.updatePlaylistSrcPath, pos=(2, 1), span=(1, 2), flag=wx.EXPAND)
+        bulkGrid.Add(self.updatePlaylistSource, pos=(2, 3), flag=wx.EXPAND)
+
+        # add the destination path controls to the grid layout
+        bulkGrid.Add(destPathLabel, pos=(3, 0), flag=wx.ALIGN_CENTER_VERTICAL)
+        bulkGrid.Add(self.updatePlaylistDestPath, pos=(3, 1), span=(1, 2), flag=wx.EXPAND)
+        bulkGrid.Add(self.updatePlaylistTarget, pos=(3, 3), flag=wx.EXPAND)
+
+        # add the conversion button to the grid layout on the right side so it lines up under the other 2 buttons
+        bulkGrid.Add(self.updatePlaylistDir, pos=(4, 3), flag=wx.ALIGN_RIGHT)
 
         # make the second column growable to allow the controls to expand properly
         bulkGrid.AddGrowableCol(1)
@@ -1506,40 +1504,44 @@ class MainFrame(wx.Frame):
 
         # create static text for describing section & audio path label
         briefDesc = wx.StaticText(filePanel, label="Update specific playlist file")
-        resultDesc = wx.StaticText(filePanel, label="The updated file will be saved in project default output location")
+        resultDesc = wx.StaticText(filePanel, label="Processed file saved in default output folder or specified target folder")
         playlistPathLabel = wx.StaticText(filePanel, label="Playlist file path:")
+        destPathLabel = wx.StaticText(filePanel, label="Destination path:")
 
         # create path input and browse button controls for selecting the audio file
-        playlist_patterns = ';'.join('*' + ext for ext in PLAYLIST_EXTS)
-        playlist_wildcard = f"Playlist files ({playlist_patterns})|{playlist_patterns}"
+        self.updatePlaylistFileSrcPath, self.updatePlaylistFileSource = self._make_source_controls(
+            filePanel, "updatePlaylistFileSrcPath", "updatePlaylistFileSource")
+        self.updatePlaylistFileSource.Bind(
+            wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_file(evt, self.updatePlaylistFileSrcPath, PLAYLIST_WILDCARD)
+        )
 
-        self.updatePlaylistFilePath, self.updatePlaylistFileBrowse = self._make_source_controls(
-            filePanel, "updatePlaylistFilePath", "updatePlaylistFileBrowse")
-        self.updatePlaylistFileBrowse.Bind(
-            wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_file(evt, self.updatePlaylistFilePath, playlist_wildcard)
+        # create optional target path controls for specifying the destination folder
+        self.updatePlaylistFileDestPath, self.updatePlaylistFileTarget = self._make_target_controls(
+            filePanel, "updatePlaylistFileDestPath", "updatePlaylistFileTarget")
+        self.updatePlaylistFileTarget.Bind(
+            wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_file(evt, self.updatePlaylistFileDestPath)
         )
 
         # create the update playlist fille button
         self.updatePlaylistFile = wx.Button(filePanel, label="Update Playlist File")
         self.updatePlaylistFile.Bind(wx.EVT_BUTTON, self.eventHandlers.on_update_playlist_file)
 
-        # create a horizontal sizer for the browse and convert buttons
-        buttonSizer = wx.BoxSizer(wx.HORIZONTAL)
-        buttonSizer.Add(self.updatePlaylistFileBrowse, 0, wx.RIGHT, 8)
-        buttonSizer.Add(self.updatePlaylistFile, 0)
-
-        # create a horizontal sizer for the file path row
-        pathRowSizer = wx.BoxSizer(wx.HORIZONTAL)
-        pathRowSizer.Add(self.updatePlaylistFilePath, 1, wx.EXPAND | wx.RIGHT, 8)
-        pathRowSizer.Add(buttonSizer, 0, wx.ALIGN_CENTER_VERTICAL)
-
         # add info text controls to the grid layout
         fileGrid.Add(briefDesc, pos=(0, 0), span=(1, 3), flag=wx.EXPAND)
         fileGrid.Add(resultDesc, pos=(1, 0), span=(1, 3), flag=wx.EXPAND)
 
-        # add the path row to the grid layout
+        # add the source path controls to the grid layout
         fileGrid.Add(playlistPathLabel, pos=(2, 0), flag=wx.ALIGN_CENTER_VERTICAL)
-        fileGrid.Add(pathRowSizer, pos=(2, 1), span=(1, 3), flag=wx.EXPAND)
+        fileGrid.Add(self.updatePlaylistFileSrcPath, pos=(2, 1), span=(1, 2), flag=wx.EXPAND)
+        fileGrid.Add(self.updatePlaylistFileSource, pos=(2, 3), flag=wx.EXPAND)
+
+        # add the destination path controls to the grid layout
+        fileGrid.Add(destPathLabel, pos=(3, 0), flag=wx.ALIGN_CENTER_VERTICAL)
+        fileGrid.Add(self.updatePlaylistFileDestPath, pos=(3, 1), span=(1, 2), flag=wx.EXPAND)
+        fileGrid.Add(self.updatePlaylistFileTarget, pos=(3, 3), flag=wx.EXPAND)
+
+        # add the conversion button to the grid layout on the right side so it lines up under the other 2 buttons
+        fileGrid.Add(self.updatePlaylistFile, pos=(4, 3), flag=wx.ALIGN_RIGHT)
 
         # make the second column growable to allow the controls to expand properly
         fileGrid.AddGrowableCol(1)
@@ -1835,6 +1837,7 @@ class MainFrame(wx.Frame):
         # create static text for describing section & starting path label
         briefDesc = wx.StaticText(bulkPanel, label="Removes files from a set list in a bulk directory walk")
         detailDesc = wx.StaticText(bulkPanel, label="Only removes files that match the set list and are within the specified starting path")
+        # detailDesc.SetToolTip("Removes AlbumArt_*_*.jpg, AlbumArt*.jpg, Thumbs.db, desktop.ini")
         startPathLabel = wx.StaticText(bulkPanel, label="Starting path, tld or fld or sld:")
 
         # create controls for selecting the starting path for setting album art
@@ -1844,6 +1847,13 @@ class MainFrame(wx.Frame):
         # create the remove from set list button
         self.removeListDir = wx.Button(bulkPanel, label="Remove List", name="removeListDir")
         self.removeListDir.Bind(wx.EVT_BUTTON, self.eventHandlers.on_remove_list)
+
+        # set tooltip for mouse over and keyboard focus on the remove list button
+        self.removeListDir.SetToolTip("Removes AlbumArt_*_*.jpg, AlbumArt*.jpg, Thumbs.db, desktop.ini")
+
+        # bind focus events to show and hide the tooltip for the remove list button on keyboard focus
+        self.removeListDir.Bind(wx.EVT_SET_FOCUS, self._on_button_focus_tooltip)
+        self.removeListDir.Bind(wx.EVT_KILL_FOCUS, self._on_button_blur_tooltip)
 
         # create a horizontal sizer for the browse and setting buttons
         buttonSizer = wx.BoxSizer(wx.HORIZONTAL)
@@ -1932,6 +1942,43 @@ class MainFrame(wx.Frame):
         return bulkSizer
 
 
+    def _on_button_focus_tooltip(self, evt):
+        '''
+        @brief Display tooltip immediately when button receives focus.
+
+        @details Shows a TipWindow positioned below the button when keyboard focus is gained.
+
+        @param self {MainFrame} The instance of the class.
+        @param evt {wx.Event} The focus event.
+        '''
+
+        button = evt.GetEventObject()
+        tooltip = button.GetToolTip()
+        if tooltip:
+            tooltip_text = tooltip.GetTip()
+            button_screen_pos = button.ClientToScreen((0, 0))
+            button_size = button.GetSize()
+            tip_x = button_screen_pos[0]
+            tip_y = button_screen_pos[1] + button_size[1]
+            tip_window = wx.TipWindow(button, tooltip_text, maxLength=1000)
+            tip_window.SetPosition((tip_x, tip_y))
+
+        evt.Skip()
+
+
+    def _on_button_blur_tooltip(self, evt):
+        '''
+        @brief Handle tooltip cleanup when button loses focus.
+
+        @details Currently a placeholder for focus-loss handling.
+
+        @param self {MainFrame} The instance of the class.
+        @param evt {wx.Event} The blur (kill focus) event.
+        '''
+
+        evt.Skip()
+
+
     def _make_source_controls(self, parent, txt_name, button_name) -> (tuple[wx.TextCtrl, wx.Button]):
         '''
         @brief Helper function to create a standard set of source path controls (text box and browse button).
@@ -1981,7 +2028,7 @@ class MainFrame(wx.Frame):
 
         return path_controls
 
-
+    # @todo remove
     def _move_files(self, file_paths, dest_dir):
         '''
         @brief Move selected files to the specified destination directory and display a summary of the operation.
@@ -2017,7 +2064,7 @@ class MainFrame(wx.Frame):
 
         wx.MessageBox(message, "Move Summary", wx.ICON_INFORMATION)
 
-
+    # @todo remove
     def _move_files_dialog(self, file_paths):
         '''
         @brief Display a dialog to select the destination directory for moving files.
@@ -2041,7 +2088,7 @@ class MainFrame(wx.Frame):
 
         dest_dlg.Destroy()
 
-
+    # @todo remove
     def _show_generated_playlist_dialog(self):
         '''
         @brief Display a file dialog to select generated playlist files for moving.
@@ -2204,7 +2251,7 @@ class MainFrame(wx.Frame):
 
         wx.MessageBox(message, "Error", wx.ICON_ERROR)
 
-
+    # @todo remove
     def show_generated_files(self):
         '''
         @brief Display a file dialog to select generated MP3 files for moving.

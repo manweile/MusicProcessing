@@ -1,3 +1,4 @@
+<!-- markdownlint-disable MD033 MD029 -->
 
 # Plan: MusicProcessing MVC Refactor
 
@@ -67,39 +68,56 @@ Key goals of this plan:
 ## Repository Snapshot
 
 1. Models, flat by area:
-  - `src/audio_info/` (`AudioArt`, `AudioMetadata`, `AudioPlaylist`, `AudioUtilities`)
-  - `src/audio_normalize/audio_normalization.py`
-  - `src/dir_processing/directory_processing.py`.
+
+- `src/audio_info/` (`AudioArt`, `AudioMetadata`, `AudioPlaylist`, `AudioUtilities`)
+- `src/audio_normalize/audio_normalization.py`
+- `src/dir_processing/directory_processing.py`.
+
 2. GUI:
-  - `src/gui/wx_app.py` (`MainFrame`, about 1,000 lines, builds every panel, validates input, runs worker threads)
-  - `src/gui/handlers.py` (`EventHandlers`).
+
+- `src/gui/wx_app.py` (`MainFrame`, about 1,000 lines, builds every panel, validates input, runs worker threads)
+- `src/gui/handlers.py` (`EventHandlers`).
+
 3. Coupling:
-  - `EventHandlers` reads widgets directly (`self.frame.convert_file_path.GetValue()`)
-    - calls private frame methods (`_validate_dir`, `run_task`, `_show_generated_files_dialog`).
-  - Module-level model instances (`art`, `metadata`, `directory`, `normalization`, `playlist`) are created in `handlers.py`.
+
+- `EventHandlers` reads widgets directly (`self.frame.convert_file_path.GetValue()`)
+  - calls private frame methods (`_validate_dir`, `run_task`, `_show_generated_files_dialog`).
+- Module-level model instances (`art`, `metadata`, `directory`, `normalization`, `playlist`) are created in `handlers.py`.
+
 4. CLI:
-  - `main.py` holds `CustomHelpFormatter`, `CustomArgumentParser`, one wrapper function per subcommand
-    - a `main(args)` if-chain dispatcher, `existing_file` and `existing_path` validators
-    - the parser construction under `if __name__ == "__main__"`.
-  - The `gui` subcommand is dispatched from the same `main`.
+
+- `main.py` holds `CustomHelpFormatter`, `CustomArgumentParser`, one wrapper function per subcommand
+  - a `main(args)` if-chain dispatcher, `existing_file` and `existing_path` validators
+  - the parser construction under `if __name__ == "__main__"`.
+- The `gui` subcommand is dispatched from the same `main`.
+
 5. Infrastructure at `src/` root:
-  - `errors.py`, `level_filter.py`, `logging_config.py`, `subprocess_utils.py`
-    - all move to `core/`, `subprocess_utils.py` is generic infrastructure, not a model.
+
+- `errors.py`, `level_filter.py`, `logging_config.py`, `subprocess_utils.py`
+  - all move to `core/`, `subprocess_utils.py` is generic infrastructure, not a model.
+
 6. `src/__init__.py`
-  - mixes package marker, re-exports (errors, logging helpers, `GENERATED_PATH`)
-  - has all constants (audio, directory, log, and `ARG_CLI_*` / `ARG_HELP_*` strings).
+
+- mixes package marker, re-exports (errors, logging helpers, `GENERATED_PATH`)
+- has all constants (audio, directory, log, and `ARG_CLI_*` / `ARG_HELP_*` strings).
+
 7. `src/generated_files/`
-  - mixes runtime output (CSV, text results, `.m3u`) with static GUI assets (`icon_files/`, `licenses/`)
-  - contains user-supplied `AlbumArt/*.jpg` (read by `set_album_art`)
-  - its `__init__.py` exports `GENERATED_PATH`.
+
+- mixes runtime output (CSV, text results, `.m3u`) with static GUI assets (`icon_files/`, `licenses/`)
+- contains user-supplied `AlbumArt/*.jpg` (read by `set_album_art`)
+- its `__init__.py` exports `GENERATED_PATH`.
+
 8. Progress display:
-  - `AudioMetadata.create_album_dirs` uses `tqdm` directly.
-  - `SubprocessUtilities` uses `yaspin` directly.
-  - Both are required in CLI mode and stay; neither has a GUI equivalent yet.
+
+- `AudioMetadata.create_album_dirs` uses `tqdm` directly.
+- `SubprocessUtilities` uses `yaspin` directly.
+- Both are required in CLI mode and stay; neither has a GUI equivalent yet.
+
 9. Tests are flat under `tests/` (one module per model plus `test_gui.py` and `test_subprocess_utilities.py`).
-  - `test_gui.py` is a smoke test (`MainFrame` instantiation and `run_gui` callable).
-  - `tests/__init__.py` holds fixture paths and expected values.
-  - `tests/Music/` and `expected.*` hold fixture data.
+
+- `test_gui.py` is a smoke test (`MainFrame` instantiation and `run_gui` callable).
+- `tests/__init__.py` holds fixture paths and expected values.
+- `tests/Music/` and `expected.*` hold fixture data.
 
 ## Target Structure
 
@@ -170,40 +188,45 @@ MusicProcessing/
 ## Execution Milestones
 
 1. Milestone 1: Baseline and safety net
-  - Record the current passing state before moving anything. COMPLETED, gui & development branches verified/committed.
-  - Files: `tests/`, `.github/workflows/python-app.yml`
-  - Work:
-    - run the full suite and record any pre-existing failures RESULT: all tests pass, no skips
-    - decide whether tests stay flat or move into `tests/models/`, `tests/controllers/`, `tests/cli/`, `tests/views/` DECISION: keep flat for now
-    - run ci-pipeline locally to ensure integration with GitHub Actions RESULT: pipeline passes, including all tests and checks
-    - run the full suite COMPLETED
-    - run ci locally COMPLETED
-    - merge gui branch into development COMPLETED
-    - create a new branch for the upcoming core extraction work COMPLETED, feature/mvc-refactoring
-  - Exit criteria: a known-good baseline exists, and CI runs the suite.
+
+- Record the current passing state before moving anything. COMPLETED, gui & development branches verified/committed.
+- Files: `tests/`, `.github/workflows/python-app.yml`
+- Work:
+
+  - run the full suite and record any pre-existing failures RESULT: all tests pass, no skips
+  - decide whether tests stay flat or move into `tests/models/`, `tests/controllers/`, `tests/cli/`, `tests/views/` DECISION: keep flat for now
+  - run ci-pipeline locally to ensure integration with GitHub Actions RESULT: pipeline passes, including all tests and checks
+  - run the full suite COMPLETED
+  - run ci locally COMPLETED
+  - merge gui branch into development COMPLETED
+  - create a new branch for the upcoming core extraction work COMPLETED, feature/mvc-refactoring
+
+- Exit criteria: a known-good baseline exists, and CI runs the suite.
 
 COMPLETED
 
 2. Milestone 2: update directory structure
-  - add new structure per Target Structure outlined above COMPLETED
-  - add empty `__init__.py` files where needed to mark packages COMPLETED
+
+- add new structure per Target Structure outlined above COMPLETED
+- add empty `__init__.py` files where needed to mark packages COMPLETED
 
 COMPLETED
 
 3. Milestone 3: `core/` extraction
-  - Move shared infrastructure out of the `src/` root.
-  - Files:
-    - `src/__init__.py`
-    - `src/errors.py`
-    - `src/logging_config.py`
-    - `src/level_filter.py`
-    - `src/generated_files/__init__.py`
-  - Work:
-    - split constants: audio, directory, log, and encoding constants go to `core/constants.py` COMPLETED
-    - `ARG_CLI_*` and `ARG_HELP_*` go to `cli/constants.py` (Milestone 5) COMPLETED
-    - move `GENERATED_PATH` to `core/paths.py` and add `RESOURCES_PATH` COMPLETED
-    - keep temporary re-exports in the old locations so imports continue to resolve COMPLETED
-    - empty `src/__init__.py` last, to avoid circular imports IN PROGRESS
+
+- Move shared infrastructure out of the `src/` root.
+- Files:
+  - `src/__init__.py`
+  - `src/errors.py`
+  - `src/logging_config.py`
+  - `src/level_filter.py`
+  - `src/generated_files/__init__.py`
+- Work:
+  - split constants: audio, directory, log, and encoding constants go to `core/constants.py` COMPLETED
+  - `ARG_CLI_*` and `ARG_HELP_*` go to `cli/constants.py` (Milestone 5) COMPLETED
+  - move `GENERATED_PATH` to `core/paths.py` and add `RESOURCES_PATH` COMPLETED
+  - keep temporary re-exports in the old locations so imports continue to resolve COMPLETED
+  - empty `src/__init__.py` last, to avoid circular imports IN PROGRESS
 
     **Step 0**: Preparation COMPLETED
 
@@ -262,18 +285,18 @@ COMPLETED
 
     Create src/core/ and src/cli/, with lightweight `__init__.py` files.<br>
     Add: src/core/constants.py
-      - for the application, audio, directory, logging, encoding, and normalization constants currently in `src/__init__.py`:
-        - APP_NAME, ASF_TYPE, AUDIO_EXTS, AUDIO_FILES, CSV_DIR, CSV_EXT, ERROR_LOG_FORMAT, FLAC_EXT, FLAC_TYPE
-        - FOLDER_ART, ILT, LRA, LOG_DIR, LOG_EXT, LRA, M3U_EXT, M4A_EXT, MP3_EXT, MP3_TYPE, MP4_TYPE, MUSIC_TLD
-        - PLAYLIST_EXTS, PLAYLIST_TYPES, RESULT_DIR, RESULT_EXT, TP, UTF8, WMA_EXT
+    - for the application, audio, directory, logging, encoding, and normalization constants currently in `src/__init__.py`:
+      - APP_NAME, ASF_TYPE, AUDIO_EXTS, AUDIO_FILES, CSV_DIR, CSV_EXT, ERROR_LOG_FORMAT, FLAC_EXT, FLAC_TYPE
+      - FOLDER_ART, ILT, LRA, LOG_DIR, LOG_EXT, LRA, M3U_EXT, M4A_EXT, MP3_EXT, MP3_TYPE, MP4_TYPE, MUSIC_TLD
+      - PLAYLIST_EXTS, PLAYLIST_TYPES, RESULT_DIR, RESULT_EXT, TP, UTF8, WMA_EXT
 
     Add: `src/cli/constants.py`
-      -  for all ARG_CLI_* and ARG_HELP_* constants. Keep them; they’re planned CLI API, not unused constants.
+    - for all `ARG_CLI_*` and `ARG_HELP_*` constants. Keep them; they're planned CLI API, not unused constants.
 
     Add: `src/core/paths.py`
-      - for GENERATED_PATH and RESOURCES_PATH.
-        - Initially, GENERATED_PATH must resolve to the existing src/generated_files directory.
-        - Set RESOURCES_PATH to the planned static-assets directory, src/resources, and use it when the assets move.
+    - for GENERATED_PATH and RESOURCES_PATH.
+      - Initially, GENERATED_PATH must resolve to the existing src/generated_files directory.
+      - Set RESOURCES_PATH to the planned static-assets directory, src/resources, and use it when the assets move.
 
     At this stage, add the new definitions without changing existing imports.
 
@@ -287,47 +310,47 @@ COMPLETED
     Do these in order, one at a time:
 
     3.1 Baseline: COMPLETED, PASSED
-      - run the full test suite and record the result. Do not continue if it is not green.
+    - run the full test suite and record the result. Do not continue if it is not green.
 
     3.2 In `src/__init__.py` COMPLETED
-      - add one explicit import line per name from `src.core.constants`
-      - (no wildcard, no parenthesized multi-name imports; keep the existing `from x import NAME  # comment` style):
-        - APP_NAME, ASF_TYPE, AUDIO_EXTS, AUDIO_FILES, CSV_DIR, CSV_EXT, ERROR_LOG_FORMAT, FLAC_EXT, FLAC_TYPE, FOLDER_ART
-        - ILT, LOG_DIR, LOG_EXT, LRA, M3U_EXT, M4A_EXT, MP3_EXT, MP3_TYPE, MP4_TYPE, MUSIC_TLD, PLAYLIST_EXTS
-        - PLAYLIST_TYPES, RESULT_DIR, RESULT_EXT, TP, UTF8, WMA_EXT.
+    - add one explicit import line per name from `src.core.constants`
+    - (no wildcard, no parenthesized multi-name imports; keep the existing `from x import NAME  # comment` style):
+      - APP_NAME, ASF_TYPE, AUDIO_EXTS, AUDIO_FILES, CSV_DIR, CSV_EXT, ERROR_LOG_FORMAT, FLAC_EXT, FLAC_TYPE, FOLDER_ART
+      - ILT, LOG_DIR, LOG_EXT, LRA, M3U_EXT, M4A_EXT, MP3_EXT, MP3_TYPE, MP4_TYPE, MUSIC_TLD, PLAYLIST_EXTS
+      - PLAYLIST_TYPES, RESULT_DIR, RESULT_EXT, TP, UTF8, WMA_EXT.
 
     3.3 In `src/__init__.py` COMPLETED
-      - delete the matching literal assignments (`APP_NAME = "Music Processing"` ... `WMA_EXT = ".wma"`) and doc comments.
-      - Place the new imports above the `configure_logging(...)` call
-      - because that call uses CSV_DIR, LOG_DIR, RESULT_DIR, LOG_EXT, UTF8 and ERROR_LOG_FORMAT.
+    - delete the matching literal assignments (`APP_NAME = "Music Processing"` ... `WMA_EXT = ".wma"`) and doc comments.
+    - Place the new imports above the `configure_logging(...)` call
+    - because that call uses CSV_DIR, LOG_DIR, RESULT_DIR, LOG_EXT, UTF8 and ERROR_LOG_FORMAT.
 
     3.4 Replace `from src.generated_files import GENERATED_PATH` with `from src.core.paths import GENERATED_PATH`. COMPLETED
-      - Leave the `src.errors` and `src.logging_config` imports untouched (they move in Step 6). COMPLETED
+    - Leave the `src.errors` and `src.logging_config` imports untouched (they move in Step 6). COMPLETED
 
     3.5 Do NOT import `ARG_CLI_*` / `ARG_HELP_*` into `src/__init__.py` COMPLETED
-      - they live only in `src.cli.constants`.
+    - they live only in `src.cli.constants`.
 
     3.6 Update `__all__` in `src/__init__.py`:
-      - add `"APP_NAME"` (imported in 3.2 but missing from `__all__` today) COMPLETED
-      - add `"GENERATED_PATH"`: COMPLETED
-        - it is already imported into `src` and is part of the old export surface that Step 7 removes
-        - listing it keeps `from src import *` and the "old paths" promise accurate during migration
-      - do NOT add `"RESOURCES_PATH"`: COMPLETED
-        - it is new, has no old callers, and must only be imported from `src.core.paths`, (do not import it into `src/__init__.py` at all)
-      - keep entries alphabetized, matching the existing ordering style COMPLETED
-      - note: today every caller imports `GENERATED_PATH` from `src.generated_files`:
-        - `main.py`, `src/gui/wx_app.py`, `directory_processing.py`, `audio_art.py`, `audio_playlist.py`, tests, not from `src`
-        - those move to `src.core.paths` in Step 4, so the `src` re-export is only a safety net and is removed in Step 7
+    - add `"APP_NAME"` (imported in 3.2 but missing from `__all__` today) COMPLETED
+    - add `"GENERATED_PATH"`: COMPLETED
+      - it is already imported into `src` and is part of the old export surface that Step 7 removes
+      - listing it keeps `from src import *` and the "old paths" promise accurate during migration
+    - do NOT add `"RESOURCES_PATH"`: COMPLETED
+      - it is new, has no old callers, and must only be imported from `src.core.paths`, (do not import it into `src/__init__.py` at all)
+    - keep entries alphabetized, matching the existing ordering style COMPLETED
+    - note: today every caller imports `GENERATED_PATH` from `src.generated_files`:
+      - `main.py`, `src/gui/wx_app.py`, `directory_processing.py`, `audio_art.py`, `audio_playlist.py`, tests, not from `src`
+      - those move to `src.core.paths` in Step 4, so the `src` re-export is only a safety net and is removed in Step 7
 
     3.7 Verify identity with a throwaway check (do not commit it):
-      - `python -c "import src, src.core.constants as c; assert all(getattr(src, n) is getattr(c, n) for n in src.__all__ if hasattr(c, n))"`
-      - `python -c "from src import GENERATED_PATH; from src.core.paths import GENERATED_PATH as g; assert GENERATED_PATH == g"`.
+    - `python -c "import src, src.core.constants as c; assert all(getattr(src, n) is getattr(c, n) for n in src.__all__ if hasattr(c, n))"`
+    - `python -c "from src import GENERATED_PATH; from src.core.paths import GENERATED_PATH as g; assert GENERATED_PATH == g"`.
 
     3.8 Confirm `GENERATED_PATH` still resolves to the existing `src/generated_files` directory COMPLETED
-      - logging initialization still creates the same csv/log/result directories.
+    - logging initialization still creates the same csv/log/result directories.
 
     3.9 Confirm `src/core/` and `src/cli/` import nothing from `src` COMPLETED
-      - `grep -rn "^from src import\|^import src$" src/core src/cli` is empty.
+    - `grep -rn "^from src import\|^import src$" src/core src/cli` is empty.
 
     3.10 Run the full test suite, then `python main.py --help`; both must match the 3.1 baseline. Commit as one commit.
 
@@ -465,15 +488,15 @@ COMPLETED
 
     1. In the new terminal, run `git status --short`. Note existing changes and do not overwrite or stage unrelated work.
     2. Recheck current imports and patch targets for the module being moved:
-      - Direct module attributes: git grep -n -E 'src\.(errors|logging_config|level_filter|subprocess_utils)\.' -- '*.py'
-      - Package-root imports: git grep -n -E '^[[:space:]]*(from[[:space:]]+src[[:space:]]+import|import[[:space:]]+src([[:space:],]|$))' -- '*.py'
-      - Existing search notes may reflect an earlier checkout; investigate current callers rather than assuming those notes are exhaustive.
-      - Inspect context for matches, since patch targets and multiline imports may need manual review.
+    - Direct module attributes: git grep -n -E 'src\.(errors|logging_config|level_filter|subprocess_utils)\.' -- '*.py'
+    - Package-root imports: git grep -n -E '^[[:space:]]*(from[[:space:]]+src[[:space:]]+import|import[[:space:]]+src([[:space:],]|$))' -- '*.py'
+    - Existing search notes may reflect an earlier checkout; investigate current callers rather than assuming those notes are exhaustive.
+    - Inspect context for matches, since patch targets and multiline imports may need manual review.
     3. Move the implementation with `git mv src/<file>.py src/core/<file>.py`
-      - then recreate the old path immediately with its module docstring and the explicit re-exports below.
-      - Do not test or commit while the old path is missing.
-      - The snippets are the complete application-defined re-exports:
-        - Do not copy implementations, call logging setup, create handlers, or use `from ... import *`.
+    - then recreate the old path immediately with its module docstring and the explicit re-exports below.
+    - Do not test or commit while the old path is missing.
+    - The snippets are the complete application-defined re-exports:
+      - Do not copy implementations, call logging setup, create handlers, or use `from ... import *`.
     4. Update imports inside the moved implementation and prove compatibility before continuing this iteration.
        Keep unrelated callers on the old path for now; they must continue to work through the shim.
        Complete these checks in order:
@@ -502,22 +525,22 @@ COMPLETED
           use the old patch targets. Do not migrate those targets in this step. Investigate and fix failures;
           never remove or weaken a compatibility assertion to make the suite pass.
 
-       Module-specific assertions:
-       - **`errors.py`:** Assert identity for all eight exception classes between `src.errors` and
-         `src.core.errors`, and for each existing error export from `src`. Raise an exception via
-         `src.core.errors` and catch it via the corresponding old-path class.
-       - **`level_filter.py`:** Assert identity for `LevelFilter` across both paths and its existing `src`
-         package-root export.
-       - **`logging_config.py`:** Assert identity for `add_module_handler` and `configure_logging`
-         across both paths and their existing `src` exports. Start with the existing package logging startup,
-         add a module handler through each import path, and verify both use the same configured paths and the
-         same implementation globals in `src.core.logging_config`. Confirm startup/configuration occurs once.
-         Do not copy `_generated_path` or any other mutable configuration global into the shim.
-       - **`subprocess_utils.py`:** Assert identity for `SubprocessUtilities` across both paths and that the
-         old/new `subprocess` attributes are the same standard-library module object. Confirm the
-         `subprocess_utils.log` file is still used, the logger name remains `src.subprocess_utils` despite the
-         moved module's `__name__`, and importing both paths registers exactly one module handler. Verify the
-         existing `SubprocessUtilities` API still behaves as before.
+      Module-specific assertions:
+    - **`errors.py`:** Assert identity for all eight exception classes between `src.errors` and
+      `src.core.errors`, and for each existing error export from `src`. Raise an exception via
+      `src.core.errors` and catch it via the corresponding old-path class.
+    - **`level_filter.py`:** Assert identity for `LevelFilter` across both paths and its existing `src`
+      package-root export.
+    - **`logging_config.py`:** Assert identity for `add_module_handler` and `configure_logging`
+      across both paths and their existing `src` exports. Start with the existing package logging startup,
+      add a module handler through each import path, and verify both use the same configured paths and the
+      same implementation globals in `src.core.logging_config`. Confirm startup/configuration occurs once.
+      Do not copy `_generated_path` or any other mutable configuration global into the shim.
+    - **`subprocess_utils.py`:** Assert identity for `SubprocessUtilities` across both paths and that the
+      old/new `subprocess` attributes are the same standard-library module object. Confirm the
+      `subprocess_utils.log` file is still used, the logger name remains `src.subprocess_utils` despite the
+      moved module's `__name__`, and importing both paths registers exactly one module handler. Verify the
+      existing `SubprocessUtilities` API still behaves as before.
 
       **Old-path re-exports**
       Retain an appropriate module docstring at each old path, followed by these explicit imports:
@@ -556,10 +579,10 @@ COMPLETED
         ```
 
     5. Check the completed unit before testing:
-       - The implementation is at `src/core/` and the old path contains only its docstring and shim imports.
-       - Required internal imports use the correct core leaf modules.
-       - Existing package-root exports and logging initialization remain in place.
-       - The old and new imports expose the same class/function objects; the shim has not created a second implementation.
+    - The implementation is at `src/core/` and the old path contains only its docstring and shim imports.
+    - Required internal imports use the correct core leaf modules.
+    - Existing package-root exports and logging initialization remain in place.
+    - The old and new imports expose the same class/function objects; the shim has not created a second implementation.
     6. Run the affected tests for this module and the full suite.<br>
     Use the VS Code test explorer or run:
 
@@ -585,7 +608,6 @@ COMPLETED
     Keep `src/__init__.py` importing its existing old paths for now.<br>
     Its imports pass through the shims, and its existing `configure_logging(...)` call configures the single moved logging implementation
     before the subprocess module registers its handler.
-
 
       The `subprocess` re-export temporarily preserves the existing `@patch('src.subprocess_utils.subprocess.Popen')` and `.run` tests.<br>
       Both paths refer to the same standard-library module object, so those patches still reach the implementation.<br>
@@ -696,10 +718,10 @@ COMPLETED
     - after each batch, run the focused tests for errors, logging, and subprocess utilities, then the full suite.
     - Run the focused tests for errors:
       - `python -m unittest tests.test_audio_metadata tests.test_audio_normalization tests.test_audio_playlist tests.test_directory_processing tests.test_subprocess_utilities`
-      - Run focused tests for logging:
-        - `python -m unittest tests.test_logging_config -v`
-      - Run focused tests for subprocess utilities:
-       - `python -m unittest tests.test_subprocess_utilities -v`
+    - Run focused tests for logging:
+      - `python -m unittest tests.test_logging_config -v`
+    - Run focused tests for subprocess utilities:
+      - `python -m unittest tests.test_subprocess_utilities -v`
     - In a fresh interpreter, import each moved `src.core` leaf module
     and confirm there is no partially initialized module / circular-import failure. COMPLETED
     - Search `src/core/` for imports from `src` outside `src.core.*`,
@@ -713,11 +735,11 @@ COMPLETED
     **Step 7: Remove the compatibility surface and package-root logging setup last**
 
     Preconditions:
-      - Complete Steps 4.1–4.3, 5, and 6.3–6.4. COMPLETED
-      - Production code and tests must use the new src.core.* paths COMPLETED
-      - main.py, src/gui/wx_app.py, and tests/__init__.py must each call bootstrap_logging()
-      before any application module registers a module-specific handler. COMPLETED
-      - While the compatibility files still exist, search Python files for old imports and inspect every match:
+    - Complete Steps 4.1–4.3, 5, and 6.3–6.4. COMPLETED
+    - Production code and tests must use the new src.core.* paths COMPLETED
+    - main.py, src/gui/wx_app.py, and `tests/__init__.py` must each call bootstrap_logging()
+    before any application module registers a module-specific handler. COMPLETED
+    - While the compatibility files still exist, search Python files for old imports and inspect every match:
 
       ```powershell
       git grep -nE '(^|[[:space:]])(from src import|import src([.]|[[:space:]]|$)|from src[.](errors|logging_config|level_filter|subprocess_utils|generated_files)([.]|[[:space:]]|$))' -- '*.py'
@@ -729,231 +751,243 @@ COMPLETED
       - Re-run the affected tests. Do not remove the compatibility files while consumers still depend on them. COMPLETED
 
     Make these changes in order:
-      - Delete the old-path shim files: COMPLETED
-        - `src/errors.py`
-        - `src/logging_config.py`
-        - `src/level_filter.py`
-        - `src/subprocess_utils.py`
-        - `src/generated_files/__init__.py`
-      - Do *not* delete: COMPLETED
-        - src/core/errors.py
-        - src/core/logging_config.py
-        - src/core/level_filter.py
-        - src/core/subprocess_utils.py
-        - src/core/paths.py.
-      - Make src/__init__.py contain only its existing package docstring. COMPLETED
-        - Remove every import and re-export, src_logger, the call to configure_logging(...), and __all__.
-      - Leave the explicit bootstrap calls in main.py, src/gui/wx_app.py, and tests/__init__.py in place. COMPLETED
-        - Do not move them below application imports or module-handler registration.
-        - Do not add a bootstrap call to src/core/__init__.py or any core module.
-      - Verify logging startup in separate fresh Python processes for each path: COMPLETED
-        - CLI (main.py --help)
-        ```powershell
-        Remove-Item .\src\generated_files\log_files\*.log
-        python .\main.py --help
-        Get-ChildItem .\src\generated_files\log_files
-        ```
-        - direct GUI startup (src.gui.wx_app.run_gui()) COMPLETED
-        ```powershell
-        Remove-Item .\src\generated_files\log_files\*.log -ErrorAction SilentlyContinue
-        python -c "from src.gui.wx_app import run_gui; run_gui()"
-        ```
-        Close the GUI and then:
-        ```powershell
-        Get-ChildItem .\src\generated_files\log_files
-        ```
-      - Use this temporary, uncommitted harness to check CLI, GUI, and test collection COMPLETED
-        - the harness runs CLI, GUI, and test collection in three separate for loops.
-        - each loop spawns a fresh Python process that wraps src.core.logging_config.configure_logging to count calls.
-        - when the GUI is fully loaded, close it normally to continue the harness.
-        - expected out put is help message from the CLI and:
-          - cli: logging configured once; package and module output verified.
-          - gui: logging configured once; package and module output verified.
-          - tests: logging configured once; package and module output verified.
-        ```powershell
-        $check = @'
-        import logging
-        import os
-        import runpy
-        import sys
-        import unittest
-        import uuid
+    - Delete the old-path shim files: COMPLETED
+      - `src/errors.py`
+      - `src/logging_config.py`
+      - `src/level_filter.py`
+      - `src/subprocess_utils.py`
+      - `src/generated_files/__init__.py`
+    - Do *not* delete: COMPLETED
+      - src/core/errors.py
+      - src/core/logging_config.py
+      - src/core/level_filter.py
+      - src/core/subprocess_utils.py
+      - src/core/paths.py.
+    - Make `src/__init__.py` contain only its existing package docstring. COMPLETED
+      - Remove every import and re-export, src_logger, the call to configure_logging(...), and `__all__`.
+    - Leave the explicit bootstrap calls in main.py, src/gui/wx_app.py, and `tests/__init__.py` in place. COMPLETED
+      - Do not move them below application imports or module-handler registration.
+      - Do not add a bootstrap call to `src/core/__init__.py` or any core module.
+    - Verify logging startup in separate fresh Python processes for each path: COMPLETED
+      - CLI (main.py --help)
 
-        path = sys.argv[1]
+      ```powershell
+      Remove-Item .\src\generated_files\log_files\*.log
+      python .\main.py --help
+      Get-ChildItem .\src\generated_files\log_files
+      ```
 
-        # Importing src alone must not configure package logging.
-        import src
-        assert not logging.getLogger("src").handlers
+      - direct GUI startup (src.gui.wx_app.run_gui()) COMPLETED
 
-        from src.core import logging_config
-        from src.core.constants import LOG_DIR, LOG_EXT, UTF8
-        from src.core.paths import GENERATED_PATH
+      ```powershell
+      Remove-Item .\src\generated_files\log_files\*.log -ErrorAction SilentlyContinue
+      python -c "from src.gui.wx_app import run_gui; run_gui()"
+      ```
 
-        assert not logging_config._package_logging_configured
-        assert not logging.getLogger("src").handlers
+      Close the GUI and then:
 
-        # Count configurations and check ordering before module handlers are added.
-        calls = 0
-        original_configure = logging_config.configure_logging
-        original_add_handler = logging_config.add_module_handler
+      ```powershell
+      Get-ChildItem .\src\generated_files\log_files
+      ```
 
-        def counted_configure(*args, **kwargs):
-            global calls
-            calls += 1
-            return original_configure(*args, **kwargs)
+    - Use this temporary, uncommitted harness to check CLI, GUI, and test collection COMPLETED
+      - the harness runs CLI, GUI, and test collection in three separate for loops.
+      - each loop spawns a fresh Python process that wraps src.core.logging_config.configure_logging to count calls.
+      - when the GUI is fully loaded, close it normally to continue the harness.
+      - expected out put is help message from the CLI and:
+        - cli: logging configured once; package and module output verified.
+        - gui: logging configured once; package and module output verified.
+        - tests: logging configured once; package and module output verified.
 
-        def checked_add_handler(*args, **kwargs):
-            assert calls == 1, "Module handler registered before package configuration"
-            assert logging_config._package_logging_configured
-            return original_add_handler(*args, **kwargs)
+      ```powershell
+      $check = @'
+      import logging
+      import os
+      import runpy
+      import sys
+      import unittest
+      import uuid
 
-        logging_config.configure_logging = counted_configure
-        logging_config.add_module_handler = checked_add_handler
+      path = sys.argv[1]
 
-        if path == "cli":
-            sys.argv = ["main.py", "--help"]
-            try:
-                runpy.run_path("main.py", run_name="__main__")
-            except SystemExit as exc:
-                assert exc.code in (0, None), f"CLI exited with {exc.code}"
-            module_logger = logging.getLogger("__main__")
-            module_file = "main"
+      # Importing src alone must not configure package logging.
+      import src
+      assert not logging.getLogger("src").handlers
 
-        elif path == "gui":
-            from src.gui.wx_app import run_gui
-            run_gui()  # Close the window normally to continue.
-            module_logger = logging.getLogger("src.gui.wx_app")
-            module_file = "wx_app"
+      from src.core import logging_config
+      from src.core.constants import LOG_DIR, LOG_EXT, UTF8
+      from src.core.paths import GENERATED_PATH
 
-        elif path == "tests":
-            loader = unittest.TestLoader()
-            loader.discover("tests", top_level_dir=".")
-            assert not loader.errors, "\n".join(loader.errors)
-            module_logger = logging.getLogger("src.audio_info.audio_art")
-            module_file = "audio_art"
+      assert not logging_config._package_logging_configured
+      assert not logging.getLogger("src").handlers
 
-        else:
-            raise ValueError(f"Unknown startup path: {path}")
+      # Count configurations and check ordering before module handlers are added.
+      calls = 0
+      original_configure = logging_config.configure_logging
+      original_add_handler = logging_config.add_module_handler
 
-        assert calls == 1, f"configure_logging called {calls} times"
+      def counted_configure(*args, **kwargs):
+          global calls
+          calls += 1
+          return original_configure(*args, **kwargs)
 
-        package_logger = logging.getLogger("src")
-        assert len(package_logger.handlers) == 5, (
-            f"Expected five package handlers, found {len(package_logger.handlers)}"
-        )
+      def checked_add_handler(*args, **kwargs):
+          assert calls == 1, "Module handler registered before package configuration"
+          assert logging_config._package_logging_configured
+          return original_add_handler(*args, **kwargs)
 
-        log_dir = os.path.join(GENERATED_PATH, LOG_DIR)
-        for level in ("debug", "info", "warning", "error", "critical"):
-            log_path = os.path.join(log_dir, level + LOG_EXT)
-            assert os.path.isfile(log_path), f"Missing package log: {log_path}"
+      logging_config.configure_logging = counted_configure
+      logging_config.add_module_handler = checked_add_handler
 
-        # Write unique markers and verify they reach package and module logs.
-        marker = f"startup-check-{path}-{uuid.uuid4()}"
-        package_logger.warning(marker)
-        module_logger.info(marker)
+      if path == "cli":
+          sys.argv = ["main.py", "--help"]
+          try:
+              runpy.run_path("main.py", run_name="__main__")
+          except SystemExit as exc:
+              assert exc.code in (0, None), f"CLI exited with {exc.code}"
+          module_logger = logging.getLogger("__main__")
+          module_file = "main"
 
-        for handler in package_logger.handlers + module_logger.handlers + logging.getLogger().handlers:
-            handler.flush()
+      elif path == "gui":
+          from src.gui.wx_app import run_gui
+          run_gui()  # Close the window normally to continue.
+          module_logger = logging.getLogger("src.gui.wx_app")
+          module_file = "wx_app"
 
-        for filename in ("warning" + LOG_EXT, module_file + LOG_EXT):
-            log_path = os.path.join(log_dir, filename)
-            with open(log_path, encoding=UTF8) as log:
-                assert marker in log.read(), f"Marker missing from {log_path}"
+      elif path == "tests":
+          loader = unittest.TestLoader()
+          loader.discover("tests", top_level_dir=".")
+          assert not loader.errors, "\n".join(loader.errors)
+          module_logger = logging.getLogger("src.audio_info.audio_art")
+          module_file = "audio_art"
 
-        print(f"{path}: logging configured once; package and module output verified.")
-        '@
+      else:
+          raise ValueError(f"Unknown startup path: {path}")
 
-        foreach ($path in @("cli", "gui", "tests")) {
-            $check | python - $path
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "$path startup check failed."
-                break
-            }
-        }
-        ```
-      - in the same process, run `python -m unittest discover -s tests -t . -v`
+      assert calls == 1, f"configure_logging called {calls} times"
+
+      package_logger = logging.getLogger("src")
+      assert len(package_logger.handlers) == 5, (
+          f"Expected five package handlers, found {len(package_logger.handlers)}"
+      )
+
+      log_dir = os.path.join(GENERATED_PATH, LOG_DIR)
+      for level in ("debug", "info", "warning", "error", "critical"):
+          log_path = os.path.join(log_dir, level + LOG_EXT)
+          assert os.path.isfile(log_path), f"Missing package log: {log_path}"
+
+      # Write unique markers and verify they reach package and module logs.
+      marker = f"startup-check-{path}-{uuid.uuid4()}"
+      package_logger.warning(marker)
+      module_logger.info(marker)
+
+      for handler in package_logger.handlers + module_logger.handlers + logging.getLogger().handlers:
+          handler.flush()
+
+      for filename in ("warning" + LOG_EXT, module_file + LOG_EXT):
+          log_path = os.path.join(log_dir, filename)
+          with open(log_path, encoding=UTF8) as log:
+              assert marker in log.read(), f"Marker missing from {log_path}"
+
+      print(f"{path}: logging configured once; package and module output verified.")
+      '@
+
+      foreach ($path in @("cli", "gui", "tests")) {
+          $check | python - $path
+          if ($LASTEXITCODE -ne 0) {
+              Write-Error "$path startup check failed."
+              break
+          }
+      }
+      ```
+
+    - in the same process, run `python -m unittest discover -s tests -t . -v`
 
     After Step 7, verify these invariants
 
     Python imports no longer use from src import ... COMPLETED
-      - for exported application names, the removed old module paths, or src.generated_files. COMPLETED
-      - Core leaf modules do not import through the src root, old shims, or higher application layers COMPLETED
-      - nothing under src/core/ imports wx or tqdm. COMPLETED
+    - for exported application names, the removed old module paths, or src.generated_files. COMPLETED
+    - Core leaf modules do not import through the src root, old shims, or higher application layers COMPLETED
+    - nothing under src/core/ imports wx or tqdm. COMPLETED
 
     Validation: COMPLETED
     - After Step 7, the full suite must pass using the new paths; the removed old paths are no longer supported. COMPLETED
 
 4. Milestone 4: Progress interface COMPLETED
-  - Add `core/progress.py` with the `ProgressReporter` protocol (`start(total, description)`, `advance(step)`, `finish()`).
-  - Add `core/null_progress.py` with the no-op `NullProgress` implementation; re-export both from `core/__init__.py`.
-  - `total=None` means indeterminate (spinner).
-  - `finish()` returns the elapsed time in seconds (float).
-    - Callers currently read `spinner.elapsed_time` (`audio_normalization.py` ebu/peak/rms success messages, `spinner_popen_pipe` success message);
-    - they use the `finish()` return value instead.
-    - `NullProgress.finish()` returns 0.0 and `FakeProgress` returns a settable value.
-  - `yaspin` and `tqdm` are NOT removed from the project:
-    - they stay as the CLI display, in `cli/progress.py` (Milestone 6). Milestone 4 only moves them out of `core/`.
-  - Files: `src/core/progress.py`, `src/core/null_progress.py`, `src/core/__init__.py`, `tests/support.py`, `tests/test_progress.py`, `tests/test_null_progress.py`
-  - Work:
-    - add a recording `FakeProgress` to `tests/support.py`
-    - test `FakeProgress` semantics in `tests/test_progress.py`
-    and `NullProgress` no-op semantics in `tests/test_null_progress.py` (including the `finish()` elapsed return)
-    - once `core/subprocess_utils.py` exists (Milestone 3):
-      - replace its `yaspin` use (`spinner_popen_pipe`, `spinner_subprocess_run`) with `ProgressReporter` calls:
-        - (`start(None, ...)` and `finish()`) taking an optional `progress=None` (defaults to `NullProgress`)
-      - `spinner_subprocess_run` returns `(process, elapsed)` instead of `(process, spinner)`
-    - keep the `show_spinner` parameter on:
-      - `get_ebu_loudness_info`, `ebu_normalize_file`, `peak_normalize_file`, `rms_normalize_file`, `level_normalize_walk` and `convert_file`;
-      - it exists so unit tests run headless.
-      - `show_spinner=False` means no reporter is used (`NullProgress`); `show_spinner=True` uses the supplied `progress`
-    - add optional `progress=None` to those same operations (and `audio_utilities.py` caller of `get_ebu_loudness_info`)
-      and pass it through to `subprocess_utils`
-    - CLI behavior is unchanged in the end:
-      - Until `SpinnerProgress` exists (Milestone 6), `main.py` supplies a temporary `yaspin`-backed reporter (outside `core/`) so CLI spinners keep working after this milestone
-  - Validation: existing tests keep passing with `show_spinner=False`; no test imports or invokes `yaspin` or `tqdm`.
-  - Exit criteria: the interface exists and has tests; `core/` has no `yaspin` import; the five yaspin CLI operations still show their spinner.
+
+- Add `core/progress.py` with the `ProgressReporter` protocol (`start(total, description)`, `advance(step)`, `finish()`).
+- Add `core/null_progress.py` with the no-op `NullProgress` implementation; re-export both from `core/__init__.py`.
+- `total=None` means indeterminate (spinner).
+- `finish()` returns the elapsed time in seconds (float).
+  - Callers currently read `spinner.elapsed_time` (`audio_normalization.py` ebu/peak/rms success messages, `spinner_popen_pipe` success message);
+  - they use the `finish()` return value instead.
+  - `NullProgress.finish()` returns 0.0 and `FakeProgress` returns a settable value.
+- `yaspin` and `tqdm` are NOT removed from the project:
+  - they stay as the CLI display, in `cli/progress.py` (Milestone 6). Milestone 4 only moves them out of `core/`.
+- Files: `src/core/progress.py`, `src/core/null_progress.py`, `src/core/__init__.py`, `tests/support.py`, `tests/test_progress.py`, `tests/test_null_progress.py`
+- Work:
+  - add a recording `FakeProgress` to `tests/support.py`
+  - test `FakeProgress` semantics in `tests/test_progress.py`
+  and `NullProgress` no-op semantics in `tests/test_null_progress.py` (including the `finish()` elapsed return)
+  - once `core/subprocess_utils.py` exists (Milestone 3):
+    - replace its `yaspin` use (`spinner_popen_pipe`, `spinner_subprocess_run`) with `ProgressReporter` calls:
+      - (`start(None, ...)` and `finish()`) taking an optional `progress=None` (defaults to `NullProgress`)
+    - `spinner_subprocess_run` returns `(process, elapsed)` instead of `(process, spinner)`
+  - keep the `show_spinner` parameter on:
+    - `get_ebu_loudness_info`, `ebu_normalize_file`, `peak_normalize_file`, `rms_normalize_file`, `level_normalize_walk` and `convert_file`;
+    - it exists so unit tests run headless.
+    - `show_spinner=False` means no reporter is used (`NullProgress`); `show_spinner=True` uses the supplied `progress`
+  - add optional `progress=None` to those same operations (and `audio_utilities.py` caller of `get_ebu_loudness_info`)
+    and pass it through to `subprocess_utils`
+  - CLI behavior is unchanged in the end:
+    - Until `SpinnerProgress` exists (Milestone 6), `main.py` supplies a temporary `yaspin`-backed reporter (outside `core/`) so CLI spinners keep working after this milestone
+- Validation: existing tests keep passing with `show_spinner=False`; no test imports or invokes `yaspin` or `tqdm`.
+- Exit criteria: the interface exists and has tests; `core/` has no `yaspin` import; the five yaspin CLI operations still show their spinner.
 
 5. Milestone 5: Models move and decouple COMPLETED
-  - Move model packages into `src/models/` and remove display dependencies.
-  - Files: `src/audio_info/`, `src/audio_normalize/`, `src/dir_processing/`
-  - Work:
-    - `git mv` each module and leave temporary re-exports at the old paths
-    - `AudioMetadata.create_album_dirs(tld, progress=None)` reports through `ProgressReporter` instead of importing `tqdm`
-      (CLI still renders it with `tqdm` via `TqdmProgress`, Milestone 6)
-    - update `mock.patch` targets in tests to the new module paths
-    - re-assess models that log warnings. Some will have to become exceptions, others may be downgraded to info, or removed entirely
-  - Validation: tests that patched `tqdm` or `yaspin` now assert on `FakeProgress` calls; tests still never use `tqdm` or `yaspin`.
-  - Exit criteria: `grep` finds no `wx`, `argparse`, `tqdm`, or `yaspin` import under `src/models/`.
+
+- Move model packages into `src/models/` and remove display dependencies.
+- Files: `src/audio_info/`, `src/audio_normalize/`, `src/dir_processing/`
+- Work:
+  - `git mv` each module and leave temporary re-exports at the old paths
+  - `AudioMetadata.create_album_dirs(tld, progress=None)` reports through `ProgressReporter` instead of importing `tqdm`
+    (CLI still renders it with `tqdm` via `TqdmProgress`, Milestone 6)
+  - update `mock.patch` targets in tests to the new module paths
+  - re-assess models that log warnings. Some will have to become exceptions, others may be downgraded to info, or removed entirely
+- Validation: tests that patched `tqdm` or `yaspin` now assert on `FakeProgress` calls; tests still never use `tqdm` or `yaspin`.
+- Exit criteria: `grep` finds no `wx`, `argparse`, `tqdm`, or `yaspin` import under `src/models/`.
 
 6. Milestone 6: CLI extraction COMPLETED
-  - Move command-line code out of main.py.
-  - Files: main.py, new src/cli/
-  - Preconditions: COMPLETED
-    - Run the full test suite to ensure current functionality is intact.
-  - work:
-    - Keep the existing main.py invocation operational throughout extraction.
 
-    **Step 1** COMPLETED
-    - build the new parser and command layer so they are callable and testable alongside the unchanged main.py:
-      - Use the constants defined in src/cli/constants.py. COMPLETED
-      - Move CustomHelpFormatter, CustomArgumentParser, parser construction, existing_file, and existing_path to src/cli/parser.py; COMPLETED
-        - expose parser construction as build_parser().
-      - Copy the subcommand handlers to src/cli/commands.py. COMPLETED
-      - Add run_cli_command(args) to src/cli/commands.py. COMPLETED
-        - It dispatches the parsed command and returns 0 on success or 1 on command failure.
-      - Add to src/cli/progress.py:
-        - TqdmProgress (tqdm), used by create_album_dir.
-        - SpinnerProgress (yaspin), whose finish() returns elapsed_time;
-          - use it for get_ebu_loudness_info, ebu_normalize_file, peak_normalize_file, rms_normalize_file, and convert_file.
-      - Wire the new command handlers to the new progress classes. COMPLETED
-      - Keep any old main.py handlers and progress shim operational during this stage; COMPLETED
-        - do not redirect or remove the old CLI path merely because the new modules exist.
+- Move command-line code out of main.py.
+- Files: main.py, new src/cli/
+- Preconditions: COMPLETED
+  - Run the full test suite to ensure current functionality is intact.
+- work:
+  - Keep the existing main.py invocation operational throughout extraction.
+
+  **Step 1** COMPLETED
+  - build the new parser and command layer so they are callable and testable alongside the unchanged main.py:
+    - Use the constants defined in src/cli/constants.py. COMPLETED
+    - Move CustomHelpFormatter, CustomArgumentParser, parser construction, existing_file, and existing_path to src/cli/parser.py; COMPLETED
+      - expose parser construction as build_parser().
+    - Copy the subcommand handlers to src/cli/commands.py. COMPLETED
+    - Add run_cli_command(args) to src/cli/commands.py. COMPLETED
+      - It dispatches the parsed command and returns 0 on success or 1 on command failure.
+    - Add to src/cli/progress.py:
+      - TqdmProgress (tqdm), used by create_album_dir.
+      - SpinnerProgress (yaspin), whose finish() returns elapsed_time;
+        - use it for get_ebu_loudness_info, ebu_normalize_file, peak_normalize_file, rms_normalize_file, and convert_file.
+    - Wire the new command handlers to the new progress classes. COMPLETED
+    - Keep any old main.py handlers and progress shim operational during this stage; COMPLETED
+      - do not redirect or remove the old CLI path merely because the new modules exist.
 
     **Step 2** COMPLETED
     - verify parity between the old and new CLI implementations before changing main.py.
       - Run the checks from the repository root in PowerShell.
         - This helper compares exit codes and captured output.
         - It supports different arguments for old and new runs, which is useful when using separate disposable input copies and output directories.
+
         ```powershell
         $ParityDir = Join-Path $PWD "parity-results"
         New-Item -ItemType Directory -Force -Path $ParityDir | Out-Null
@@ -1035,14 +1069,14 @@ COMPLETED
     **STEP 3** COMPLETED
     - after parity is verified, switch main.py to delegate CLI commands to the new layer: COMPLETED
       - Keep main(args) as the entry point. It runs the GUI for gui; otherwise, it returns run_cli_command(args). COMPLETED
-      - Keep sys.exit(main(args)) in the __main__ block. COMPLETED
+      - Keep sys.exit(main(args)) in the `__main__` block. COMPLETED
       - Remove the old subcommand-handler implementations from main.py once delegation is in place and callers have been checked. COMPLETED
       - Replace the temporary Milestone 4 yaspin shim with SpinnerProgress once the old path no longer needs it. COMPLETED
 
     Validation: COMPLETED
-      - Run the existing test suite before and after the cutover. COMPLETED
-      - Keep python main.py ... operational and repeat representative checks through that entry point after delegation. COMPLETED
-      - Test GUI startup separately; a GUI help comparison does not count as launching or testing the GUI. COMPLETED
+    - Run the existing test suite before and after the cutover. COMPLETED
+    - Keep python main.py ... operational and repeat representative checks through that entry point after delegation. COMPLETED
+    - Test GUI startup separately; a GUI help comparison does not count as launching or testing the GUI. COMPLETED
 
     Exit criteria: COMPLETED
     - The new CLI passes parity checks before main.py delegates to it.
@@ -1050,117 +1084,122 @@ COMPLETED
     - main.py contains only argument-parsing wiring and the dispatch entry point.
 
 7. Milestone 7: Controllers IN PROGRESS
-  - Introduce controllers that own validation and model coordination, delivered in two phases.
-  - Files: new `src/controllers/`, `src/gui/`, GUI functional tests, `.github/workflows/python-app.yml`, and test documentation
-  - Phase 1: move everything that does not belong in `MainFrame` to its proper home IN PROGRESS
-    - 7.1a move `_validate_dir` and `_validate_file` out of `MainFrame` into a shared validation module (no `wx` import) COMPLETED
-    - 7.1b move worker-thread orchestration (`run_task`, `worker`) out of `MainFrame` into a shared task runner (no `wx` import) COMPLETED
-    - 7.1c define the view interface (`show_message`, `show_error`, `show_generated_files`, `set_busy`); `MainFrame` implements it COMPLETED
-    - 7.1d construct model instances in one composition root instead of module-level globals in `handlers.py` COMPLETED
-    - 7.1e establish the GUI functional-test baseline against the current `MainFrame`; follow
-      [the standalone 7.1e plan](mvc-7.1e-gui-functional-testing.md)
-    - 7.1f leave `MainFrame` with widget construction, layout, event binding, and view-interface methods only
-    - Validation: model/unit tests and the functional GUI baseline pass using the validated 7.1e procedure;
-      moved code has unit tests that need no `wx`.
-    - Exit criteria: `MainFrame` contains no validation, threading, or model-coordination logic.
-  - Phase 2: create one controller per functional area, one area per iteration, in this order
-    - 7.2a name management
-    - 7.2b art processing
-    - 7.2c audio conversion
-    - 7.2d audio leveling
-    - 7.2e playlist processing
-    - 7.2f removal processing
-    - 7.2g information
-    - Each iteration:
-      - add the controller, taking plain values and the view interface, using the Phase 1 validation and task runner
-      - wire the matching `handlers.py` / `MainFrame` path and CLI command (where behavior overlaps) to the controller
-      - add controller tests using a fake view and `NullProgress`; no `wx` import is needed
-      - run the model/unit suite and functional GUI suite before starting the next area, sequentially until concurrent
-        execution has passed the isolation checks in the 7.1e plan for that environment
-  - Exit criteria: controllers contain no widget references; all six areas use controllers; the functional baseline passes.
+
+- Introduce controllers that own validation and model coordination, delivered in two phases.
+- Files: new `src/controllers/`, `src/gui/`, GUI functional tests, `.github/workflows/python-app.yml`, and test documentation
+- Phase 1: move everything that does not belong in `MainFrame` to its proper home IN PROGRESS
+  - 7.1a move `_validate_dir` and `_validate_file` out of `MainFrame` into a shared validation module (no `wx` import) COMPLETED
+  - 7.1b move worker-thread orchestration (`run_task`, `worker`) out of `MainFrame` into a shared task runner (no `wx` import) COMPLETED
+  - 7.1c define the view interface (`show_message`, `show_error`, `show_generated_files`, `set_busy`); `MainFrame` implements it COMPLETED
+  - 7.1d construct model instances in one composition root instead of module-level globals in `handlers.py` COMPLETED
+  - 7.1e establish the GUI functional-test baseline against the current `MainFrame`; follow
+    [the standalone 7.1e plan](mvc-7.1e-gui-functional-testing.md)
+  - 7.1f leave `MainFrame` with widget construction, layout, event binding, and view-interface methods only
+  - Validation: model/unit tests and the functional GUI baseline pass using the validated 7.1e procedure;
+    moved code has unit tests that need no `wx`.
+  - Exit criteria: `MainFrame` contains no validation, threading, or model-coordination logic.
+- Phase 2: create one controller per functional area, one area per iteration, in this order
+  - 7.2a name management
+  - 7.2b art processing
+  - 7.2c audio conversion
+  - 7.2d audio leveling
+  - 7.2e playlist processing
+  - 7.2f removal processing
+  - 7.2g information
+  - Each iteration:
+    - add the controller, taking plain values and the view interface, using the Phase 1 validation and task runner
+    - wire the matching `handlers.py` / `MainFrame` path and CLI command (where behavior overlaps) to the controller
+    - add controller tests using a fake view and `NullProgress`; no `wx` import is needed
+    - run the model/unit suite and functional GUI suite before starting the next area, sequentially until concurrent
+      execution has passed the isolation checks in the 7.1e plan for that environment
+- Exit criteria: controllers contain no widget references; all six areas use controllers; the functional baseline passes.
 
 8. Milestone 8: wx view split
-  - Split `MainFrame` into frame plus panels and replace `EventHandlers`.
-  - Files: `src/gui/wx_app.py`, `src/gui/handlers.py`, new `src/views/wx/`
-  - Work:
-    - keep `src/gui/` launchable while the replacement view is developed
-    - do not remove `handlers.py` or redirect `run_gui` until the replacement passes GUI parity checks
-    - one panel class per notebook tab (art, convert, normalize, playlist, metadata, directory)
-    - panels bind events and forward plain values to controllers; they implement the view interface
-    - add `views/wx/progress.py` with `GaugeProgress` (native wxPython only; no `tqdm`, no `yaspin`)
-      - updating widgets only through `wx.CallAfter`
-      - determinate (`total` set; replaces `tqdm` for `create_album_dir`): `wx.Gauge` with range `total`, `advance()` updates the value
-      - indeterminate (`total=None`; replaces the `yaspin` spinner): show a native `wx.ActivityIndicator`
-        (the installed wxPython version is >=4.2.3); use a `wx.Gauge` driven by `Pulse()` via `wx.Timer` only as a fallback
-      - `finish()` stops/hides the widget and returns elapsed seconds (`time.perf_counter`), matching `SpinnerProgress`,
-        so success messages keep the same "in N secs" text
-      - alternative to evaluate in this milestone: `wx.ProgressDialog` (`wx.PD_ELAPSED_TIME`; `Pulse()` for indeterminate)
-        as a modal/"toast"-like display; `wx.adv.NotificationMessage` is only for a completion notice, not live progress
-    - keep the existing worker-thread behavior so the UI stays responsive
-    - preserve stable widget names and adapt the Milestone 7 functional tests to the replacement view, extending them
-      for new progress behavior; verify required names remain present and unique across the GUI
-    - after parity is verified
-      - switch `run_gui` to the replacement view and retain a compatibility adapter if existing callers still import `src/gui/`
-      - remove `handlers.py` only when no callers depend on it
-  - Validation:
-    - keep the existing GUI smoke test passing during development
-    - keep the functional GUI tests discoverable and runnable individually and as a suite in the VS Code Python Test Explorer
-    - use the 7.1e plan's sequential test procedure unless concurrent execution has passed its isolation checks for the
-      environment; do not rely on discovery order or allow concurrent fixture use
-    - preserve separate test processes, headless `xvfb-run` execution, and the workflow's `ACT`-specific output isolation
-    - manually verify startup and each tab's primary workflow, validation, progress, dialogs, and generated outputs before cutover.
-  - Exit criteria:
-    - the replacement GUI passes parity checks
-    - automated functional tests exercise all six tabs and pass in Test Explorer, GitHub Actions, and GLA
-    - CI and Test Explorer follow the validated sequential or isolated concurrent procedure for each environment
-    - all interactive or test-targeted widgets have unique names, verified by the GUI tests
-    - no controller or model references a widget
-    - `run_gui` is re-exported from `views/wx/__init__.py`
-    - the old GUI implementation is retired only after cutover.
+
+- Split `MainFrame` into frame plus panels and replace `EventHandlers`.
+- Files: `src/gui/wx_app.py`, `src/gui/handlers.py`, new `src/views/wx/`
+- Work:
+  - keep `src/gui/` launchable while the replacement view is developed
+  - do not remove `handlers.py` or redirect `run_gui` until the replacement passes GUI parity checks
+  - one panel class per notebook tab (art, convert, normalize, playlist, metadata, directory)
+  - panels bind events and forward plain values to controllers; they implement the view interface
+  - add `views/wx/progress.py` with `GaugeProgress` (native wxPython only; no `tqdm`, no `yaspin`)
+    - updating widgets only through `wx.CallAfter`
+    - determinate (`total` set; replaces `tqdm` for `create_album_dir`): `wx.Gauge` with range `total`, `advance()` updates the value
+    - indeterminate (`total=None`; replaces the `yaspin` spinner): show a native `wx.ActivityIndicator`
+      (the installed wxPython version is >=4.2.3); use a `wx.Gauge` driven by `Pulse()` via `wx.Timer` only as a fallback
+    - `finish()` stops/hides the widget and returns elapsed seconds (`time.perf_counter`), matching `SpinnerProgress`,
+      so success messages keep the same "in N secs" text
+    - alternative to evaluate in this milestone: `wx.ProgressDialog` (`wx.PD_ELAPSED_TIME`; `Pulse()` for indeterminate)
+      as a modal/"toast"-like display; `wx.adv.NotificationMessage` is only for a completion notice, not live progress
+  - keep the existing worker-thread behavior so the UI stays responsive
+  - preserve stable widget names and adapt the Milestone 7 functional tests to the replacement view, extending them
+    for new progress behavior; verify required names remain present and unique across the GUI
+  - after parity is verified
+    - switch `run_gui` to the replacement view and retain a compatibility adapter if existing callers still import `src/gui/`
+    - remove `handlers.py` only when no callers depend on it
+- Validation:
+  - keep the existing GUI smoke test passing during development
+  - keep the functional GUI tests discoverable and runnable individually and as a suite in the VS Code Python Test Explorer
+  - use the 7.1e plan's sequential test procedure unless concurrent execution has passed its isolation checks for the
+    environment; do not rely on discovery order or allow concurrent fixture use
+  - preserve separate test processes, headless `xvfb-run` execution, and the workflow's `ACT`-specific output isolation
+  - manually verify startup and each tab's primary workflow, validation, progress, dialogs, and generated outputs before cutover.
+- Exit criteria:
+  - the replacement GUI passes parity checks
+  - automated functional tests exercise all six tabs and pass in Test Explorer, GitHub Actions, and GLA
+  - CI and Test Explorer follow the validated sequential or isolated concurrent procedure for each environment
+  - all interactive or test-targeted widgets have unique names, verified by the GUI tests
+  - no controller or model references a widget
+  - `run_gui` is re-exported from `views/wx/__init__.py`
+  - the old GUI implementation is retired only after cutover.
 
 9. Milestone 9: Resources and generated output
-  - Separate static assets from runtime output.
-  - Files: `src/generated_files/`, `.gitignore`, `src/core/paths.py`
-  - Work:
-    - move `icon_files/` and `licenses/` to `src/resources/`
-    - move `AlbumArt/` to `src/resources/AlbumArt/`; these jpegs are user-supplied resources used by `set_album_art`, not
-      fixtures, and are NOT tracked. Update `set_album_art` and every path reference to the new location
-    - consolidate to a single master `.gitignore` at the repo root:
-      - merge the rules from `src/generated_files/.gitignore` (`Music/**/*.*`, `test.m3u`, `AlbumArt/*.*`) and
-        `docs/excel_files/.gitignore` (`~$*.xlsx`, `.~lock.*.xlsx#`) into root rules with full paths
-      - add `src/resources/AlbumArt/*.jpg` (the directory always exists and always holds at least one usable jpg, so no `.gitkeep`), `output/`,
-        `doxygen.log` and the existing generated-output entries under their new paths
-      - delete the nested `.gitignore` files once their rules are in the root file
-      - run `git rm -r --cached` on anything already tracked that is now ignored, and confirm with `git status` and
-        `git check-ignore -v` on sample paths
-    - point `GENERATED_PATH` at `output/` (or a user data directory) and git-ignore it
-    - update every path reference, including the GUI icons and the "generated files" dialogs
-  - Exit criteria: no tracked runtime output or `AlbumArt` jpegs remain under `src/`; exactly one `.gitignore` exists (at the root).
+
+- Separate static assets from runtime output.
+- Files: `src/generated_files/`, `.gitignore`, `src/core/paths.py`
+- Work:
+  - move `icon_files/` and `licenses/` to `src/resources/`
+  - move `AlbumArt/` to `src/resources/AlbumArt/`; these jpegs are user-supplied resources used by `set_album_art`, not
+    fixtures, and are NOT tracked. Update `set_album_art` and every path reference to the new location
+  - consolidate to a single master `.gitignore` at the repo root:
+    - merge the rules from `src/generated_files/.gitignore` (`Music/**/*.*`, `test.m3u`, `AlbumArt/*.*`) and
+      `docs/excel_files/.gitignore` (`~$*.xlsx`, `.~lock.*.xlsx#`) into root rules with full paths
+    - add `src/resources/AlbumArt/*.jpg` (the directory always exists and always holds at least one usable jpg, so no `.gitkeep`), `output/`,
+      `doxygen.log` and the existing generated-output entries under their new paths
+    - delete the nested `.gitignore` files once their rules are in the root file
+    - run `git rm -r --cached` on anything already tracked that is now ignored, and confirm with `git status` and
+      `git check-ignore -v` on sample paths
+  - point `GENERATED_PATH` at `output/` (or a user data directory) and git-ignore it
+  - update every path reference, including the GUI icons and the "generated files" dialogs
+- Exit criteria: no tracked runtime output or `AlbumArt` jpegs remain under `src/`; exactly one `.gitignore` exists (at the root).
 
 10. Milestone 10: Test and validation
-  - take test layout from flat to mirrored folders as decided in Milestone 1
-  - Files: test modules and supporting fixtures
-  - Work:
-    - create mirrored folder structure for tests
-    - move existing test modules into the mirrored structure as needed
-    - update import paths in the test modules to reflect the new structure
-    - update any supporting fixtures or helper modules to match the mirrored layout
-    - ensure test discovery works with the new structure
-  - Validation:
-    - run model/unit and GUI functional suites in separate processes using the validated 7.1e procedure
-    - verify GUI functional tests in VS Code Test Explorer and run them headlessly under `xvfb-run` in GitHub Actions and GLA
-    - perform manual validation of the CLI and GUI workflows
-  - Exit criteria: all tests pass and manual validation confirms expected behavior.
+
+- take test layout from flat to mirrored folders as decided in Milestone 1
+- Files: test modules and supporting fixtures
+- Work:
+  - create mirrored folder structure for tests
+  - move existing test modules into the mirrored structure as needed
+  - update import paths in the test modules to reflect the new structure
+  - update any supporting fixtures or helper modules to match the mirrored layout
+  - ensure test discovery works with the new structure
+- Validation:
+  - run model/unit and GUI functional suites in separate processes using the validated 7.1e procedure
+  - verify GUI functional tests in VS Code Test Explorer and run them headlessly under `xvfb-run` in GitHub Actions and GLA
+  - perform manual validation of the CLI and GUI workflows
+- Exit criteria: all tests pass and manual validation confirms expected behavior.
 
 11. Milestone 11: Cleanup and documentation
-  - Remove the temporary re-exports and obsolete packages.
-  - Files: old package locations, `Doxyfile`, `docs/md_files/`, `docs/dot_files/`, `README.md`, `.github/instructions/python.instructions.md`
-  - Work:
-    - delete old paths and the compatibility re-exports
-    - update Doxygen input paths and regenerate `docs/dot_files` diagrams
-    - update README and `docs/md_files/*` for the new layout
-    - move test modules into mirrored folders if chosen in Milestone 1
-  - Exit criteria: full suite and CI pass with only the new import paths.
+
+- Remove the temporary re-exports and obsolete packages.
+- Files: old package locations, `Doxyfile`, `docs/md_files/`, `docs/dot_files/`, `README.md`, `.github/instructions/python.instructions.md`
+- Work:
+  - delete old paths and the compatibility re-exports
+  - update Doxygen input paths and regenerate `docs/dot_files` diagrams
+  - update README and `docs/md_files/*` for the new layout
+  - move test modules into mirrored folders if chosen in Milestone 1
+- Exit criteria: full suite and CI pass with only the new import paths.
 
 ## Test And Validation Status
 
@@ -1178,11 +1217,11 @@ COMPLETED
 ## Repo Risks And Mismatches
 
 1. `src/__init__.py` imports from submodules that import back from `src`
-  1. moving constants and errors to `core/` removes the cycle, but the order of edits matters. Empty the root `__init__.py` last.
-2. `yaspin` assumes a terminal and does NOT work with wxPython. It is retained for CLI mode and confined to
+2. moving constants and errors to `core/` removes the cycle, but the order of edits matters. Empty the root `__init__.py` last.
+3. `yaspin` assumes a terminal and does NOT work with wxPython. It is retained for CLI mode and confined to
    `cli/progress.py` (`SpinnerProgress`); GUI mode uses `GaugeProgress` (`wx.ActivityIndicator` / `Pulse()`) instead.
-  1. `SubprocessUtilities` must never import `yaspin`; reporter selection (CLI vs GUI) happens in the front end.
-  2. verify the GUI spinner animates when a subprocess runs from a worker thread, and that tests use `FakeProgress`.
+1. `SubprocessUtilities` must never import `yaspin`; reporter selection (CLI vs GUI) happens in the front end.
+2. verify the GUI spinner animates when a subprocess runs from a worker thread, and that tests use `FakeProgress`.
 3. `wx.Gauge` and widgets must only be touched from the main thread. All `GaugeProgress` updates go through `wx.CallAfter`.
 4. `docs/dot_files/*` and `doxygen.log` are generated artifacts; regenerate rather than hand-edit.
 5. `docs/scripts/` contains standalone experiments that may import from `src`; check them before deleting old paths.
