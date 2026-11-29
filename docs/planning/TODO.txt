@@ -56,7 +56,32 @@ DOXYGEN:
     b) need to say which functions are CLI only, GUI only, or CLI & GUI
       i) note that explicit single file ebu, peak and rms are only available under CLI
     c) should add GUI instructions to workflow as well
-    d)
+  TODO
+
+  5) update doxyfile to be os agnostic
+    a) Use forward slashes (/) for all paths.
+    Doxygen automatically converts / to \ on Windows, whereas backslashes will fail on Ubuntu.
+    Always write paths like INPUT = src/core include/utils.
+    b) Stick to relative paths.
+    Reference directories relative to where the Doxyfile lives (or where doxygen is invoked)
+    rather than using OS-specific roots like C:/... or /home/....
+    c) Rely on the system PATH for external tools.
+    Leave DOT_PATH, MSCGEN_PATH, and DIA_PATH blank.
+    As long as Graphviz (dot) and other tools are added to your environment PATH on both Windows and Ubuntu,
+    Doxygen will find them automatically.
+    d) Use environment variables for dynamic differences.
+    Doxygen expands variables using the $(VAR_NAME) syntax on both operating systems.
+    If you ever need an OS-specific path or version string, pass it via an environment variable before running Doxygen:text
+    e) Watch out for case sensitivity.
+    Windows ignores file case, while Ubuntu enforces it.
+    Ensure every filename and directory in INPUT, EXCLUDE, IMAGE_PATH, and HTML_HEADER matches the exact capitalization on disk.
+    f) Keep standard line endings.
+    Doxygen parses both Windows (CRLF) and Unix (LF) line endings without issue, though sticking to LF in version control prevents unnecessary Git diffs.
+    g)update documentation workflow section for doxyfile configuration
+  TODO
+
+  6) update Ubuntu Doxygen and Graphviz to match Windows
+    a) doxygen -> 1.18, Graphviz ->?
   TODO
 TODO
 
