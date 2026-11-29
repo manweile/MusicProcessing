@@ -115,48 +115,8 @@ It works with Python 3.10+ on Linux, Windows and macOS, and has no dependencies 
 
 ## VS Code
 
-[VS Code](https://code.visualstudio.com/). Follow the links.
-
-### Extensions
-
-To export a list of extensions in use:
-
-```powershell
-code --list-extensions --show-versions > D:\MusicProcessing\docs\extensions\extensions.txt
-```
-
-To install from extensions.txt:
-
-```powershell
-Get-Content -Path "D:\MusicProcessing\docs\extensions\extensions.txt" | ForEach-Object { code --install-extension $_ --force }
-```
-
-**Caveat Emptor**
-I make no promises about usability if you install the extensions as is, I can't know whats on *your* system after all.<br>
-I also use VS Code extensions for C/C++ development, so there are extensions dependent on that in my list.
-
-I am reasonably confident VS Code won't turn belly up on you, it's never happened to me when I have installed from an extensions list.
-
-**Note** VS code needs to be in your system PATH.
-
-The extensions I regard as required or essential:
-
-- pretty much anything Python related by Microsoft
-- pretty much anything Github related from Github
-- Doxygen & GraphViz related
-- various file type viewers/support
-  - Word doc/ODT
-  - Markdown
-  - Pdf's
-  - Spreadsheets
-  - YAML
-- Test Adapters & Explorer UI's
-
-The heuristic I use for selection is:
-
-- does it meet my needs
-- how many downloads does it have
-- is it currently supported
+[VS Code](https://code.visualstudio.com/), [VS Code Docs](https://code.visualstudio.com/docs).<br>
+Follow the links, a full entry for VS code setup is well beyond the scope of this document.
 
 ### Launch json
 
@@ -178,7 +138,8 @@ Tasks.json is a configuration file used to automate repetitive development workf
 Instead of manually opening a terminal and typing commands, you can trigger them with a single keyboard shortcut or from drop down menus.<br>
 It is located in the `.vscode`folder at the root of your project workspace.
 
-## Github Instructions
+
+### Github Instructions
 
 The instructions md files automatically configure and guide the behavior of GitHub Copilot.<br>
 They act as persistent background rules that force the AI to follow your team's exact coding standards, frameworks,
@@ -189,12 +150,55 @@ It's behaviour is injected into every single prompt or inline request across the
 
 The scoped files are at `/.github/instructions` and need an `applyTo` glob pattern file specifying when they apply.
 
-## Github Workflows
+### Github Workflows
 
 GitHub workflow YAML files define automated processes for your code repository.<br>
 They act as the "instruction manuals" for GitHub Actions, telling GitHub exactly when and
 how to automatically build, test, package, or deploy your project.<br>
 These files must be saved in the `.github/workflows/` directory of your repository to work.
+
+### Extensions
+
+There is a remarkable ecosystem [VS Code Extensions](https://marketplace.visualstudio.com/VSCode).
+
+The extensions I regard as required or essential:
+
+- pretty much anything Python related by Microsoft
+- pretty much anything Github related from Github
+- Doxygen & GraphViz related
+- various file type viewers/support
+  - Word doc/ODT
+  - Markdown
+  - Pdf's
+  - Spreadsheets
+  - YAML
+- Test Adapters & Explorer UI's
+
+The heuristic I use for selection is:
+
+- does it meet my needs
+- how many downloads does it have
+- is it currently supported
+
+To export a list of extensions in use:
+
+```powershell
+code --list-extensions --show-versions > D:\MusicProcessing\docs\extensions\extensions.txt
+```
+
+To install from extensions.txt:
+
+```powershell
+Get-Content -Path "D:\MusicProcessing\docs\extensions\extensions.txt" | ForEach-Object { code --install-extension $_ --force }
+```
+
+**Caveat Emptor**
+I make no promises about usability if you install the extensions as is, I can't know whats on *your* system after all.<br>
+I also use VS Code extensions for C/C++ development, so there are extensions dependent on that in my list.
+
+I am reasonably confident VS Code won't turn belly up on you, it's never happened to me when I have installed from an extensions list.
+
+**Note** VS code needs to be in your system PATH.
 
 ## GitHub Local Actions
 
@@ -214,15 +218,14 @@ Once nektos/act has the execution path and dependencies, it uses the Docker API 
   - [nektos/act User Guide](https://nektosact.com/)
 - [Docker](https://docs.docker.com/engine/)
 
-I'm not going to go into *all* the ins and outs of installing nektos/act and Docker here.<br>
+I'm not going to go into *all* the ins and outs of installing and using nektos/act and Docker here.<br>
 You can find the documentation by following the links.<br>
 While it is tedious, it is not overly complex.
 
-I am also not going into how to use both - thats a whole other kettle of fish and well beyond the scope of this document.
-
 ### Images and Runners
 
-GLA **requires** a Ubuntu image; easiest way to get an image is via terminal cli: `docker pull <image>`<br>
+GLA requires Docker, and a Linux distro image, Ubuntu is the default image.<br>
+Easiest way to get an image is via terminal cli: `docker pull <image>`<br>
 e.g. `docker pull docker.gitea.com/runner-images:ubuntu-26.04`
 
 Your choice of image is coupled to the workflow(s) that use it; considerations are:
@@ -244,10 +247,10 @@ This requires a `.actrc` file
 - on Ubuntu
   - `~/.actrc`
 
-Add the image to the file: `docker pull docker.gitea.com/runner-images:ubuntu-26.04`
+Add the mapping command to the file: `-P ubuntu-26.04=docker.gitea.com/runner-images:ubuntu-26.04`
 
 Map the runner label defined in `python-app.yml` ie `runs-on: ubuntu-26.04` to its matching local Docker image in GLA's **Runners** settings.<br>
-Ensure the checkbox next to `ubuntu-26.04` is enabled so nektos/act uses the Ubuntu 26.04 container image specified in `.actrc` without prompting.
+Ensuring the checkbox for `ubuntu-26.04` is enabled causes nektos/act to use that container image specified in `.actrc` without prompting.
 
 ### Secrets (GITHUB_TOKEN)
 
@@ -261,23 +264,23 @@ Use a token with only the permissions those jobs need, store it in the extension
 
 Configure the following flags in GLA's **Options** settings to test uncommitted changes and speed up local runs:
 
-- **`artifact-server-path`**
+- *`artifact-server-path`*
   - on Windows: `C:\temp\act-artifacts`
   - on Ubuntu: `/tmp/act-artifacts`
   - Provides a local directory for `actions/cache` and artifact storage when running outside GitHub.
-- **`bind`**:
+- *`bind`*:
   - `true`
   - Tells act to bind-mount the current worktree directly into the job container instead of copying it,
   allowing local runs to test uncommitted workflow or source changes.
   - *(Note: Set to `false` if you need container-isolated filesystem changes, such as symlinking temporary directories inside Linux.)*
-- **`container-options`**
+- *`container-options`*
   - on Windows: `-v act-pip-cache:/root/.cache/pip`
   - on Ubuntu:  `-v act-pip-cache:/root/.cache/pip -v /opt/hostedtoolcache:/opt/hostedtoolcache`
   - Mounts persistent Docker volumes so Python toolchains and `pip` wheels (such as `wxPython`) survive across container resets.
-- **`pull`**
+- *`pull`*
   - `false`
   - Stops act from checking Docker Hub for newer runner images before every local execution.
-- **`reuse`**
+- *`reuse`*
   - `true`
   - Keeps the job container alive between runs so system packages (`apt`), FFmpeg binaries, and Python dependencies do not reinstall from scratch.
 
