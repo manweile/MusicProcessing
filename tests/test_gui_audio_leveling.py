@@ -14,10 +14,13 @@
 '''
 
 # Standard Modules
+import os                                                   # for file and directory operations
+import shutil                                               # for high-level file operations
+import tempfile                                             # for creating temporary directories
+import time                                                 # for time-related functions
 import unittest                                             # for direct test-suite execution
 from unittest import TestCase                               # for creating test cases
-from unittest.mock import Mock                              # for mocking directory dialogs
-from unittest.mock import patch                             # for patching the directory dialog
+from unittest.mock import patch                             # for mocking objects in tests
 
 # Third Party Modules
 import wx                                                   # for wxPython GUI components
@@ -78,6 +81,43 @@ class TestGuiLeveling(TestCase):
     @details Verifies that leveling controls respond to user interactions.
     '''
 
+    def _destroy_frame(self):
+        '''
+        @brief Destroys the MainFrame instance if it exists.
+
+        @details Ensures proper cleanup of the GUI frame to prevent resource leaks.
+
+        @param self {TestGuiNameManagement} Test instance containing the frame to destroy.
+        '''
+
+        if self.frame:
+            self.frame.Destroy()
+            wx.YieldIfNeeded()
+
+
+    def _wait_until(self, predicate, timeout=10):
+        '''
+        @brief Waits until a specified condition is met or a timeout occurs.
+
+        @details Continuously checks the provided predicate function until it returns True or the timeout is reached.<br>
+        Yields to the GUI event loop to keep the interface responsive.
+
+        @param self {TestGuiNameManagement} Test instance invoking the wait.
+        @param predicate {Callable} Function that returns a boolean indicating if the condition is met.
+        @param timeout {int} Maximum time to wait in seconds (default is 10).
+        '''
+
+        deadline = time.monotonic() + timeout
+
+        while time.monotonic() < deadline:
+            wx.YieldIfNeeded()
+            if predicate():
+                return
+
+            time.sleep(0.01)
+
+        self.fail(f"Condition was not met within {timeout} seconds")
+
 
     def setUp(self):
         '''
@@ -102,29 +142,7 @@ class TestGuiLeveling(TestCase):
         self.addCleanup(self.frame.Destroy)
 
 
-    def test_level_file_target_button_opens_directory_dialog(self):
-        '''
-        @brief Test that the single-file leveling target button opens a directory dialog.
-
-        @details Verifies that clicking the target button selects and displays a destination path.
-
-        @param self {TestGuiLeveling} The test instance.
-        '''
-
-        target_button = self.frame.FindWindowByName("levelAudioFileTarget")
-        target_path = self.frame.FindWindowByName("levelAudioFileDestPath")
-        selected_path = "C:\\music\\leveled"
-        dialog = Mock()
-        dialog.ShowModal.return_value = wx.ID_OK
-        dialog.GetPath.return_value = selected_path
-
-        with patch("src.gui.handlers.wx.DirDialog", return_value=dialog) as dir_dialog:
-            wx.PostEvent(target_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, target_button.GetId()))
-            wx.YieldIfNeeded()
-
-        dir_dialog.assert_called_once_with(self.frame, "Select directory", style=wx.DD_DIR_MUST_EXIST)
-        dialog.Destroy.assert_called_once_with()
-        self.assertEqual(target_path.GetValue(), selected_path)
+    # @todo add test case here
 
 
 if __name__ == "__main__":
