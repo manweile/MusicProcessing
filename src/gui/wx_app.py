@@ -1039,7 +1039,7 @@ class MainFrame(wx.Frame):
         self.convertAudioFileTarget.Bind(wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_dir(evt, self.convertAudioFileDestPath))
 
         # create the convert audio file button
-        self.convertAudioFile = wx.Button(filePanel, label="Convert Audio File")
+        self.convertAudioFile = wx.Button(filePanel, label="Convert Audio File", name="convertAudioFile")
         self.convertAudioFile.Bind(wx.EVT_BUTTON, self.eventHandlers.on_convert_file)
 
         # add info text controls to the grid layout

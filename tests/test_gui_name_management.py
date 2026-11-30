@@ -148,6 +148,10 @@ class TestGuiNameManagement(TestCase):
         # reuse the wx.App instance for the GUI tests, else could get a segmentation fault due to multiple wx.App instances
         cls.app = get_wx_app()
 
+        # only need to create temp source folder once and add it to post cleanup
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-gui-")
+        cls.addClassCleanup(cls.temp_dir.cleanup)
+
         # prepare the list of source file paths for the tests
         cls.prepped_src_file_paths = [TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_MP3_GENESIS, TEST_MP3_NO_METADATA, TEST_WMA_CCR]
 
@@ -161,26 +165,32 @@ class TestGuiNameManagement(TestCase):
         @param self {TestGuiNameManagement} Test instance receiving the setup environment.
         '''
 
-        temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-gui-")
-        self.addCleanup(temp_dir.cleanup)
+        # create temp prepped folder for source files and ensure cleanup after the test cases
+        self.prepped = os.path.join(self.temp_dir.name, "PreppedMusic")
+        os.makedirs(self.prepped, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
-        self.prepped = os.path.join(temp_dir.name, "PreppedMusic")
-        self.generated = os.path.join(temp_dir.name, "generated")
+        self.generated = os.path.join(self.temp_dir.name, "generated_files")
         os.makedirs(os.path.join(self.generated, CSV_DIR), exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.generated, ignore_errors=True)
 
         # patch the GENERATED_PATH constant to point to the temporary generated directory
-        # need it for the tests that check on report generation
         generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 
         # copy in the fixtures
         for source in self.prepped_src_file_paths:
+            # determine the relative path of the source file with respect to the test root directory
             relative_source_path = os.path.relpath(source, TESTS_TLD)
+            # extract the artist name from the relative path to create the artist directory structure
             artist = relative_source_path.split(os.sep, 1)[0]
+            # create the artist directory under the prepped folder if it doesn't exist
             artist_dir = os.path.join(self.prepped, artist)
             os.makedirs(artist_dir, exist_ok=True)
-            shutil.copy2(source, os.path.join(artist_dir, os.path.basename(source)))
+            # copy the source file into the artist directory under the prepped folder
+            target_dir = os.path.join(artist_dir, os.path.basename(source))
+            shutil.copy2(source, target_dir)
 
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(

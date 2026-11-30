@@ -458,15 +458,23 @@ class TestAudioMetadata(TestCase):
         expected_dirs = set()
 
         for source in self.prepped_src_file_paths:
+            # determine the relative path of the source file with respect to the test root directory
             relative_source_path = os.path.relpath(source, TESTS_TLD)
+            # extract the artist and album from the relative path, no need for filename
             artist, album, _ = relative_source_path.split(os.sep, 2)
-            album_dir = os.path.join(prepped_source, artist, album)
-            os.makedirs(album_dir, exist_ok=True)
-            shutil.copy2(source, os.path.join(album_dir, os.path.basename(source)))
+            # create the /artist/album directory under the prepped source path if it doesn't exist
+            artist_album_dir = os.path.join(prepped_source, artist, album)
+            os.makedirs(artist_album_dir, exist_ok=True)
+            # copy the source audio file into the /artist/album directory
+            shutil.copy2(source, os.path.join(artist_album_dir, os.path.basename(source)))
+
+            # copy the folder art into the album directory
             source_cover = os.path.join(os.path.dirname(source), FOLDER_ART)
-            shutil.copy2(source_cover, os.path.join(album_dir, FOLDER_ART))
+            shutil.copy2(source_cover, os.path.join(artist_album_dir, FOLDER_ART))
+
             # track the expected files
             expected_files.add(Path(relative_source_path).with_suffix(MP3_EXT))
+
             # track the expected directories
             expected_dirs.add(Path(artist))
             expected_dirs.add(Path(os.path.join(artist, album)))
