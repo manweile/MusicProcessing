@@ -40,7 +40,7 @@ from tests import TESTS_TLD                                 # for audio utility 
 # Local Module Classes
 from src.models.audio_info import AudioUtilities            # for utility functionality under test
 # for test-specific loudness configuration
-from src.models.audio_info.audio_utilities import normalization
+# from src.models.audio_info.audio_utilities import normalization
 
 ## @var utilities
 # @brief AudioUtilities instance under test.
@@ -66,12 +66,7 @@ class TestAudioUtilities(TestCase):
         '''
 
         cls.converted = os.path.join(TESTS_PATH, "ConvertedClipCheckMusic")
-        cls.clip_check_source_paths = [
-            TEST_MP3_10CC,
-            TEST_DIAMOND_RIO,
-            TEST_LENNOX,
-            TEST_MP3_SMEAGOL
-        ]
+        cls.clip_check_source_paths = [TEST_MP3_10CC, TEST_DIAMOND_RIO, TEST_LENNOX, TEST_MP3_SMEAGOL]
 
         if os.path.exists(cls.converted):
             shutil.rmtree(cls.converted)
@@ -301,13 +296,7 @@ class TestAudioUtilities(TestCase):
         if os.path.exists(output_path):
             os.remove(output_path)
 
-        # patch object get_ebu_loudness_info
-        info_func = "get_ebu_loudness_info"
-        loudness_info = normalization.get_ebu_loudness_info
-
-        # for headless test, disable the spinner by passing show_spinner=False and not sending a progress reporter
-        with patch.object(normalization, info_func, side_effect=lambda file_path, **kwargs: loudness_info(file_path, show_spinner=False)):
-            utilities.clip_check_walk(self.converted)
+        utilities.clip_check_walk(self.converted)
 
         #  verify output txt file exists
         self.assertTrue(os.path.exists(output_path))
@@ -326,6 +315,43 @@ class TestAudioUtilities(TestCase):
         self.assertIn("rms clipping amount", content)
 
         self.assertIn("ebu dynamic leveling required", content)
+        self.assertIn("ebu linear leveling adjustment", content)
+
+
+    def test_clip_check_file(self):
+        '''
+        @brief Test for potential clipping and headroom analysis on a single file.
+
+        @details Verifies the utility processes an individual audio file and generates the expected report.
+
+        @test Happy path.
+
+        @param self {TestAudioUtilities} The instance of the test class.
+        '''
+
+        output_path = os.path.join(GENERATED_PATH, RESULT_DIR, f"clip_check_file{RESULT_EXT}")
+        if os.path.exists(output_path):
+            os.remove(output_path)
+
+        converted_file = os.path.join(self.converted, "Diamond Rio", "Diamond Rio-Lyin' Eyes.mp3")
+        utilities.clip_check_file(converted_file)
+
+        # verify output txt file exists
+        self.assertTrue(os.path.exists(output_path))
+
+        # verify file contains expected leveling information
+        with open(output_path, "r") as f:
+            content = f.read()
+
+        # tests/Music/Diamond Rio/Diamond Rio-Lyin' Eyes.mp3
+        # no headroom (already clipping), max volume: 0.00 dB
+        # peak leveling adjustment: -3.00 dB to target peak: -3.00 dB
+        # rms clipping amount: 13.00 dB with mean volume: -15.00 dB, max volume: 0.00 dB and rms adjustment: +13.00 dB
+        # ebu linear leveling adjustment: -3.43 dB to target integrated loudness: -16.00 LUFS
+        # can peak level, has rms clipping, can ebu linear level
+        self.assertIn("no headroom", content)
+        self.assertIn("peak leveling adjustment", content)
+        self.assertIn("rms clipping amount", content)
         self.assertIn("ebu linear leveling adjustment", content)
 
 

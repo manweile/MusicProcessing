@@ -271,10 +271,6 @@ TODO
 ------------------------------------------------------------------------------------------------------------------------------------------------------
 
 CLI:
-  1) playlist update having optional target input
-    a) keeps pattern established by convert and level
-  TODO
-
   2) change command arguments THIS IS A BIG REFACTOR
     a)
       _COMMAND_ARGUMENTS = {
@@ -333,12 +329,8 @@ GUI:
     a) reference appropriately and use
   TODO
 
-  5) decide if models that can take optional target (conversion, leveling, playlist (a todo of its own)) get GUI functionality
-    a) add optional target directory input, default to output/Music
-      i) applies to single file conversion
-      ii) applies to directory walk conversions
-    b) remove "after conversion" move dialog
-      i) IFF user goes with default (no target dir), then modal warning dialog to move files from src/generated_files/Music
+  5) decide if models that can take optional target (conversion, leveling, playlist) get modal warning functionality
+    a) IFF user goes with default (no target dir), then modal warning dialog to move files from project default output location
   TODO
 
   6) add icons to tabs

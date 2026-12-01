@@ -142,6 +142,7 @@ class AudioUtilities():
                 elif math.isclose(max_volume, target_tp, abs_tol=TOLERANCE):
                     peak_text = f"already at target peak: {max_volume:.2f} dB, peak normalization not needed"
                 else:
+                    # can be peak leveled
                     peak_adjustment = target_tp - max_volume
                     peak_text = f"peak leveling adjustment: {peak_adjustment:+.2f} dB to target peak: {target_tp:.2f} dB"
 
@@ -154,6 +155,7 @@ class AudioUtilities():
                     rms_adjustment = true_peak - mean_volume
                     rms_clip_amount = max_volume + rms_adjustment
 
+                    # Determine if the RMS adjustment will cause clipping
                     if rms_clip_amount > 0.0:
                         rms_text = (
                             f"rms clipping amount: {rms_clip_amount:.2f} dB "
@@ -161,6 +163,7 @@ class AudioUtilities():
                             f"and rms adjustment: {rms_adjustment:+.2f} dB"
                         )
                     else:
+                        # can be rms leveled
                         rms_text = f"rms leveling adjustment: {rms_adjustment:+.2f} dB"
 
                 data.append(rms_text)

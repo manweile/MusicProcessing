@@ -454,3 +454,7 @@ DISPOSED:
     a) use it to size app frame
     b) divide it in half to set splitter sash
   COMPLETED
+
+  52) playlist update having optional target input
+    a) keeps pattern established by convert and level
+  COMPLETED
