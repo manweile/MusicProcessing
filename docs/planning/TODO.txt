@@ -264,8 +264,7 @@ MODELS:
   7) get_tags_walk does NOT require ffprobe option
     a) ffmpeg does NOT have native metadata, can only report metadata tags IFF they are present ie flac, id3, m4a, asf
     b) therefore the use ffprobe functionality does NOT need to be cli or gui exposed
-    c) get_ffprobe_tags should be retained however and become a power user CLI only function for single files
-  TODO
+  COMPLETED
 TODO
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------
