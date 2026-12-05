@@ -1,0 +1,9 @@
+PS D:\MusicProcessing\tests\Music\Alannah Myles\A-Lan-Nah> ffprobe -v error -select_streams v -show_entries stream=index,codec_name:stream_disposition=attached_pic -of default=noprint_wrappers=1 ".\Alannah Myles-Do You Really Wanna Know Me.flac"
+index=1
+codec_name=mjpeg
+DISPOSITION:attached_pic=1
+PS D:\MusicProcessing\tests\Music\Alannah Myles\A-Lan-Nah>
+
+• If it has a picture attribute: The output will show DISPOSITION:attached_pic=1 alongside a codec like mjpeg or png.
+• If it is a regular video stream (not cover art): The output will show DISPOSITION:attached_pic=0.
+• If there are no images or video streams at all: The command returns completely empty (no output).
