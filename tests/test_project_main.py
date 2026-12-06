@@ -5,7 +5,7 @@
 
 @brief Defines the test main logging class.
 
-@details Verifies that running the application creates its main log file.
+@details Exercises main.py as an entry point, verifying startup logging, GUI dispatch, and help output.
 
 @version 1.0.0
 @date 2026-11-05

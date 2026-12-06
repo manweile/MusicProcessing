@@ -39,9 +39,6 @@ from src.core.constants import RESULT_DIR                   # for the CSV direct
 from src.core.constants import RESULT_EXT                   # for the CSV file extension
 
 from tests import TEST_FLAC_CREAM_BADGE                     # test data for FLAC Cream badge
-from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
-from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
-from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
 from tests import TESTS_TLD                                 # test music directory
 
 # Local Module Classes
@@ -94,7 +91,8 @@ class TestGuiAudioConversion(TestCase):
     ''''
     @brief Tests for the GUI audio conversion functionality.
 
-    @details Verifies that the GUI correctly handles audio conversion operations, including selecting source files, choosing output formats, and initiating the conversion process.
+    @details Verifies that the GUI correctly handles audio conversion operations.<br>
+    Testing the conversion process itself is handled in the corresponding model tests.
     '''
 
     def _destroy_frame(self):
@@ -140,7 +138,8 @@ class TestGuiAudioConversion(TestCase):
         '''
         @brief Initializes data for for the GUI audio conversion tests.
 
-        @details Initializes the wx.App instance and sets up the list of source file paths to be used in the test suite.
+        @details Initializes the wx.App instance and sets up the list of source file paths to be used in the test suite.<br>
+        Tests are about GUI functionality, not the underlying conversion logic, so only need minimal set of source files for the tests.
 
         @param cls {TestGuiAudioConversion} Test class receiving shared fixtures.
         '''
@@ -152,8 +151,9 @@ class TestGuiAudioConversion(TestCase):
         cls.temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-gui-")
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
-        # test fixtures with co-located art files
-        cls.prepped_src_file_paths = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+        # test fixture must have co-located art file
+        # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
+        cls.prepped_src_file_paths = [TEST_FLAC_CREAM_BADGE]
 
 
     def setUp(self):
@@ -190,6 +190,7 @@ class TestGuiAudioConversion(TestCase):
 
         # patch the GENERATED_PATH constant to point to the temporary generated directory
         generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
+        # using directory_processing because the underlying models are creating results files with functions from that class
         generated_path_patcher.start()
         # ensure the GENERATED_PATH patch is cleaned up after the test cases
         self.addCleanup(generated_path_patcher.stop)
@@ -199,27 +200,30 @@ class TestGuiAudioConversion(TestCase):
         self.expected_dirs = set()
 
         # copy in the fixtures
-        for source in self.prepped_src_file_paths:
-            # determine the relative path of the source file with respect to the test root directory
-            relative_source_path = os.path.relpath(source, TESTS_TLD)
-            # extract the artist and album from the relative path, no need for filename
-            artist, album, _ = relative_source_path.split(os.sep, 2)
-            # create the /artist/album directory under the prepped source path if it doesn't exist
-            artist_album_dir = os.path.join(self.prepped, artist, album)
-            os.makedirs(artist_album_dir, exist_ok=True)
-            # copy the source audio file into the /artist/album directory
-            shutil.copy2(source, os.path.join(artist_album_dir, os.path.basename(source)))
+        for audio_file in self.prepped_src_file_paths:
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
 
-            # copy the folder art into the album directory
-            source_cover = os.path.join(os.path.dirname(source), FOLDER_ART)
-            shutil.copy2(source_cover, os.path.join(artist_album_dir, FOLDER_ART))
+            # track the expected mp3 files
+            expected_mp3 = Path(relative_file_path).with_suffix(MP3_EXT)
+            self.expected_files.add(expected_mp3)
 
-            # track the expected files
-            self.expected_files.add(Path(relative_source_path).with_suffix(MP3_EXT))
+            # don't need the filename, just the all the folder parts
+            parts = relative_file_path.split(os.sep)[:-1]
 
             # track the expected directories
-            self.expected_dirs.add(Path(artist))
-            self.expected_dirs.add(Path(os.path.join(artist, album)))
+            for i in range(1, len(parts) + 1):
+                self.expected_dirs.add(Path(os.path.join(*parts[:i])))
+
+            # create the target folders structure from the parts and copy audio with all metadata to it
+            target_path = os.path.join(self.prepped, *parts)
+            os.makedirs(target_path, exist_ok=True)
+            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
+
+            # copy the folder art into the target directory
+            audio_cover = os.path.join(os.path.dirname(audio_file), FOLDER_ART)
+            shutil.copy2(audio_cover, os.path.join(target_path, FOLDER_ART))
 
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(
@@ -298,9 +302,17 @@ class TestGuiAudioConversion(TestCase):
         self.assertIsNotNone(convert_button)
 
         # specify the source, optional target, and expected result files for conversion
-        source = os.path.join(self.prepped, os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD))
+        relative_file_path = os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD)
+        source = os.path.join(self.prepped, relative_file_path)
         target = os.path.join(self.music_dir)
-        expected_audio = os.path.join(self.music_dir, "Cream", "Goodbye", "Cream-Badge.mp3")
+
+        # get the artist and album name dynamically, must handle any folder depth
+        parts = relative_file_path.split(os.sep)[:-1]
+        expected_path = os.path.join(self.music_dir, *parts)
+        expected_audio_name = os.path.basename(source).replace(".flac", ".mp3")
+
+        # set expected audio & report path
+        expected_audio = os.path.join(expected_path, expected_audio_name)
         report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
 
         # set the source and target paths in the GUI
@@ -355,6 +367,7 @@ class TestGuiAudioConversion(TestCase):
         # verify the number of files and directories matches the expected count
         self.assertEqual(len(leveled_files), len(self.expected_files))
         self.assertEqual(len(leveled_dirs), len(self.expected_dirs))
+
         # verify the actual files and directories match the expected ones
         self.assertEqual(leveled_files, self.expected_files)
         self.assertEqual(leveled_dirs, self.expected_dirs)
@@ -400,6 +413,7 @@ class TestGuiAudioConversion(TestCase):
         # verify the number of files and directories matches the expected count
         self.assertEqual(len(leveled_files), len(self.expected_files))
         self.assertEqual(len(leveled_dirs), len(self.expected_dirs))
+
         # verify the actual files and directories match the expected ones
         self.assertEqual(leveled_files, self.expected_files)
         self.assertEqual(leveled_dirs, self.expected_dirs)

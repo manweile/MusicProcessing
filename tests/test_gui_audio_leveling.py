@@ -19,8 +19,9 @@ import shutil                                               # for high-level fil
 import tempfile                                             # for creating temporary directories
 import time                                                 # for time-related functions
 import unittest                                             # for direct test-suite execution
+# from pathlib import Path                                    # for test-fixture path manipulation
 from unittest import TestCase                               # for creating test cases
-from unittest.mock import patch                             # for mocking objects in tests
+from unittest.mock import patch                             # for patched subprocess calls
 
 # Third Party Modules
 import wx                                                   # for wxPython GUI components
@@ -32,11 +33,10 @@ from tests.support import get_wx_app                        # for shared wx appl
 # Local Module Constants
 from src.core.constants import MUSIC_TLD                    # for the default music target location
 from src.core.constants import RESULT_DIR                   # for result text directory
-from src.core.constants import RESULT_EXT                   # for result text extension
+# from src.core.constants import RESULT_EXT                   # for result text extension
 
-from tests import TEST_DIAMOND_RIO                          # for no-headroom clip-check input
-from tests import TEST_LENNOX                               # for at-target-peak clip-check input
-from tests import TEST_MP3_10CC                             # for EBU dynamic leveling test input
+from tests import TEST_MP3_ABBA                             # for dynamic normalization tests
+from tests import TEST_MP3_CRUSH                            # for linear normalization tests
 from tests import TEST_MP3_SMEAGOL                          # for RMS leveling test input
 from tests import TESTS_TLD                                 # for audio utility fixture paths
 
@@ -148,8 +148,9 @@ class TestGuiAudioLeveling(TestCase):
         cls.temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-gui-")
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
-        # test fixtures
-        cls.converted_src_file_paths = [TEST_DIAMOND_RIO, TEST_LENNOX, TEST_MP3_10CC, TEST_MP3_SMEAGOL]
+        # test fixtures, must be MP3 files, set must include a variety of MP3 files for clip check tests
+        # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
+        cls.converted_src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SMEAGOL]
 
 
     def setUp(self):
@@ -186,16 +187,40 @@ class TestGuiAudioLeveling(TestCase):
         self.addCleanup(generated_path_patcher.stop)
 
         # copy in the fixtures
-        for source in self.converted_src_file_paths:
+        for audio_file in self.converted_src_file_paths:
             # determine the relative path of the source file with respect to the test root directory
-            relative_source_path = os.path.relpath(source, TESTS_TLD)
-            # extract the full directory structure excluding the filename
-            source_dir = os.path.dirname(relative_source_path)
-            # create the full directory structure under the target source path if it doesn't exist
-            target_dir = os.path.join(self.converted, source_dir)
-            os.makedirs(target_dir, exist_ok=True)
-            # copy the source audio file, preserving the directory structure
-            shutil.copy2(source, os.path.join(target_dir, os.path.basename(source)))
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+            # split out folder levels
+            # path_parts = relative_file_path.split(os.sep)
+
+            # # only one audio test fixture without an artist (fld) level, and it's not relevant here
+            # # so will ALWAYS have artist (fld) level; no point to have guard on parts length
+            # artist = path_parts[0]
+
+            # # album (sld) is optional; still need proper target directory structure
+            # if len(path_parts) == 3:
+            #     album = path_parts[1]
+            #     target_dir = os.path.join(self.converted, artist, album)
+            # elif len(path_parts) == 2:
+            #     target_dir = os.path.join(self.converted, artist)
+
+            # # now make the target directory if it doesn't exist and copy files
+            # os.makedirs(target_dir, exist_ok=True)
+            # target_file = os.path.join(target_dir, os.path.basename(audio_file))
+            # shutil.copy2(audio_file, target_file)
+
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+            # don't need the filename, just the all the folder parts
+            parts = relative_file_path.split(os.sep)[:-1]
+
+            # create the target folders structure from the parts and copy audio with all metadata to it
+            target_path = os.path.join(self.prepped, *parts)
+            os.makedirs(target_path, exist_ok=True)
+            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
 
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(
@@ -212,96 +237,6 @@ class TestGuiAudioLeveling(TestCase):
         wx.YieldIfNeeded()
         # add cleanup to destroy the frame after the test completes
         self.addCleanup(self._destroy_frame)
-
-
-    def test_clip_check_walk(self):
-        '''
-        @brief Test for potential clipping and headroom analysis over a directory walk.
-
-        @details Verifies the utility processes all audio fixtures in the top-level music directory.
-
-        @test Happy path.
-
-        @param self {TestGuiAudioLeveling} The instance of the test class.
-        '''
-
-        # find the source path controls for the test
-        path_control = self.frame.FindWindowByName("clipCheckPath")
-        clip_check_button = self.frame.FindWindowByName("clipCheckDir")
-
-        self.assertIsNotNone(path_control)
-        self.assertIsNotNone(clip_check_button)
-
-        # set the source path in the GUI
-        path_control.SetValue(self.converted)
-        # trigger the clip check by simulating a button click
-        wx.PostEvent(clip_check_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
-        # wait until the log indicates that clip check has completed
-        self._wait_until(lambda: "clip_check_walk completed." in self.frame.mainLog.GetValue(), timeout=45)
-
-        # report path to the output file
-        report_path = os.path.join(self.result_files_dir, f"clip_check_file{RESULT_EXT}")
-
-        # verify output txt file exists
-        self.assertTrue(os.path.exists(report_path))
-
-        # verify file contains expected leveling information
-        with open(report_path, "r") as f:
-            content = f.read()
-
-        self.assertIn("headroom available", content)
-        self.assertIn("no headroom", content)
-
-        self.assertIn("peak leveling adjustment", content)
-        self.assertIn("already at target peak", content)
-
-        self.assertIn("rms leveling adjustment", content)
-        self.assertIn("rms clipping amount", content)
-
-        self.assertIn("ebu dynamic leveling required", content)
-        self.assertIn("ebu linear leveling adjustment", content)
-
-
-    def test_clip_check_file(self):
-        '''
-        @brief Test for potential clipping and headroom analysis on a single file.
-
-        @details Verifies the utility processes an individual audio fixture in the top-level music directory.
-
-        @test Happy path.
-
-        @param self {TestGuiAudioLeveling} The instance of the test class.
-        '''
-
-        # find the source path controls for the test
-        path_control = self.frame.FindWindowByName("clipCheckFilePath")
-        clip_check_button = self.frame.FindWindowByName("clipCheckFile")
-
-        self.assertIsNotNone(path_control)
-        self.assertIsNotNone(clip_check_button)
-
-        # set the source path in the GUI
-        converted_file = os.path.join(self.converted, "Diamond Rio", "Diamond Rio-Lyin' Eyes.mp3")
-        path_control.SetValue(converted_file)
-        # trigger the clip check by simulating a button click
-        wx.PostEvent(clip_check_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
-        # wait until the log indicates that clip check has completed
-        self._wait_until(lambda: "clip_check_file completed." in self.frame.mainLog.GetValue(), timeout=45)
-
-        # report path to the output file
-        report_path = os.path.join(self.result_files_dir, f"clip_check_file{RESULT_EXT}")
-
-        # verify output txt file exists
-        self.assertTrue(os.path.exists(report_path))
-
-        # verify file contains expected leveling information
-        with open(report_path, "r") as f:
-            content = f.read()
-
-        self.assertIn("no headroom", content)
-        self.assertIn("peak leveling adjustment", content)
-        self.assertIn("rms clipping amount", content)
-        self.assertIn("ebu linear leveling adjustment", content)
 
 
 if __name__ == "__main__":

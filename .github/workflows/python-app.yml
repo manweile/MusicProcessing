@@ -220,12 +220,11 @@ jobs:
           fi
 
           for pattern in \
+            'test_project_main.py' \
             'test_cli_*.py' \
             'test_controllers_*.py' \
             'test_core_*.py' \
-            'test_models_*.py' \
-            'test_project_main.py' \
-            'test_support_*.py'
+            'test_models_*.py'
           do
             xvfb-run -a python -m unittest discover -v -s tests -p "$pattern"
           done

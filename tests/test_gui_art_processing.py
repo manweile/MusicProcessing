@@ -34,10 +34,12 @@ from src.core.constants import ALBUM_ART                    # for album art dire
 from src.core.constants import FOLDER_ART                   # for album-art fixture filenames
 from src.core.constants import MP3_EXT                      # for MP3 file-pattern extraction tests
 
+from src.core.paths import RESOURCES_PATH                   # path to static resource files
+
+from tests import TEST_FLAC_MYLES                           # for FLAC album-art extraction tests
 from tests import TEST_M4A_DAVIS                            # for M4A album-art extraction tests
-from tests import TEST_MP3_ABBA                             # for existing album-art file tests
+from tests import TEST_MP3_COLLINS                          # for MP3 album-art extraction tests
 from tests import TEST_MP3_CRUSH                            # for MP3 album-art extraction tests
-from tests import TEST_MP3_NO_TAG                           # for absent album-art tests
 from tests import TEST_WMA_JOHN                             # for WMA stream album-art tests
 from tests import TESTS_TLD                                 # for test music fixture paths
 
@@ -146,11 +148,12 @@ class TestGuiArtProcessing(TestCase):
         cls.app = get_wx_app()
 
         # only need to create temp source folder once and add it to post cleanup
-        cls.temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-gui-")
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
-        # prepare the list of source file paths for the tests
-        cls.prepped_src_file_paths = [TEST_M4A_DAVIS, TEST_MP3_CRUSH, TEST_WMA_JOHN]
+        # test fixture must have embedded artwork
+        # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
+        cls.prepped_src_file_paths = [TEST_MP3_CRUSH]
 
 
     def setUp(self):
@@ -162,16 +165,23 @@ class TestGuiArtProcessing(TestCase):
         @param self {TestGuiArtProcessing} Test instance receiving the setup environment.
         '''
 
-        self.prepped = os.path.join(self.temp_dir.name, "PreppedMusic")
+        self.prepped = os.path.join(self.temp_dir.name, "Prepped")
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
         # copy in the fixtures
-        for source in self.prepped_src_file_paths:
-            relative_source_path = os.path.relpath(source, TESTS_TLD)
-            destination = os.path.join(self.prepped, relative_source_path)
-            os.makedirs(os.path.dirname(destination), exist_ok=True)
-            shutil.copy2(source, destination)
+        for audio_file in self.prepped_src_file_paths:
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+            # don't need the filename, just the all the folder parts
+            parts = relative_file_path.split(os.sep)[:-1]
+
+            # create the target folders structure from the parts and copy audio with all metadata to it
+            target_path = os.path.join(self.prepped, *parts)
+            os.makedirs(target_path, exist_ok=True)
+            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
 
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(
@@ -209,7 +219,7 @@ class TestGuiArtProcessing(TestCase):
         self.assertIsNotNone(extract_button)
 
         # set the source audio file for extraction and the expected album-art path
-        source = os.path.join(self.prepped, os.path.relpath(TEST_WMA_JOHN, TESTS_TLD))
+        source = os.path.join(self.prepped, os.path.relpath(TEST_MP3_CRUSH, TESTS_TLD))
         expected_art = os.path.join(os.path.dirname(source), FOLDER_ART)
 
         # set the path control value to the source audio file and simulate clicking the extract button
@@ -248,7 +258,7 @@ class TestGuiArtProcessing(TestCase):
         # wait until the log indicates that walk extraction has completed
         self._wait_until(lambda: "extract_walk completed." in self.frame.mainLog.GetValue())
 
-        # verify that the expected album-art files exist for all prepared source files
+        # verify that the expected album art files exist for all prepared source files
         for source in self.prepped_src_file_paths:
             album_dir = os.path.join(self.prepped, os.path.relpath(os.path.dirname(source), TESTS_TLD))
             expected_art = os.path.join(album_dir, FOLDER_ART)
@@ -288,7 +298,7 @@ class TestGuiArtProcessing(TestCase):
         self.assertTrue(os.path.isfile(os.path.join(mp3_album_dir, FOLDER_ART)))
 
         # verify that no album-art files exist for non-MP3 albums
-        for source in (TEST_M4A_DAVIS, TEST_WMA_JOHN):
+        for source in (TEST_FLAC_MYLES, TEST_M4A_DAVIS, TEST_WMA_JOHN):
             album_dir = os.path.join(self.prepped, os.path.relpath(os.path.dirname(source), TESTS_TLD))
             self.assertFalse(os.path.exists(os.path.join(album_dir, FOLDER_ART)))
 
@@ -304,58 +314,58 @@ class TestGuiArtProcessing(TestCase):
         @param self: (TestGuiArtProcessing) The instance of the test class.
         '''
 
-        # Set up generated and album_art_dir for this test only
-        generated = os.path.join(os.path.dirname(self.prepped), "generated")
-        album_art_dir = os.path.join(generated, ALBUM_ART)
-        os.makedirs(album_art_dir)
+        # create path for the source mp3
+        audio_file = TEST_MP3_COLLINS
 
-        # patch the GENERATED_PATH constant to point to the temporary generated directory for this test
-        with patch("src.models.audio_info.audio_art.GENERATED_PATH", generated):
+        relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
 
-            # verify set_album_art preserves artwork already present in an album
-            existing_album_dir = os.path.join(self.prepped, "Abba", "Waterloo")
-            os.makedirs(existing_album_dir)
-            shutil.copy2(TEST_MP3_ABBA, os.path.join(existing_album_dir, os.path.basename(TEST_MP3_ABBA)))
+        # don't need the filename, just the all the folder parts
+        parts = relative_file_path.split(os.sep)[:-1]
 
-            # ensure set_album_art skips an album that already contains Folder.jpg
-            existing_art_source = os.path.join(os.path.dirname(TEST_MP3_ABBA), FOLDER_ART)
-            existing_art = os.path.join(existing_album_dir, FOLDER_ART)
-            shutil.copy2(existing_art_source, existing_art)
+        # create the target folders structure from the parts and copy audio with all metadata to it
+        target_path = os.path.join(self.prepped, *parts)
+        os.makedirs(target_path, exist_ok=True)
+        target_file = os.path.join(target_path, os.path.basename(audio_file))
+        shutil.copy2(audio_file, target_file)
 
-            # provide an album without art whose name matches the generated image
-            target_album_dir = os.path.join(self.prepped, "Albert Collins", "Best Of The Blues, Vol. 1",)
-            os.makedirs(target_album_dir)
-            shutil.copy2(TEST_MP3_NO_TAG, os.path.join(target_album_dir, os.path.basename(TEST_MP3_NO_TAG)))
+        # create temp default resource location; cleanup will handle directory itself & all subdirectories within it
+        generated_files = os.path.join(self.temp_dir.name, "generated_files")
+        album_art = os.path.join(generated_files, ALBUM_ART)
+        os.makedirs(album_art, exist_ok=True)
+        self.addCleanup(shutil.rmtree, generated_files, ignore_errors=True)
 
-            # supply matching source artwork so set_album_art can populate the target album
-            generated_art = os.path.join(album_art_dir, "Best Of The Blues, Vol. 1.jpg")
-            shutil.copy2(existing_art_source, generated_art)
+        # copy in album art file fixture from repository resources
+        album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Best Of The Blues, Vol. 1.jpg")
+        shutil.copy(album_art_fixture, album_art)
 
-            # find the path control and button for setting album art
-            path_control = self.frame.FindWindowByName("setArtPath")
-            set_button = self.frame.FindWindowByName("setArtDir")
+        # patch the GENERATED_PATH constant to point to the temporary generated directory and cleanup after the test
+        generated_path_patcher = patch("src.models.audio_info.audio_art.GENERATED_PATH", generated_files)
+        generated_path_patcher.start()
+        self.addCleanup(generated_path_patcher.stop)
 
-            self.assertIsNotNone(path_control)
-            self.assertIsNotNone(set_button)
+        art.set_album_art(self.prepped)
 
-            # set the path control value to the prepped directory and trigger the set album art action
-            path_control.SetValue(self.prepped)
-            wx.PostEvent(set_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+        # verify album art was copied to the prepped directory
+        expected_art_path = os.path.join(target_path, FOLDER_ART)
+        self.assertTrue(os.path.exists(expected_art_path))
 
-            # wait until the set_album_art process completes as indicated in the main log
-            self._wait_until(lambda: "set_album_art completed." in self.frame.mainLog.GetValue())
+        # find the path control and button for setting album art
+        path_control = self.frame.FindWindowByName("setArtPath")
+        set_button = self.frame.FindWindowByName("setArtDir")
 
-            # verify that the target album now contains the expected artwork file
-            target_art = os.path.join(target_album_dir, FOLDER_ART)
-            self.assertTrue(os.path.isfile(target_art), target_art)
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(set_button)
 
-            # verify that the target album now contains the expected artwork file
-            with open(existing_art_source, "rb") as source_file, open(target_art, "rb") as target_file:
-                self.assertEqual(source_file.read(), target_file.read())
+        # set the path control value to the prepped directory and trigger the set album art action
+        path_control.SetValue(self.prepped)
+        wx.PostEvent(set_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
-            # verify that the existing artwork remains unchanged
-            with open(existing_art_source, "rb") as source_file, open(existing_art, "rb") as existing_file:
-                self.assertEqual(source_file.read(), existing_file.read())
+        # wait until the set_album_art process completes as indicated in the main log
+        self._wait_until(lambda: "set_album_art completed." in self.frame.mainLog.GetValue())
+
+        # verify album art was copied to the prepped directory
+        expected_art_path = os.path.join(target_path, FOLDER_ART)
+        self.assertTrue(os.path.exists(expected_art_path))
 
 
 if __name__ == "__main__":

@@ -121,7 +121,7 @@ class TestCommands(TestCase):
         '''
         @brief Tests command dispatch error reporting.
 
-        @details Confirms handler failures are logged, printed, and return a nonzero exit code.
+        @details Uses a mock handler that raises an exception to verify that the CLI command reports handler errors correctly.
 
         @note Test is coupled to the subcommand. Subcommand changes require the test arguments updated accordingly.
 

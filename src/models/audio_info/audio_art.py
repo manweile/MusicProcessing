@@ -15,12 +15,10 @@
 
 # Standard Modules
 import fnmatch                                              # for filename pattern matching
-import json                                                 # for JSON parsing and handling
 import logging                                              # for logging messages
 import os                                                   # for operating system dependent functionality
 import shutil                                               # for high-level file operations
 import struct                                               # for working with C-style data structures
-from json import JSONDecodeError                            # for handling JSON decode errors
 from os import strerror                                     # for getting error messages corresponding to errno
 from pathlib import Path                                    # for object-oriented filesystem paths
 
@@ -237,6 +235,12 @@ class AudioArt():
         @details Extracts album art as Folder.jpg in the input audio file's album directory.<br>
         Attempts video-stream extraction first, then format-specific metadata-tag extraction.
 
+        @note It is possible to have all four possible art scenarios for audio files:<br>
+          1. Audio file has a video stream for embedded album art.<br>
+          2. Audio file has no video stream but contains a valid metadata art tag.<br>
+          3. Audio file has both video stream for embedded album art and a valid metadata art tag.<br>
+          4. Audio file has neither video stream for embedded art nor valid metadata art tag.<br>
+
         @param self {AudioArt} The instance of the class.
         @param file_path {str} The full path to audio file.
 
@@ -249,7 +253,7 @@ class AudioArt():
             input_path = Path(file_path)
             album_path = input_path.parent
 
-            # don't need to waste cycles if we have a Folder.jpg from a previous execution
+            # don't need to waste cycles if we have a Folder.jpg
             album_contents = os.listdir(album_path)
             if FOLDER_ART in album_contents:
                 logger.info(f"{album_path} has a {FOLDER_ART}")
@@ -261,15 +265,6 @@ class AudioArt():
                 logger.info(f"{input_path.name} is not an audio file")
                 return
 
-            # ffmpeg extraction is primary method because is file type agnostic, so long as file has a video stream
-            if self.has_video_stream(input_path):
-                self.extract_ffmpeg_art(input_path)
-                return
-            else:
-                # info because mutagen check/extract methods may yet work
-                logger.info(f"No video stream album art present in {file_path}")
-
-            # mutagen extraction is secondary method, because not file type agnostic, and file must have an art metadata tag
             if metadata.has_art_tag(input_path):
                 if input_file_ext.lower() == MP3_EXT:
                     self.extract_mp3_art(file_path)
@@ -310,6 +305,7 @@ class AudioArt():
             picture_data = byte_attribute_array.value
 
             # image data is all really need for writing to the output file
+            # business rule is only one embedded cover art per audio file
             mime_type, image_data, type_indicator, image_description = self.__unpack_asf_image(picture_data)
 
             self.__write_data(file_path, image_data)
@@ -319,57 +315,6 @@ class AudioArt():
             raise m_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} extracting asf art from {file_path}", stack_info=True)
-            raise e_error
-
-
-    def extract_ffmpeg_art(self, file_path: str) -> None:
-        '''
-        @brief Extracts and saves embedded album art.
-
-        @details Uses ffmpeg to extract art from audio files of any supported format.<br>
-        Requires the input file to contain a video stream.
-
-        @code{.text}
-        extract art command
-        ffmpeg -hide_banner -i file_path -an -map 0:v -map_metadata -1 -update 1 output_file -y
-
-        -hide_banner: to reduce output clutter
-        -an: specifies ignore audio stream
-        -map 0:v: specifies 1st input file use video stream
-        -map_metadata -1: specifies discard all alphanumeric metadata from input file
-        the use of -map and -map_metadata will result in smaller jpg file than vcodec copy or -c:v copy - empirically tested
-        -update 1: specifies overwrite output file with 1 frame from video, the embedded art IS the 1st and only frame from video stream
-        -y: to overwrite output file if needed
-        @endcode
-
-        @param self {AudioArt} The instance of the class.
-        @param file_path {str} The full path to audio file.
-        @return {None} This function does not return any value.
-
-        @exception Exception A common baseclass exception to handle unforeseen errors.
-        '''
-
-        try:
-            input_path = Path(file_path)
-            album_path = input_path.parent
-
-            output_file = os.path.join(album_path, FOLDER_ART)
-
-            command = [
-                'ffmpeg', '-hide_banner',
-                '-i', file_path,
-                '-an',
-                '-map', '0:v',
-                '-map_metadata', '-1',
-                '-update', '1',
-                output_file, '-y'
-            ]
-
-            # don't care about the output, as subprocess_run will handle any errors and logging
-            _ = subprocess_utils.subprocess_run(command)
-
-        except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} using ffmpeg to extract art from {input_path}", stack_info=True)
             raise e_error
 
 
@@ -392,7 +337,8 @@ class AudioArt():
             audio_tags = audio.tags
             cover_tag = audio_tags["covr"]
 
-            # M4A files can have multiple 'covr' atoms, each containing a different image, only want the first, which is the front cover
+            # M4A files can have multiple 'covr' atoms
+            # business rule is only one embedded cover art per audio file, take the first one
             artwork = cover_tag[0]
 
             # Artwork data might be wrapped in format codes; extract the raw data.
@@ -428,6 +374,7 @@ class AudioArt():
         try:
             audio = FLAC(file_path)
             # Flac saves embedded art in the 'pictures' attribute of the FLAC object, unlike MP3/MP4(m4a)/ASF(wma) which use tags
+            # business rule is only one embedded cover art per audio file
             cover_picture = next((picture for picture in audio.pictures if picture.type == 3), None)
 
             if cover_picture is None and audio.pictures:
@@ -463,6 +410,7 @@ class AudioArt():
             audio_tags = audio.tags
 
             # technically this would have an issue if there is more than 1 embedded cover art
+            # but business rule is only one embedded cover art per audio file
             for tag in audio_tags.getall('APIC'):
                 image_data = tag.data
 
@@ -535,60 +483,6 @@ class AudioArt():
             raise e_error
 
 
-    def has_video_stream(self, file_path: str) -> bool:
-        '''
-        @brief Checks if an audio file has a video stream.
-
-        @details Detects a video stream that can contain embedded album art as its first frame.
-
-        @code{.text}
-        check for stream command
-        ffprobe -hide_banner -select_streams v:0 -show_streams -of json file_path
-
-        -hide_banner: reduce output clutter
-        -select_streams v:0: only want video stream
-        -show_streams: gets all information about each media stream in the input
-        -of json: output information in json format
-        file_path: the path to the media file to be analyzed by ffprobe
-        @endcode
-
-        @param self {AudioArt} The instance of the class.
-        @param file_path {str} The full path to audio file.
-        @return has_stream {bool} True when a video stream is present; otherwise False.
-
-        @exception JSONDecodeError A json decoding error occurred.
-        @exception Exception A common baseclass exception to handle unforeseen errors.
-        '''
-
-        try:
-            command = [
-                'ffprobe',
-                '-hide_banner',
-                '-select_streams', 'v:0',
-                '-show_streams',
-                '-of', 'json',
-                file_path
-            ]
-
-            probe_process = subprocess_utils.subprocess_run(command)
-
-            # ffprobe outputs to stdout, unlike ffmpeg
-            probe = json.loads(probe_process.stdout)
-
-            # Check if any video stream found (including attached artwork, which is always stream 1)
-            if 'streams' in probe and len(probe['streams']) > 0:
-                return True
-
-            return False
-
-        except JSONDecodeError as jd_error:
-            logger.error(f"JSONDecodeError on audio file: {file_path}", exc_info=True)
-            raise jd_error
-        except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} extracting video stream from {file_path}", stack_info=True)
-            raise e_error
-
-
     def set_album_art(self, input_path: str) -> None:
         '''
         @brief Sets album art file for an album directory from project source folder.
@@ -614,7 +508,7 @@ class AudioArt():
                 if not file_names:
                     continue
 
-                # Eg. "C:\Music\Albert Collins\Best Of The Blues, Vol. 1
+                # Eg. tld/Albert Collins/Best Of The Blues, Vol. 1
                 album_path = Path(dir_path)
                 album_content = os.listdir(album_path)
 
@@ -623,20 +517,19 @@ class AudioArt():
                     continue
 
                 # check in AlbumArt folder if a jpg for album name exists
-                # eg: should be "Best Of The Blues, Vol. 1"
                 # eg: should be "Best Of The Blues, Vol. 1.jpg"
                 album_dir_name = os.path.basename(dir_path)
                 album_jpg = album_dir_name + ".jpg"
 
                 # get the album art directory, per the project hierarchy
-                # eg: D:\MusicProcessing\src\generated_files\AlbumArt
+                # eg: output/AlbumArt
                 album_art_dir = os.path.join(GENERATED_PATH, ALBUM_ART)
                 album_art_dir_content = os.listdir(album_art_dir)
 
                 if album_jpg in album_art_dir_content:
                     album_art_jpg = os.path.join(album_art_dir, album_jpg)
-                    # eg: D:\MusicProcessing\src\generated_files\AlbumArt\Best Of The Blues, Vol. 1.jpg
-                    # eg: C:\Music\Albert Collins\Best Of The Blues, Vol. 1\Folder.jpg
+                    # eg: output/AlbumArt/Best Of The Blues, Vol. 1.jpg
+                    # eg: tld/Albert Collins/Best Of The Blues, Vol. 1/Folder.jpg
                     folder_jpg = os.path.join(album_path, FOLDER_ART)
                     shutil.copy(album_art_jpg, folder_jpg)
                 else:

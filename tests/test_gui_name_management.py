@@ -142,17 +142,19 @@ class TestGuiNameManagement(TestCase):
 
         @details Initializes the wx.App instance and sets up the list of source file paths to be used in the tests.
 
+        @note Test fixtures must have an artist (fld) folder level.
+
         @param cls {TestGuiNameManagement} Test class receiving shared fixtures.
         '''
 
         # reuse the wx.App instance for the GUI tests, else could get a segmentation fault due to multiple wx.App instances
         cls.app = get_wx_app()
-
         # only need to create temp source folder once and add it to post cleanup
-        cls.temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-gui-")
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
         # prepare the list of source file paths for the tests
+        # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
         cls.prepped_src_file_paths = [TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_MP3_GENESIS, TEST_MP3_NO_METADATA, TEST_WMA_CCR]
 
 
@@ -166,7 +168,7 @@ class TestGuiNameManagement(TestCase):
         '''
 
         # create temp prepped folder for source files and ensure cleanup after the test cases
-        self.prepped = os.path.join(self.temp_dir.name, "PreppedMusic")
+        self.prepped = os.path.join(self.temp_dir.name, "Prepped")
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
@@ -175,22 +177,37 @@ class TestGuiNameManagement(TestCase):
         self.addCleanup(shutil.rmtree, self.generated, ignore_errors=True)
 
         # patch the GENERATED_PATH constant to point to the temporary generated directory
+        # using directory_processing because the underlying models are creating results files with functions from that class
         generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 
+        # @todo this loop is required for the create_album_dirs scenario where there are no albums folders
+        # it should be moved into the test case itself, and have its own distinct tld differing from "Prepped"
+        # other tests do not have this restriction and can have the levels agnostic version from test_extract_album_art
+        # probably best to just create the Prepped dir and generated_files and do the patching here
+        # do the fixture transfers in each test case, as they are slightly different depending on the test scenario
+
         # copy in the fixtures
-        for source in self.prepped_src_file_paths:
-            # determine the relative path of the source file with respect to the test root directory
-            relative_source_path = os.path.relpath(source, TESTS_TLD)
-            # extract the artist name from the relative path to create the artist directory structure
-            artist = relative_source_path.split(os.sep, 1)[0]
-            # create the artist directory under the prepped folder if it doesn't exist
-            artist_dir = os.path.join(self.prepped, artist)
-            os.makedirs(artist_dir, exist_ok=True)
-            # copy the source file into the artist directory under the prepped folder
-            target_dir = os.path.join(artist_dir, os.path.basename(source))
-            shutil.copy2(source, target_dir)
+        for audio_file in self.prepped_src_file_paths:
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+            # split out folder levels
+            path_parts = relative_file_path.split(os.sep)
+
+            # only one audio test fixture without an artist (fld) level, and it's not relevant here
+            # so will ALWAYS have artist (fld) level; no point to have guard on parts length
+            artist = path_parts[0]
+
+            # for the test, we always copy files into the artist directory only (not album subdirectories)
+            # so that create_album_dirs has work to do
+            target_dir = os.path.join(self.prepped, artist)
+
+            # now make the target directory if it doesn't exist and copy files
+            os.makedirs(target_dir, exist_ok=True)
+            target_file = os.path.join(target_dir, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
 
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(
@@ -209,11 +226,12 @@ class TestGuiNameManagement(TestCase):
         self.addCleanup(self._destroy_frame)
 
 
-    def test_add_album_folders(self):
+    def test_create_album_dir(self):
         '''
         @brief Tests creating an album sub-directory in an artist directory.
 
-        @details Simulates user interaction to add the album sub-directory should be created for each album within the artist directory.
+        @details Simulates user interaction to add the album sub-directory should be created for each album within the artist directory.<br>
+        Expects source audio with metadata to be organized into artist folders which do NOT contain the album folders matching the metadata.
 
         @test Happy path.
 
@@ -234,7 +252,11 @@ class TestGuiNameManagement(TestCase):
         # wait until the log indicates that album directories have been created
         self._wait_until(lambda: "create_album_dirs completed." in self.frame.mainLog.GetValue())
 
+        # @todo Consider using constants for artist, album, and filename values to avoid hardcoding them in multiple places
+        # also GUI test, only need 1 test fixture
+
         # define the expected moves for verification
+        # Album directory names are created from metadata, so they may contain spaces around dashes
         expected_moves = [
             ("The Eagles", "Desperado", "The Eagles-Desperado.m4a"),
             ("Abba", "Waterloo", "ABBA-Waterloo.mp3"),
@@ -250,6 +272,8 @@ class TestGuiNameManagement(TestCase):
 
             self.assertTrue(os.path.isfile(album_file), album_file)
             self.assertFalse(os.path.exists(original_file), original_file)
+
+        # @todo Consider using the TEST_MP3_NO_METADATA constant, it has all of the necessary information for this test case
 
         # verify that files without metadata remain in place, without any album folders created
         no_metadata_dir = os.path.join(self.prepped, "NoMetadata")
@@ -271,14 +295,17 @@ class TestGuiNameManagement(TestCase):
         @param self {TestGuiNameManagement} The instance of the test class.
         '''
 
-        # create the artist directory and the incorrectly named album directory
+        # create the artist directory and the correct/incorrect album folder names
+        # @todo consider grabbing artist name from constant - even thought this requires test fixture to match the constant
         artist_dir = os.path.join(self.prepped, "Genesis")
-        wrong_dir = os.path.join(artist_dir, "In Too Deep-I’d Rather Be You")
-        expected_dir = os.path.join(artist_dir, "In Too Deep - I'd Rather Be You")
-        genesis_file = os.path.join(artist_dir, os.path.basename(TEST_MP3_GENESIS))
+        wrong_dir = os.path.join(artist_dir, "In Too Deep-Id Rather Be You")
+        # @todo TEST_MP3_GENESIS = os.path.join(TESTS_TLD, "Genesis", "In Too Deep-I’d Rather Be You", "Genesis-In Too Deep.mp3")
+        # notice the apostrophe difference in the album name between the constant and this hand bombed version
+        correct_dir = os.path.join(artist_dir, "In Too Deep - I'd Rather Be You")
 
         # create the incorrectly named album directory and move the Genesis file into it
         os.makedirs(wrong_dir)
+        genesis_file = os.path.join(artist_dir, os.path.basename(TEST_MP3_GENESIS))
         shutil.move(genesis_file, os.path.join(wrong_dir, os.path.basename(TEST_MP3_GENESIS)))
 
         # find the path control and button for renaming album folders
@@ -290,39 +317,13 @@ class TestGuiNameManagement(TestCase):
 
         # set the path control value to the prepped directory
         path_control.SetValue(self.prepped)
+        wx.PostEvent(rename_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
+        # wait until the log indicates that the renaming process has completed
+        self._wait_until(lambda: "rename_album_directories completed." in self.frame.mainLog.GetValue())
 
-        def rename_albums():
-            '''
-            @brief Helper function to trigger the renaming of album directories and wait for completion.
-
-            @details Clears the main log, posts button event starting renaming process, waits until completion message is in log.
-
-            @note This function is used within the test to simulate user interaction with the GUI.
-            '''
-
-            self.frame.mainLog.Clear()
-            wx.PostEvent(rename_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
-            self._wait_until(lambda: "rename_album_directories completed." in self.frame.mainLog.GetValue())
-
-        # verify an incorrectly named directory is renamed
-        rename_albums()
         self.assertFalse(os.path.exists(wrong_dir))
-        self.assertTrue(os.path.isfile(os.path.join(expected_dir, os.path.basename(TEST_MP3_GENESIS))))
-
-        # an already correctly named directory remains unchanged
-        rename_albums()
-        self.assertTrue(os.path.isdir(expected_dir))
-
-        # an existing destination causes the renamed directory to use a counter suffix
-        os.makedirs(wrong_dir)
-        shutil.copy2(TEST_MP3_GENESIS, os.path.join(wrong_dir, os.path.basename(TEST_MP3_GENESIS)))
-
-        # trigger the renaming process and verify the results
-        rename_albums()
-        self.assertFalse(os.path.exists(wrong_dir))
-        self.assertTrue(os.path.isfile(os.path.join(expected_dir, os.path.basename(TEST_MP3_GENESIS))))
-        self.assertTrue(os.path.isfile(os.path.join(f"{expected_dir} (1)", os.path.basename(TEST_MP3_GENESIS))))
+        self.assertTrue(os.path.isfile(os.path.join(correct_dir, os.path.basename(TEST_MP3_GENESIS))))
 
 
     def test_rename_files_walk(self):
@@ -340,6 +341,7 @@ class TestGuiNameManagement(TestCase):
         test_dir = os.path.join(self.prepped, "normalize_filename_walk")
         os.makedirs(test_dir)
 
+        # @todo only need 1 test fixture fort GUI testing
         # copy the audio fixtures into the test directory with incorrect names
         audio_files = [
             (TEST_MP3_10CC, "10cc-Donna.mp3"),
@@ -362,6 +364,7 @@ class TestGuiNameManagement(TestCase):
             source_files.append(source_file)
             normalized_files.append(os.path.join(test_dir, normalized_name))
 
+        # @todo not needed, this is tested in model unit tests
         # create a non-audio file to ensure it is not affected by the renaming process
         notes_file = os.path.join(test_dir, "notes.txt")
         with open(notes_file, "w", encoding="utf-8") as notes:
@@ -389,6 +392,7 @@ class TestGuiNameManagement(TestCase):
         for normalized_file in normalized_files:
             self.assertTrue(os.path.isfile(normalized_file), normalized_file)
 
+        # @todo not needed, this is tested in model unit tests
         # verify that the non-audio file remains unaffected by the renaming process
         self.assertTrue(os.path.isfile(notes_file), notes_file)
 

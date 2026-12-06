@@ -7,6 +7,9 @@
 
 @details Exposes shared fixture paths and metadata constants for project test modules.
 
+@note The audio file path constants are coupled to the exact folder & file names of the test fixtures.<br>
+Changes to the fixtures require updates to the path constants to maintain test integrity.
+
 @version 1.0.0
 @date 2024-06-05
 
@@ -40,12 +43,18 @@ TESTS_TLD = os.path.join(TESTS_PATH, MUSIC_TLD)
 # @details Provides an input playlist fixture for audio playlist tests.
 TEST_M3U = os.path.join(TESTS_TLD, "test.m3u")
 
+## @var TEST_M4A_ADELE
+# @brief Path to m4a audio file for tests.
+# @details Use this when needing a m4a audio file for audio art tests.
+# @details This m4a has a MP4 covr album art tag.
+TEST_M4A_ADELE = os.path.join(TESTS_TLD, "Adele", "Skyfall", "01.m4a")
+
 ## @var TEST_M4A_DAVIS
 # @brief Path to m4a audio file for tests.
 # @details Use this when needing a m4a audio file for audio art tests.
 # @details Use this when needing a valid audio file for directory processing tests.
 # @details This m4a has a MP4 covr album art tag.
-TEST_M4A_DAVIS = os.path.join(TESTS_TLD, "Joshua Davis", "The Voice Peformance", "Joshua Davis-The Workingman's Hymn.m4a")
+TEST_M4A_DAVIS = os.path.join(TESTS_TLD, "Joshua Davis", "The Voice Performance", "Joshua Davis-The Workingman's Hymn.m4a")
 
 ## @var TEST_M4A_DAVIS_ALBUM_ARTIST
 # @brief Album artist metadata in the Joshua Davis M4A fixture.
@@ -73,10 +82,10 @@ TEST_M4A_EAGLES_ALBUM_ARTIST = "The Eagles"
 # @details Provides the expected title for metadata assertions.
 TEST_M4A_EAGLES_TITLE = "Desperado"
 
-## @var TEST_FLAC_ALANNAH_MYLES
+## @var TEST_FLAC_MYLES
 # @brief Path to Alannah Myles FLAC file for tests.
 # @details Use this when needing a FLAC file with embedded album art for audio art tests.
-TEST_FLAC_ALANNAH_MYLES = os.path.join(TESTS_TLD, "Alannah Myles", "A-Lan-Nah", "Alannah Myles-Do You Really Wanna Know Me.flac")
+TEST_FLAC_MYLES = os.path.join(TESTS_TLD, "Alannah Myles", "A-Lan-Nah", "Alannah Myles-Do You Really Wanna Know Me.flac")
 
 ## @var TEST_FLAC_CREAM
 # @brief Path to FLAC file for tests.
@@ -125,6 +134,11 @@ TEST_MP3_10CC_TITLE = "Donna"
 # @details Use this when needing a mp3 audio file for audio normalization tests.
 # @details This mp3 has a co-located Folder.jpg file.
 TEST_MP3_ABBA = os.path.join(TESTS_TLD, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
+
+## @var TEST_MP3_COLLINS
+# @brief Path to mp3 audio file for tests.
+# @details Use this when needing a mp3 audio file for audio art tests.
+TEST_MP3_COLLINS = os.path.join(TESTS_TLD, "Albert Collins", "Best Of The Blues, Vol. 1", "Albert Collins - Trash Talkin'.mp3")
 
 ## @var TEST_MP3_CRUSH
 # @brief Path to mp3 audio file for tests.
@@ -204,12 +218,19 @@ TEST_WMA_JOHN_ALBUM_ARTIST = "Elton John"
 # @details Provides the expected title for metadata assertions.
 TEST_WMA_JOHN_TITLE = "Saturday Night’s Alright (for Fighting)"
 
+## @var TEST_WMA_STYX
+# @brief Path to wma audio file for tests.
+# @details Use this when needing a wma audio file for audio art tests.
+# @details This wma has a video stream and a WM/Picture album art tag.
+TEST_WMA_STYX = os.path.join(TESTS_TLD, "Styx", "Greatest Hits", "Lorelei-Styx.wma")
+
+
 ## @var __all__
 # @brief Exposes test fixtures for importing by test modules.
 # @details In modules needing the constant, add `from tests import <CONSTANT_NAME>`.
 __all__ = [
     "TEST_DIAMOND_RIO",
-    "TEST_FLAC_ALANNAH_MYLES",
+    "TEST_FLAC_MYLES",
     "TEST_FLAC_CREAM",
     "TEST_FLAC_CREAM_ALBUM_ARTIST",
     "TEST_FLAC_CREAM_BADGE",
@@ -217,6 +238,7 @@ __all__ = [
     "TEST_FLAC_CREAM_TITLE",
     "TEST_LENNOX",
     "TEST_M3U",
+    "TEST_M4A_ADELE",
     "TEST_M4A_DAVIS",
     "TEST_M4A_DAVIS_ALBUM_ARTIST",
     "TEST_M4A_DAVIS_TITLE",
@@ -227,6 +249,7 @@ __all__ = [
     "TEST_MP3_10CC_ALBUM_ARTIST",
     "TEST_MP3_10CC_TITLE",
     "TEST_MP3_ABBA",
+    "TEST_MP3_COLLINS",
     "TEST_MP3_CRUSH",
     "TEST_MP3_GENESIS",
     "TEST_MP3_NO_METADATA",
@@ -240,5 +263,6 @@ __all__ = [
     "TEST_WMA_HOLIDAY",
     "TEST_WMA_JOHN",
     "TEST_WMA_JOHN_ALBUM_ARTIST",
-    "TEST_WMA_JOHN_TITLE"
+    "TEST_WMA_JOHN_TITLE",
+    "TEST_WMA_STYX"
 ]

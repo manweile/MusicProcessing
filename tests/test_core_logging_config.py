@@ -14,7 +14,7 @@
 '''
 
 # Standard Modules
-from contextlib import ExitStack                               # for ordered test resource cleanup
+from contextlib import ExitStack                            # for ordered test resource cleanup
 import logging                                              # for inspecting logger handlers
 import os                                                   # for file system operations
 import tempfile                                             # for isolated generated directories
@@ -178,7 +178,8 @@ class TestLoggingConfig(TestCase):
         '''
         @brief Test that bootstrapping the logger configures it once when not already configured.
 
-        @details Ensures that the bootstrap_package_logging function sets up the logger correctly and does not add extra handlers on subsequent calls.
+        @details Ensures that the bootstrap_package_logging function sets up the logger correctly<br>
+        and does not add extra handlers on subsequent calls.
 
         @param self {TestLoggingConfig} The instance of the test class.
         '''
@@ -290,7 +291,8 @@ class TestLoggingConfig(TestCase):
         '''
         @brief Test that a failure during bootstrap does not set the configured flag.
 
-        @details Ensures that if an OSError occurs while creating a handler, the _package_logging_configured flag remains False and no handlers are left attached to the logger.
+        @details Ensures that if an OSError occurs while creating a handler,<br>
+        the _package_logging_configured flag remains False and no handlers are left attached to the logger.
 
         @param self {TestLoggingConfig} The instance of the test class.
         '''

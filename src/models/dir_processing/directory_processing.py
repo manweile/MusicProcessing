@@ -375,7 +375,8 @@ class DirectoryProcessing():
         @param self {DirectoryProcessing} The instance of the class.
         @param start_path {str} The root directory to start from.
         @param file_name {str} The name of the file to find.
-        @return dir_path {str | None} The directory path for the file, or None if not found.
+
+        @retval dir_path {str | None} The directory path for the file, or None if not found.
 
         @exception Exception A common baseclass exception to handle unforeseen errors.
         '''

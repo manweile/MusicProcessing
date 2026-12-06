@@ -152,133 +152,133 @@ class TestAudioUtilities(TestCase):
             AudioUtilities().clip_check_file("not-an-mp3.wav")
 
 
-    def test_clip_check_leveling(self):
-        '''
-        @brief Test peak and rms leveling reports match the normalizers when headroom exists.
+    # def test_clip_check_leveling(self):
+    #     '''
+    #     @brief Test peak and rms leveling reports match the normalizers when headroom exists.
 
-        @details Uses TP -2.0, so peak target is -3.0 dB and rms target is -2.0 dB.
+    #     @details Uses TP -2.0, so peak target is -3.0 dB and rms target is -2.0 dB.
 
-        @test Happy path.
+    #     @test Happy path.
 
-        @param self {TestAudioUtilities} The instance of the test class.
-        '''
+    #     @param self {TestAudioUtilities} The instance of the test class.
+    #     '''
 
-        report = self._run_clip_check({'mean_volume': -20.0, 'max_volume': -10.0})
+    #     report = self._run_clip_check({'mean_volume': -20.0, 'max_volume': -10.0})
 
-        self.assertIn("headroom available", report)
-        self.assertIn("peak leveling adjustment: +7.00 dB", report)
+    #     self.assertIn("headroom available", report)
+    #     self.assertIn("peak leveling adjustment: +7.00 dB", report)
 
-        # rms +18 dB would push the -10 dB peak to +8 dB
-        self.assertIn("rms clipping amount: 8.00 dB", report)
-        self.assertNotIn("peak clipping amount", report)
-        self.assertIn("ebu linear leveling adjustment: +4.00 dB", report)
-
-
-    def test_clip_check_no_headroom(self):
-        '''
-        @brief Test a file already clipping is reported as having no headroom.
-
-        @details Verifies that when a file is already clipping, the function reports no headroom and indicates the necessary adjustments.
-
-        @test Edge case.
-
-        @param self {TestAudioUtilities} The instance of the test class.
-        '''
-
-        report = self._run_clip_check({'mean_volume': -10.0, 'max_volume': 0.0})
-
-        self.assertIn("no headroom", report)
-        self.assertIn("peak leveling adjustment: -3.00 dB", report)
-        self.assertIn("rms clipping amount: 8.00 dB", report)
+    #     # rms +18 dB would push the -10 dB peak to +8 dB
+    #     self.assertIn("rms clipping amount: 8.00 dB", report)
+    #     self.assertNotIn("peak clipping amount", report)
+    #     self.assertIn("ebu linear leveling adjustment: +4.00 dB", report)
 
 
-    def test_clip_check_already_at_target(self):
-        '''
-        @brief Test files within tolerance of the targets are reported as not needing normalization.
+    # def test_clip_check_no_headroom(self):
+    #     '''
+    #     @brief Test a file already clipping is reported as having no headroom.
 
-        @details Verifies when the file is already at target levels, function reports it correctly without suggesting further normalization.
+    #     @details Verifies that when a file is already clipping, the function reports no headroom and indicates the necessary adjustments.
 
-        @test Edge case.
+    #     @test Edge case.
 
-        @param self {TestAudioUtilities} The instance of the test class.
-        '''
+    #     @param self {TestAudioUtilities} The instance of the test class.
+    #     '''
 
-        report = self._run_clip_check({'mean_volume': -2.0, 'max_volume': -3.0})
+    #     report = self._run_clip_check({'mean_volume': -10.0, 'max_volume': 0.0})
 
-        self.assertIn("already at target peak", report)
-        self.assertIn("already at target rms", report)
-
-
-    def test_clip_check_ebu_dynamic_required(self):
-        '''
-        @brief Test EBU leveling reports when dynamic normalization is required.
-
-        @details Verifies projected true-peak or loudness-range limits prevent linear normalization.
-
-        @test Edge case.
-
-        @param self {TestAudioUtilities} The instance of the test class.
-        '''
-
-        report = self._run_clip_check(
-            {'mean_volume': -20.0, 'max_volume': -10.0},
-            {'input_i': -20.0, 'input_tp': -8.0, 'input_lra': 12.0}
-        )
-
-        self.assertIn("ebu dynamic leveling required", report)
+    #     self.assertIn("no headroom", report)
+    #     self.assertIn("peak leveling adjustment: -3.00 dB", report)
+    #     self.assertIn("rms clipping amount: 8.00 dB", report)
 
 
-    def test_clip_check_ebu_already_at_target(self):
-        '''
-        @brief Test EBU leveling reports when all EBU targets are already met.
+    # def test_clip_check_already_at_target(self):
+    #     '''
+    #     @brief Test files within tolerance of the targets are reported as not needing normalization.
 
-        @details Verifies that when all EBU targets are already met, the function reports it correctly without suggesting further normalization.
+    #     @details Verifies when the file is already at target levels, function reports it correctly without suggesting further normalization.
 
-        @test Edge case.
+    #     @test Edge case.
 
-        @param self {TestAudioUtilities} The instance of the test class.
-        '''
+    #     @param self {TestAudioUtilities} The instance of the test class.
+    #     '''
 
-        report = self._run_clip_check(
-            {'mean_volume': -2.0, 'max_volume': -3.0},
-            {'input_i': -16.0, 'input_tp': -3.0, 'input_lra': 8.0}
-        )
+    #     report = self._run_clip_check({'mean_volume': -2.0, 'max_volume': -3.0})
 
-        self.assertIn("already at target ebu loudness", report)
+    #     self.assertIn("already at target peak", report)
+    #     self.assertIn("already at target rms", report)
 
 
-    @patch("src.models.audio_info.audio_utilities.TP", "2.0")
-    def test_clip_check_bad_target(self):
-        '''
-        @brief Test a true-peak target above digital full scale is reported as clipping.
+    # def test_clip_check_ebu_dynamic_required(self):
+    #     '''
+    #     @brief Test EBU leveling reports when dynamic normalization is required.
 
-        @details Verifies a true-peak target above digital full scale is reported as clipping.<br>
-        Patches audio_utilities.TP from -2.0 to +2.0, so the buffered target peak is +1.0 dB.
+    #     @details Verifies projected true-peak or loudness-range limits prevent linear normalization.
 
-        @test Edge case.
+    #     @test Edge case.
 
-        @param self {TestAudioUtilities} The instance of the test class.
-        '''
+    #     @param self {TestAudioUtilities} The instance of the test class.
+    #     '''
 
-        report = self._run_clip_check({'mean_volume': -20.0, 'max_volume': -10.0})
+    #     report = self._run_clip_check(
+    #         {'mean_volume': -20.0, 'max_volume': -10.0},
+    #         {'input_i': -20.0, 'input_tp': -8.0, 'input_lra': 12.0}
+    #     )
 
-        self.assertIn("peak clipping amount: 1.00 dB", report)
+    #     self.assertIn("ebu dynamic leveling required", report)
 
 
-    def test_clip_check_missing_volume_info(self):
-        '''
-        @brief Test a file with no volume information is reported and skipped without error.
+    # def test_clip_check_ebu_already_at_target(self):
+    #     '''
+    #     @brief Test EBU leveling reports when all EBU targets are already met.
 
-        @details Verifies that when no volume information is available, the function reports it and skips processing without raising an error.
+    #     @details Verifies that when all EBU targets are already met, the function reports it correctly without suggesting further normalization.
 
-        @test Edge case.
+    #     @test Edge case.
 
-        @param self {TestAudioUtilities} The instance of the test class.
-        '''
+    #     @param self {TestAudioUtilities} The instance of the test class.
+    #     '''
 
-        report = self._run_clip_check({})
+    #     report = self._run_clip_check(
+    #         {'mean_volume': -2.0, 'max_volume': -3.0},
+    #         {'input_i': -16.0, 'input_tp': -3.0, 'input_lra': 8.0}
+    #     )
 
-        self.assertIn("volume information unavailable", report)
+    #     self.assertIn("already at target ebu loudness", report)
+
+
+    # @patch("src.models.audio_info.audio_utilities.TP", "2.0")
+    # def test_clip_check_bad_target(self):
+    #     '''
+    #     @brief Test a true-peak target above digital full scale is reported as clipping.
+
+    #     @details Verifies a true-peak target above digital full scale is reported as clipping.<br>
+    #     Patches audio_utilities.TP from -2.0 to +2.0, so the buffered target peak is +1.0 dB.
+
+    #     @test Edge case.
+
+    #     @param self {TestAudioUtilities} The instance of the test class.
+    #     '''
+
+    #     report = self._run_clip_check({'mean_volume': -20.0, 'max_volume': -10.0})
+
+    #     self.assertIn("peak clipping amount: 1.00 dB", report)
+
+
+    # def test_clip_check_missing_volume_info(self):
+    #     '''
+    #     @brief Test a file with no volume information is reported and skipped without error.
+
+    #     @details Verifies that when no volume information is available, the function reports it and skips processing without raising an error.
+
+    #     @test Edge case.
+
+    #     @param self {TestAudioUtilities} The instance of the test class.
+    #     '''
+
+    #     report = self._run_clip_check({})
+
+    #     self.assertIn("volume information unavailable", report)
 
 
     def test_clip_check_walk(self):

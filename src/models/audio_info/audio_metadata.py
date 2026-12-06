@@ -428,13 +428,10 @@ class AudioMetadata():
         '''
         @brief Gets media tags.
 
-        @details Uses ffprobe to get tags from any valid audio file.
+        @details Uses ffprobe to get generic tags from any valid audio file.
 
         @code{.text}
-        The general media info command line (ffprobe -v quiet -show_format -show_streams file_path)
-        will insert 'comment' = 'Cover (front)' in the tags dictionary when the audio file has embedded art.
-
-        This cli will only return textual audio metadata.
+        This cli will only return generic textual audio metadata.
         ffprobe -v -of json -show_entries format_tags file_path
 
         -v quiet; reduce console clutter
@@ -443,8 +440,9 @@ class AudioMetadata():
         file_path; the path to the audio file
         @endcode
 
-        @note ffprobe/ffmpeg do not have a native metadata encoding; they only extract/report existing tags from the audio file.<br>
-        However, they are metadata encoding agnostic and will work when Mutagen cannot.
+        @note ffprobe does not have a native metadata encoding; it only extracts/reports existing tags from the audio file.<br>
+        However, ffprobe is metadata encoding agnostic and will map existing keys to return generic keys;<br>
+        ffprobe: "album", Mutagen: "TALB" (ID3), '\xa9alb' (MP4), "ALBUM" (FLAC), 'WM/AlbumTitle' (ASF)
 
         @param self {AudioMetadata} The instance of the class.
         @param file_path {str} The full path to audio file.
@@ -467,6 +465,7 @@ class AudioMetadata():
             result = subprocess_utils.subprocess_run(command)
             data = json.loads(result.stdout)
 
+            # extract generic tags from ffprobe output if available
             if "format" in data and "tags" in data["format"]:
                 media_tags = data["format"]["tags"]
 
@@ -645,9 +644,10 @@ class AudioMetadata():
 
         @param self {AudioMetadata} The instance of the class.
         @param file_path {str} The full path to audio file.
-        @return metadata_class {str} The type of the audio file class.
 
-        @exception ValueError A function or operation received an argument of correct type but inappropriate value.
+        @retval metadata_class {str} The type of the audio file class.
+
+        @exception MusicProcessingError A generic music processing error occurred.
         @exception Exception A common baseclass exception to handle unforeseen errors.
         '''
 
@@ -660,13 +660,13 @@ class AudioMetadata():
                 # the built in class name of the filetype returned shows what metadata type
                 metadata_class = audio_file.__class__.__name__
             else:
-                logger.error(f"ValueError getting metadata type: {file_path} returned None", exc_info=True)
-                raise ValueError(f"ValueError getting metadata type: {file_path} returned None")
+                logger.error(f"ValueError getting metadata class: {file_path} returned None", exc_info=True)
+                raise ValueError(f"ValueError getting metadata class: {file_path} returned None")
 
         except ValueError as v_error:
             raise v_error
         except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} getting metadata type for file: {file_path}", stack_info=True)
+            logger.exception(f"Exception {type(e_error).__name__} getting metadata class for file: {file_path}", stack_info=True)
             raise e_error
         else:
             return metadata_class
@@ -726,7 +726,8 @@ class AudioMetadata():
 
         @param self {AudioMetadata} The instance of the class.
         @param file_path {str} The full file path for audio file.
-        @return audio_file {FileType} Mutagen instance for the input audio file type.
+
+        @retval audio_file {FileType} Mutagen instance for the input audio file type.
 
         @exception MutagenError A custom exception in Mutagen occurred.
         @exception ValueError A function or operation received an argument of correct type but inappropriate value.
@@ -774,10 +775,6 @@ class AudioMetadata():
         try:
             id3_tags = {}
             date_values = set()
-
-            # Ensure DISCNUMBER is present in the input tags, defaulting to '1' if missing.
-            if 'DISCNUMBER' not in input_tags:
-                input_tags['DISCNUMBER'] = ['1']
 
             for metadata_field, flac_value in FLAC_KEYS.items():
                 flac_tag = input_tags.get(flac_value)
@@ -1283,7 +1280,7 @@ class AudioMetadata():
                     # audio files are supposed to be in an album sub dir
                     if file_ext.lower() in AUDIO_EXTS:
                         audio_file = artist_item_path
-                        # using ffprobe function cause it is audio file type agnostic
+                        # using ffprobe function cause it is audio file type agnostic and returns generic keys, even though it is slower
                         file_media_tags = self.get_ffprobe_tags(audio_file)
                     else:
                         # we found a non audio file
@@ -1401,20 +1398,17 @@ class AudioMetadata():
             raise e_error
 
 
-    def get_tags_walk(self, file_path: str, file_pattern: str, ffprobe: bool = False):
+    def get_tags_walk(self, file_path: str, file_pattern: str):
         '''
         @brief Gets tags for audio files and saves to file.
 
-        @details File walk will skip any non-audio files like playlists, jpgs, etc.<br>
-        Therefore a non-audio ext input will never have a pattern match.<br>
-        This function defaults to using Mutagen for tag extraction unless ffprobe is specified.<br>
+        @details File walk will skip any non-audio files like playlists, jpgs, etc. non-audio ext input will never have a pattern match.<br>
         The lowest allowable directory in `file_path` is an artist directory.<br>
 
         @param self {AudioMetadata} The instance of the class.
         @param file_path {str} The starting path that contains all the music files.<br>
         The starting path can be the top level directory (tld), an artist folder (fld), but not an album folder (sld).
         @param file_pattern {str} Optional, the audio file pattern we want to get tags from.
-        @param ffprobe {bool} Optional, return ffprobe tags instead of mutagen tags.
 
         @exception Exception A common baseclass exception to handle unforeseen errors.
         '''
@@ -1441,18 +1435,12 @@ class AudioMetadata():
                     else:
                         tag_file_path = os.path.join(dir_path, file)
 
-                        if ffprobe:
-                            input_tags = self.get_ffprobe_tags(tag_file_path)
-                        else:
-                            metadata_class = self.get_metadata_class(tag_file_path)
-                            if metadata_class in AUDIO_FILES:
-                                input_tags = self.get_mutagen_tags(tag_file_path)
+                        metadata_class = self.get_metadata_class(tag_file_path)
+                        if metadata_class in AUDIO_FILES:
+                            input_tags = self.get_mutagen_tags(tag_file_path)
 
                         if input_tags:
-                            if ffprobe:
-                                data.append(f"\n{tag_file_path} has {len(input_tags)} ffprobe tags")
-                            else:
-                                data.append(f"\n{tag_file_path} has {len(input_tags)} {metadata_class} tags")
+                            data.append(f"\n{tag_file_path} has {len(input_tags)} {metadata_class} tags")
 
                             tag_items = input_tags.items()
                             for key, value in tag_items:
@@ -1472,6 +1460,9 @@ class AudioMetadata():
         @brief Normalizes the filename of a single audio file based on its metadata.
 
         @details The function determines the file type and calls the appropriate normalization function.
+
+        @note The metadata is sanitized for constructing the filename, but the album_artist & title tags do NOT get corrected.<br>
+        That's a different business rule.
 
         @param self {AudioMetadata} The instance of the class.
         @param file_path {str} The path to the audio file to be have it's filename normalized.<br>
@@ -1496,49 +1487,24 @@ class AudioMetadata():
                 logger.error(f"MusicProcessingError with file: {file_path} has invalid extension: {input_file_ext}", exc_info=True)
                 raise MusicProcessingError(f"MusicProcessingError with file: {file_path} has invalid extension: {input_file_ext}")
 
-            audio_file = self.load_any_file(file_path)
-
-            if audio_file.tags is None:
+            file_media_tags = self.get_ffprobe_tags(file_path)
+            if file_media_tags is None:
                 logger.error(f"ValueError loading metadata from {file_path}", exc_info=True)
                 raise ValueError(f"ValueError loading metadata from {file_path}")
-
-            if isinstance(audio_file, FLAC):
-                album_artist_tag = audio_file.tags.get('albumartist')
-                title_tag = audio_file.tags.get('title')
-            elif isinstance(audio_file, MP3):
-                album_artist_tag = audio_file.tags.get('TPE2')
-                title_tag = audio_file.tags.get('TIT2')
-            elif isinstance(audio_file, MP4):
-                album_artist_tag = audio_file.tags.get('aART')
-                title_tag = audio_file.tags.get('\xa9nam')
-            elif isinstance(audio_file, ASF):
-                album_artist_tag = audio_file.tags.get('WM/AlbumArtist')
-                title_tag = audio_file.tags.get('Title')
             else:
-                logger.error(f"MetadataTypeError with file: {file_path} unsupported metadata type", exc_info=True)
-                raise MetadataTypeError(f"MetadataTypeError with file: {file_path} unsupported metadata type")
+                # FLAC tags which are natively upper case get mapped by ffprobe to lower case,
+                # except for album artist and track, which remain lower case
+                # therefore we check both lower and upper case keys for album_artist and title
+                album_artist = file_media_tags.get('album_artist') or file_media_tags.get('ALBUM_ARTIST')
+                title = file_media_tags.get('title') or file_media_tags.get('TITLE')
 
-            if album_artist_tag is None or not album_artist_tag:
+            if album_artist is None or not album_artist:
                 logger.error(f"MetadataTypeError with file: {file_path} missing album artist metadata", exc_info=True)
                 raise MetadataTypeError(f"MetadataTypeError with file: {file_path} missing album artist metadata")
 
-            if title_tag is None or not title_tag:
+            if title is None or not title:
                 logger.error(f"MetadataTypeError with file: {file_path} missing title metadata", exc_info=True)
                 raise MetadataTypeError(f"MetadataTypeError with file: {file_path} missing title metadata")
-
-            if isinstance(audio_file, FLAC):
-                album_artist = album_artist_tag[0]
-                title = title_tag[0]
-            elif isinstance(audio_file, MP3):
-                album_artist = album_artist_tag.text[0]
-                title = title_tag.text[0]
-            elif isinstance(audio_file, MP4):
-                album_artist = album_artist_tag[0]
-                title = title_tag[0]
-            elif isinstance(audio_file, ASF):
-                # ASF tags are returned as lists, so we convert them to strings
-                album_artist = str(album_artist_tag[0])
-                title = str(title_tag[0])
 
             # "album_artist - title" is acceptable
             file_stem = os.path.splitext(os.path.basename(file_path))[0]
@@ -1553,14 +1519,16 @@ class AudioMetadata():
                 validate_after_sanitize=True,
             )
 
+            # the new name is sanitized, but album_artist & title tags do NOT get corrected; that's a different business rule
+            if normalized_name != sanitized_name:
+                logger.warning(f"Filename sanitized: '{normalized_name}' -> '{sanitized_name}' for file {file_path}")
+
             sanitized_path = os.path.join(os.path.dirname(file_path), sanitized_name)
 
             if os.path.exists(sanitized_path):
                 logger.warning(f"File already exists: {sanitized_path}")
                 return
             else:
-                # delete the audio_file object to release any file handles before renaming
-                del audio_file
                 os.rename(file_path, sanitized_path)
 
             data.append([file_path, album_artist, title, sanitized_path])

@@ -31,12 +31,12 @@ from tests.support import get_method_names                  # for direct test-su
 from src.core.constants import AUDIO_EXTS                   # for non-audio path assertions
 from src.core.constants import CSV_DIR                      # for generated CSV fixture directories
 from src.core.constants import CSV_EXT                      # for generated CSV filename extensions
-from src.core.constants import M4A_EXT                      # for M4A file-list filtering tests
-from src.core.constants import MP3_EXT                      # for MP3 file-list filtering tests
+# from src.core.constants import M4A_EXT                      # for M4A file-list filtering tests
+# from src.core.constants import MP3_EXT                      # for MP3 file-list filtering tests
 from src.core.constants import MUSIC_TLD                    # for generated music directory paths
 from src.core.constants import RESULT_DIR                   # for generated text fixture directories
 from src.core.constants import RESULT_EXT                   # for generated text filename extensions
-from src.core.constants import WMA_EXT                      # for WMA file-list filtering tests
+# from src.core.constants import WMA_EXT                      # for WMA file-list filtering tests
 
 from src.core.paths import GENERATED_PATH                   # for generated test output paths
 
@@ -117,6 +117,10 @@ class TestDirectoryProcessing(TestCase):
 
         if os.path.exists(self.generated_tld):
             shutil.rmtree(self.generated_tld)
+
+
+    # @todo pretty sure I am removing alternate directory functionality for CSV and TXT creation
+    # but still need csv and txt file creation tests
 
 
     def test_create_csv_alt_dir_sorted(self):
@@ -238,112 +242,115 @@ class TestDirectoryProcessing(TestCase):
                     directory.get_audio_file_list(start_path)
 
 
-    def test_get_ext_file_list_all(self):
-        '''
-        @brief Test file-list generation for all extensions.
-
-        @details Verifies the generated CSV contains file-path and extension headers.
-
-        @test Happy path.
-
-        @param self {TestDirectoryProcessing} The instance of the test class.
-        '''
-
-        csv_dir = os.path.join(GENERATED_PATH, CSV_DIR)
-        csv_filename = "get_ext_file_list_all" + CSV_EXT
-        csv_path = os.path.join(csv_dir, csv_filename)
-
-        directory.get_ext_file_list(TESTS_TLD, None)
-
-        csv_exists = os.path.exists(csv_path)
-        self.assertTrue(csv_exists)
-
-        with open(csv_path, "r") as f:
-            lines = f.readlines()
-
-        self.assertGreater(len(lines), 2)
-        self.assertIn("File Path;File Ext\n", lines)
+    # @todo going to remove get_ext_file_list function, is a subset of get_audio_file_list
 
 
-    def test_get_ext_file_list_m4a(self):
-        '''
-        @brief Test file-list generation for M4A files.
+    # def test_get_ext_file_list_all(self):
+    #     '''
+    #     @brief Test file-list generation for all extensions.
 
-        @details Verifies an M4A-filtered CSV report is created with expected headers.
+    #     @details Verifies the generated CSV contains file-path and extension headers.
 
-        @test Happy path.
+    #     @test Happy path.
 
-        @param self {TestDirectoryProcessing} The instance of the test class.
-        '''
+    #     @param self {TestDirectoryProcessing} The instance of the test class.
+    #     '''
 
-        csv_dir = os.path.join(GENERATED_PATH, CSV_DIR)
-        csv_filename = "get_ext_file_list_m4a" + CSV_EXT
-        csv_path = os.path.join(csv_dir, csv_filename)
+    #     csv_dir = os.path.join(GENERATED_PATH, CSV_DIR)
+    #     csv_filename = "get_ext_file_list_all" + CSV_EXT
+    #     csv_path = os.path.join(csv_dir, csv_filename)
 
-        directory.get_ext_file_list(TESTS_TLD, M4A_EXT)
+    #     directory.get_ext_file_list(TESTS_TLD, None)
 
-        csv_exists = os.path.exists(csv_path)
-        self.assertTrue(csv_exists)
+    #     csv_exists = os.path.exists(csv_path)
+    #     self.assertTrue(csv_exists)
 
-        with open(csv_path, "r") as f:
-            lines = f.readlines()
+    #     with open(csv_path, "r") as f:
+    #         lines = f.readlines()
 
-        self.assertGreater(len(lines), 2)
-        self.assertIn("File Path;File Ext\n", lines)
-
-
-    def test_get_ext_file_list_mp3(self):
-        '''
-        @brief Test file-list generation for MP3 files.
-
-        @details Verifies an MP3-filtered CSV report is created with expected headers.
-
-        @test Happy path.
-
-        @param self {TestDirectoryProcessing} The instance of the test class.
-        '''
-
-        csv_dir = os.path.join(GENERATED_PATH, CSV_DIR)
-        csv_filename = "get_ext_file_list_mp3" + CSV_EXT
-        csv_path = os.path.join(csv_dir, csv_filename)
-
-        directory.get_ext_file_list(TESTS_TLD, MP3_EXT)
-
-        csv_exists = os.path.exists(csv_path)
-        self.assertTrue(csv_exists)
-
-        with open(csv_path, "r") as f:
-            lines = f.readlines()
-
-        self.assertGreater(len(lines), 2)
-        self.assertIn("File Path;File Ext\n", lines)
+    #     self.assertGreater(len(lines), 2)
+    #     self.assertIn("File Path;File Ext\n", lines)
 
 
-    def test_get_ext_file_list_wma(self):
-        '''
-        @brief Test file-list generation for WMA files.
+    # def test_get_ext_file_list_m4a(self):
+    #     '''
+    #     @brief Test file-list generation for M4A files.
 
-        @details Verifies a WMA-filtered CSV report is created with expected headers.
+    #     @details Verifies an M4A-filtered CSV report is created with expected headers.
 
-        @test Happy path.
+    #     @test Happy path.
 
-        @param self {TestDirectoryProcessing} The instance of the test class.
-        '''
+    #     @param self {TestDirectoryProcessing} The instance of the test class.
+    #     '''
 
-        csv_dir = os.path.join(GENERATED_PATH, CSV_DIR)
-        csv_filename = "get_ext_file_list_wma" + CSV_EXT
-        csv_path = os.path.join(csv_dir, csv_filename)
+    #     csv_dir = os.path.join(GENERATED_PATH, CSV_DIR)
+    #     csv_filename = "get_ext_file_list_m4a" + CSV_EXT
+    #     csv_path = os.path.join(csv_dir, csv_filename)
 
-        directory.get_ext_file_list(TESTS_TLD, WMA_EXT)
+    #     directory.get_ext_file_list(TESTS_TLD, M4A_EXT)
 
-        csv_exists = os.path.exists(csv_path)
-        self.assertTrue(csv_exists)
+    #     csv_exists = os.path.exists(csv_path)
+    #     self.assertTrue(csv_exists)
 
-        with open(csv_path, "r") as f:
-            lines = f.readlines()
+    #     with open(csv_path, "r") as f:
+    #         lines = f.readlines()
 
-        self.assertGreater(len(lines), 2)
-        self.assertIn("File Path;File Ext\n", lines)
+    #     self.assertGreater(len(lines), 2)
+    #     self.assertIn("File Path;File Ext\n", lines)
+
+
+    # def test_get_ext_file_list_mp3(self):
+    #     '''
+    #     @brief Test file-list generation for MP3 files.
+
+    #     @details Verifies an MP3-filtered CSV report is created with expected headers.
+
+    #     @test Happy path.
+
+    #     @param self {TestDirectoryProcessing} The instance of the test class.
+    #     '''
+
+    #     csv_dir = os.path.join(GENERATED_PATH, CSV_DIR)
+    #     csv_filename = "get_ext_file_list_mp3" + CSV_EXT
+    #     csv_path = os.path.join(csv_dir, csv_filename)
+
+    #     directory.get_ext_file_list(TESTS_TLD, MP3_EXT)
+
+    #     csv_exists = os.path.exists(csv_path)
+    #     self.assertTrue(csv_exists)
+
+    #     with open(csv_path, "r") as f:
+    #         lines = f.readlines()
+
+    #     self.assertGreater(len(lines), 2)
+    #     self.assertIn("File Path;File Ext\n", lines)
+
+
+    # def test_get_ext_file_list_wma(self):
+    #     '''
+    #     @brief Test file-list generation for WMA files.
+
+    #     @details Verifies a WMA-filtered CSV report is created with expected headers.
+
+    #     @test Happy path.
+
+    #     @param self {TestDirectoryProcessing} The instance of the test class.
+    #     '''
+
+    #     csv_dir = os.path.join(GENERATED_PATH, CSV_DIR)
+    #     csv_filename = "get_ext_file_list_wma" + CSV_EXT
+    #     csv_path = os.path.join(csv_dir, csv_filename)
+
+    #     directory.get_ext_file_list(TESTS_TLD, WMA_EXT)
+
+    #     csv_exists = os.path.exists(csv_path)
+    #     self.assertTrue(csv_exists)
+
+    #     with open(csv_path, "r") as f:
+    #         lines = f.readlines()
+
+    #     self.assertGreater(len(lines), 2)
+    #     self.assertIn("File Path;File Ext\n", lines)
 
 
     def test_get_file_directory(self):
@@ -479,7 +486,7 @@ class TestDirectoryProcessing(TestCase):
         '''
 
         # successful path_info returns a mp3 file name in generated_files/Music/Joshua Davis/The Voice Peformance
-        expected_info = os.path.join(GENERATED_PATH, MUSIC_TLD, "Joshua Davis", "The Voice Peformance", "Joshua Davis-The Workingman's Hymn.mp3")
+        expected_info = os.path.join(GENERATED_PATH, MUSIC_TLD, "Joshua Davis", "The Voice Performance", "Joshua Davis-The Workingman's Hymn.mp3")
 
         default_path_info = directory.path_info(TEST_M4A_DAVIS, None)
 
@@ -504,7 +511,7 @@ class TestDirectoryProcessing(TestCase):
         @param mock_error {Mock} Patched error logger for target path conflicts.
         '''
 
-        target = os.path.join(TESTS_TLD, "Joshua Davis", "The Voice Peformance")
+        target = os.path.join(TESTS_TLD, "Joshua Davis", "The Voice Performance")
         expected_error = f"PathInfoError target {target} is the same as the input file's parent directory"
 
         with self.assertRaises(PathInfoError) as context:

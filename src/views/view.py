@@ -38,19 +38,6 @@ class View(Protocol):
         # display an error message to the user in the concrete view implementation
         ...
 
-    # @todo remove
-    def show_generated_files(self):
-        '''
-        @brief Display generated files.
-
-        @details The concrete view decides how generated files are presented.
-
-        @param self {View} The view instance.
-        '''
-
-        # display generated files to the user in the concrete view implementation
-        ...
-
 
     def show_message(self, message: str):
         '''

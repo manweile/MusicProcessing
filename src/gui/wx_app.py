@@ -2028,102 +2028,6 @@ class MainFrame(wx.Frame):
 
         return path_controls
 
-    # @todo remove
-    def _move_files(self, file_paths, dest_dir):
-        '''
-        @brief Move selected files to the specified destination directory and display a summary of the operation.
-
-        @details This method attempts to move each file in the provided list of file paths to the specified destination directory.
-
-        @param self {MainFrame} The instance of the class.
-        @param file_paths {list} A list of file paths to move.
-        @param dest_dir {str} The destination directory to move the files to.
-
-        @exception Exception caught and recorded in the failed list, which is included in the summary message displayed to the user.
-        '''
-
-        moved = []
-        failed = []
-
-        for src_file in file_paths:
-            try:
-                dest_file = os.path.join(dest_dir, os.path.basename(src_file))
-                shutil.move(src_file, dest_file)
-                moved.append(os.path.basename(src_file))
-            except Exception as e:
-                failed.append(f"{os.path.basename(src_file)}: {e}")
-
-        message = f"Moved {len(moved)} file(s)"
-        if moved:
-            message += f": {', '.join(moved[:3])}" + ("..." if len(moved) > 3 else "")
-
-        if failed:
-            message += f"\n\nFailed ({len(failed)}):\n" + "\n".join(failed[:5]) + (
-                "\n..." if len(failed) > 5 else ""
-            )
-
-        wx.MessageBox(message, "Move Summary", wx.ICON_INFORMATION)
-
-    # @todo remove
-    def _move_files_dialog(self, file_paths):
-        '''
-        @brief Display a dialog to select the destination directory for moving files.
-
-        @details Displays a directory selection dialog to the user and moves the selected files to the chosen directory if confirmed.<br>
-        If the user cancels the dialog, no action is taken.
-
-        @param self {MainFrame} The instance of the class.
-        @param file_paths {list} A list of file paths to move.
-        '''
-
-        dest_dlg = wx.DirDialog(
-            self,
-            "Select destination directory to move files to:",
-            style=wx.DD_DIR_MUST_EXIST,
-        )
-
-        if dest_dlg.ShowModal() == wx.ID_OK:
-            dest_dir = dest_dlg.GetPath()
-            self._move_files(file_paths, dest_dir)
-
-        dest_dlg.Destroy()
-
-    # @todo remove
-    def _show_generated_playlist_dialog(self):
-        '''
-        @brief Display a file dialog to select generated playlist files for moving.
-
-        @details This method opens a file dialog starting in the generated files directory.<br>
-        It restricts file selection to playlist file extensions only.
-
-        @param self {MainFrame} The instance of the class.
-        '''
-
-        generated_dir = GENERATED_PATH
-        if not os.path.isdir(generated_dir):
-            wx.MessageBox(
-                f"Generated files directory not found: {generated_dir}",
-                "Info",
-                wx.ICON_INFORMATION,
-            )
-            return
-
-        playlist_patterns = ';'.join('*' + ext for ext in PLAYLIST_EXTS)
-        dlg = wx.FileDialog(
-            self,
-            "Select generated playlist files:",
-            defaultDir=generated_dir,
-            wildcard=f"Playlist files ({playlist_patterns})|{playlist_patterns}",
-            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST | wx.FD_CHANGE_DIR,
-        )
-
-        if dlg.ShowModal() == wx.ID_OK:
-            selected_files = dlg.GetPaths()
-            if selected_files:
-                self._move_files_dialog(selected_files)
-
-        dlg.Destroy()
-
 
     def _show_result_file(self, filename):
         '''
@@ -2138,11 +2042,7 @@ class MainFrame(wx.Frame):
         result_path = os.path.join(GENERATED_PATH, RESULT_DIR, filename + RESULT_EXT)
 
         if not os.path.isfile(result_path):
-            wx.MessageBox(
-                f"Result file not found: {result_path}",
-                "Info",
-                wx.ICON_INFORMATION,
-            )
+            wx.MessageBox(f"Result file not found: {result_path}", "Info", wx.ICON_INFORMATION)
             return
 
         with open(result_path, "r", encoding="utf-8") as result_file:
@@ -2250,40 +2150,6 @@ class MainFrame(wx.Frame):
         '''
 
         wx.MessageBox(message, "Error", wx.ICON_ERROR)
-
-    # @todo remove
-    def show_generated_files(self):
-        '''
-        @brief Display a file dialog to select generated MP3 files for moving.
-
-        @details This method opens a file dialog starting in the directory where generated MP3 files are stored.
-
-        @param self {MainFrame} The instance of the class.
-        '''
-
-        generated_dir = os.path.join(GENERATED_PATH, MUSIC_TLD)
-        if not os.path.isdir(generated_dir):
-            wx.MessageBox(
-                f"Generated files directory not found: {generated_dir}",
-                "Info",
-                wx.ICON_INFORMATION,
-            )
-            return
-
-        dlg = wx.FileDialog(
-            self,
-            "Select MP3 files to move (generated files):",
-            defaultDir=generated_dir,
-            wildcard="MP3 files (*.mp3)|*.mp3|All files (*.*)|*.*",
-            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST | wx.FD_CHANGE_DIR,
-        )
-
-        if dlg.ShowModal() == wx.ID_OK:
-            selected_files = dlg.GetPaths()
-            if selected_files:
-                self._move_files_dialog(selected_files)
-
-        dlg.Destroy()
 
 
     def show_message(self, message: str):

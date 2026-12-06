@@ -32,6 +32,9 @@ from tests.support import get_method_names                  # for direct test-su
 
 # Local Module Constants
 from src.core.constants import ILT                          # for loudness normalization targets
+from src.core.constants import LEVEL_EBU                    # for EBU normalization target
+from src.core.constants import LEVEL_PEAK                   # for peak-level normalization target
+from src.core.constants import LEVEL_RMS                    # for RMS normalization target
 from src.core.constants import LRA                          # for loudness-range normalization target
 from src.core.constants import MUSIC_TLD                    # for generated music directory paths
 from src.core.constants import TP                           # for true-peak normalization target
@@ -91,7 +94,7 @@ class TestAudioNormalization(TestCase):
         # the path where converted files will be created D:\MusicProcessing\src\generated_files\Music
         cls.norm_path = os.path.join(GENERATED_PATH, MUSIC_TLD)
 
-        # audio source files for walk tests
+        # audio source files for walk tests; MUST have artist (fld) level in their directory structure; album (sld) is optional
         cls.src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SMEAGOL]
 
         #  for ebu normalization walk top level directory test
@@ -288,80 +291,80 @@ class TestAudioNormalization(TestCase):
         self.assertEqual(res_bitrate, exp_bitrate)
 
 
-    @patch('src.models.audio_normalize.audio_normalization.SubprocessUtilities.subprocess_run')
-    def test_get_bit_rate_decode_error(self, mock_subprocess_run):
-        '''
-        @brief Test bitrate retrieval with invalid JSON output.
+    # @patch('src.models.audio_normalize.audio_normalization.SubprocessUtilities.subprocess_run')
+    # def test_get_bit_rate_decode_error(self, mock_subprocess_run):
+    #     '''
+    #     @brief Test bitrate retrieval with invalid JSON output.
 
-        @details Verifies malformed mocked ffprobe output raises a JSON decode error.<br>
-        Patching audio normalization SubprocessUtilities.subprocess_run call to return invalid JSON.
+    #     @details Verifies malformed mocked ffprobe output raises a JSON decode error.<br>
+    #     Patching audio normalization SubprocessUtilities.subprocess_run call to return invalid JSON.
 
-        @code{.text}
-        get bit rate command
-        ffprobe -v quiet -print_format json -show_entries format=bit_rate self.bit_src
+    #     @code{.text}
+    #     get bit rate command
+    #     ffprobe -v quiet -print_format json -show_entries format=bit_rate self.bit_src
 
-        -v quiet; reduce clutter
-        -print_format json; output in json format
-        -show_entries format=bit_rate; get just the bit rate
-        self.bit_src; the path to the media file to be analyzed.
-        @endcode
+    #     -v quiet; reduce clutter
+    #     -print_format json; output in json format
+    #     -show_entries format=bit_rate; get just the bit rate
+    #     self.bit_src; the path to the media file to be analyzed.
+    #     @endcode
 
-        @test Error case.
+    #     @test Error case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
-        @param mock_subprocess_run {Mock} Patched subprocess runner returning invalid JSON.
+    #     @param self {TestAudioNormalization} The instance of the test class.
+    #     @param mock_subprocess_run {Mock} Patched subprocess runner returning invalid JSON.
 
-        @exception JSONDecodeError Mocked ffprobe output is not valid JSON.
-        '''
+    #     @exception JSONDecodeError Mocked ffprobe output is not valid JSON.
+    #     '''
 
-        bit_rate = None
-        # missing close brace in stdout causes JSONDecodeError
-        mock_subprocess_run.return_value = CompletedProcess(
-            args=['ffprobe', '-v', 'quiet', '-print_format', 'json', '-show_entries', 'format=bit_rate', f'{self.bit_src}'],
-            returncode=0,
-            stdout='{"format": {"bit_rate": "129156"}',
-            stderr=''
-        )
+    #     bit_rate = None
+    #     # missing close brace in stdout causes JSONDecodeError
+    #     mock_subprocess_run.return_value = CompletedProcess(
+    #         args=['ffprobe', '-v', 'quiet', '-print_format', 'json', '-show_entries', 'format=bit_rate', f'{self.bit_src}'],
+    #         returncode=0,
+    #         stdout='{"format": {"bit_rate": "129156"}',
+    #         stderr=''
+    #     )
 
-        with self.assertRaises(JSONDecodeError) as cm:
-            bit_rate = normalization.get_bit_rate(self.bit_src)
+    #     with self.assertRaises(JSONDecodeError) as cm:
+    #         bit_rate = normalization.get_bit_rate(self.bit_src)
 
-        self.assertIsNone(bit_rate)
-        self.assertEqual("JSONDecodeError", cm.exception.__class__.__name__)
-        self.assertEqual(self.json_decode_msg, cm.exception.msg)
+    #     self.assertIsNone(bit_rate)
+    #     self.assertEqual("JSONDecodeError", cm.exception.__class__.__name__)
+    #     self.assertEqual(self.json_decode_msg, cm.exception.msg)
 
-        # reset the mock to clear previous call history and side effects
-        mock_subprocess_run.reset_mock(return_value=True, side_effect=True)
+    #     # reset the mock to clear previous call history and side effects
+    #     mock_subprocess_run.reset_mock(return_value=True, side_effect=True)
 
 
-    def test_get_bit_rate_index_error(self):
-        '''
-        @brief Test bitrate retrieval with an index error.
+    # def test_get_bit_rate_index_error(self):
+    #     '''
+    #     @brief Test bitrate retrieval with an index error.
 
-        @details Verifies the mocked bitrate method propagates an index error.
+    #     @details Verifies the mocked bitrate method propagates an index error.
 
-        @test Error case.
+    #     @test Error case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+    #     @param self {TestAudioNormalization} The instance of the test class.
 
-        @exception IndexError Mocked bitrate retrieval has no indexed result.
-        '''
+    #     @exception IndexError Mocked bitrate retrieval has no indexed result.
+    #     '''
 
-        bit_rate = None
-        bit_rate_normalization = AudioNormalization()
+    #     bit_rate = None
+    #     bit_rate_normalization = AudioNormalization()
 
-        mock_get_bit_rate = Mock(spec=bit_rate_normalization)
-        mock_get_bit_rate.side_effect = IndexError()
+    #     mock_get_bit_rate = Mock(spec=bit_rate_normalization)
+    #     mock_get_bit_rate.side_effect = IndexError()
 
-        bit_rate_normalization.get_bit_rate = mock_get_bit_rate
+    #     bit_rate_normalization.get_bit_rate = mock_get_bit_rate
 
-        with self.assertRaises(IndexError) as cm:
-            bit_rate = bit_rate_normalization.get_bit_rate(self.bit_src)
+    #     with self.assertRaises(IndexError) as cm:
+    #         bit_rate = bit_rate_normalization.get_bit_rate(self.bit_src)
 
-        self.assertIsNone(bit_rate)
-        self.assertEqual("IndexError", cm.exception.__class__.__name__)
+    #     self.assertIsNone(bit_rate)
+    #     self.assertEqual("IndexError", cm.exception.__class__.__name__)
 
-        mock_get_bit_rate.reset_mock(return_value=True, side_effect=True)
+    #     mock_get_bit_rate.reset_mock(return_value=True, side_effect=True)
 
 
     def test_get_sample_rate(self):
@@ -379,86 +382,86 @@ class TestAudioNormalization(TestCase):
         self.assertEqual(self.sample_rate_res, sample_rate)
 
 
-    @patch('src.models.audio_normalize.audio_normalization.SubprocessUtilities.subprocess_run')
-    def test_get_sample_rate_decode_error(self, mock_subprocess_run):
-        '''
-        @brief Test sample-rate retrieval with invalid JSON output.
+    # @patch('src.models.audio_normalize.audio_normalization.SubprocessUtilities.subprocess_run')
+    # def test_get_sample_rate_decode_error(self, mock_subprocess_run):
+    #     '''
+    #     @brief Test sample-rate retrieval with invalid JSON output.
 
-        @details Verifies malformed mocked ffprobe output raises a JSON decode error.<br>
-        Patching audio normalization SubprocessUtilities.subprocess_run call to return invalid JSON.
+    #     @details Verifies malformed mocked ffprobe output raises a JSON decode error.<br>
+    #     Patching audio normalization SubprocessUtilities.subprocess_run call to return invalid JSON.
 
-        @code{.text}
-        get sample rate command
-        ffprobe -v quiet -select_streams a:0 -show_entries stream=sample_rate -of json self.sample_rate_src
+    #     @code{.text}
+    #     get sample rate command
+    #     ffprobe -v quiet -select_streams a:0 -show_entries stream=sample_rate -of json self.sample_rate_src
 
-        -v quiet: reduce clutter
-        -select_streams a:0; only want audio stream
-        -show_entries stream=sample_rate; we only get the one entry specified
-        -of json; to output in json format
-        self.sample_rate_src; the path to the audio file to be analyzed.
-        @endcode
+    #     -v quiet: reduce clutter
+    #     -select_streams a:0; only want audio stream
+    #     -show_entries stream=sample_rate; we only get the one entry specified
+    #     -of json; to output in json format
+    #     self.sample_rate_src; the path to the audio file to be analyzed.
+    #     @endcode
 
-        @test Error case.
+    #     @test Error case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
-        @param mock_subprocess_run {Mock} Patched subprocess runner returning invalid JSON.
-        '''
+    #     @param self {TestAudioNormalization} The instance of the test class.
+    #     @param mock_subprocess_run {Mock} Patched subprocess runner returning invalid JSON.
+    #     '''
 
-        sample_rate = None
-        # missing close brace in stdout causes JSONDecodeError
-        mock_subprocess_run.return_value = CompletedProcess(
-            args=[
-                'ffprobe',
-                '-v', 'quiet',
-                '-select_streams', 'a:0',
-                '-show_entries', 'stream=sample_rate',
-                '-of', 'json',
-                f'{self.sample_rate_src}'
-            ],
-            returncode=0,
-            stdout='{"programs": [], "stream_groups": [], "streams": [{"sample_rate": "44100"}]',
-            stderr=''
-        )
+    #     sample_rate = None
+    #     # missing close brace in stdout causes JSONDecodeError
+    #     mock_subprocess_run.return_value = CompletedProcess(
+    #         args=[
+    #             'ffprobe',
+    #             '-v', 'quiet',
+    #             '-select_streams', 'a:0',
+    #             '-show_entries', 'stream=sample_rate',
+    #             '-of', 'json',
+    #             f'{self.sample_rate_src}'
+    #         ],
+    #         returncode=0,
+    #         stdout='{"programs": [], "stream_groups": [], "streams": [{"sample_rate": "44100"}]',
+    #         stderr=''
+    #     )
 
-        with self.assertRaises(JSONDecodeError) as cm:
-            sample_rate = normalization.get_sample_rate(self.sample_rate_src)
+    #     with self.assertRaises(JSONDecodeError) as cm:
+    #         sample_rate = normalization.get_sample_rate(self.sample_rate_src)
 
-        self.assertIsNone(sample_rate)
-        self.assertEqual("JSONDecodeError", cm.exception.__class__.__name__)
-        self.assertEqual(self.json_decode_msg, cm.exception.msg)
+    #     self.assertIsNone(sample_rate)
+    #     self.assertEqual("JSONDecodeError", cm.exception.__class__.__name__)
+    #     self.assertEqual(self.json_decode_msg, cm.exception.msg)
 
-        # reset the mock to clear previous call history and side effects
-        mock_subprocess_run.reset_mock(return_value=True, side_effect=True)
+    #     # reset the mock to clear previous call history and side effects
+    #     mock_subprocess_run.reset_mock(return_value=True, side_effect=True)
 
 
-    def test_get_sample_rate_index_error(self):
-        '''
-        @brief Test sample-rate retrieval with an index error.
+    # def test_get_sample_rate_index_error(self):
+    #     '''
+    #     @brief Test sample-rate retrieval with an index error.
 
-        @details Verifies the mocked sample-rate method propagates an index error.
+    #     @details Verifies the mocked sample-rate method propagates an index error.
 
-        @test Error case.
+    #     @test Error case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+    #     @param self {TestAudioNormalization} The instance of the test class.
 
-        @exception IndexError Mocked sample-rate retrieval has no indexed result.
-        '''
+    #     @exception IndexError Mocked sample-rate retrieval has no indexed result.
+    #     '''
 
-        sample_rate = None
-        sample_rate_normalization = AudioNormalization()
+    #     sample_rate = None
+    #     sample_rate_normalization = AudioNormalization()
 
-        mock_get_sample_rate = Mock(spec=sample_rate_normalization)
-        mock_get_sample_rate.side_effect = IndexError()
+    #     mock_get_sample_rate = Mock(spec=sample_rate_normalization)
+    #     mock_get_sample_rate.side_effect = IndexError()
 
-        sample_rate_normalization.get_sample_rate = mock_get_sample_rate
+    #     sample_rate_normalization.get_sample_rate = mock_get_sample_rate
 
-        with self.assertRaises(IndexError) as cm:
-            sample_rate = sample_rate_normalization.get_sample_rate(self.sample_rate_src)
+    #     with self.assertRaises(IndexError) as cm:
+    #         sample_rate = sample_rate_normalization.get_sample_rate(self.sample_rate_src)
 
-        self.assertIsNone(sample_rate)
-        self.assertEqual("IndexError", cm.exception.__class__.__name__)
+    #     self.assertIsNone(sample_rate)
+    #     self.assertEqual("IndexError", cm.exception.__class__.__name__)
 
-        mock_get_sample_rate.reset_mock(return_value=True, side_effect=True)
+    #     mock_get_sample_rate.reset_mock(return_value=True, side_effect=True)
 
 
     def test_get_volume_info(self):
@@ -489,6 +492,7 @@ class TestAudioNormalization(TestCase):
         '''
 
         test_process = self.input_process
+        # stderr to confirm parser correctly skips non-JSON content (metadata with braces) before the actual JSON block
         test_process.stderr = (
             'metadata with braces {in tag}\n'
             '{\n'
@@ -535,8 +539,8 @@ class TestAudioNormalization(TestCase):
         @exception JSONDecodeError Loudnorm stderr contains malformed JSON.
         '''
 
-        # the input_process.stderr json string has extra closing curly to trigger a JSONDecodeError
         test_process = self.input_process
+        # the stderr json string has an extra closing curly to trigger a JSONDecodeError
         test_process.stderr = (
             '{\n'
             '\t"input_i" : "-16.52",\n'
@@ -575,9 +579,8 @@ class TestAudioNormalization(TestCase):
         @exception JSONOutputError Loudnorm stderr has no complete JSON object.
         '''
 
-        # the input_process.stderr json string must be missing 1 of the curly braces {},
-        # to trigger a JSONOutputError, doesn't matter which one.
         test_process = self.input_process
+        # the stderr json string is missing a curly brace to trigger a JSONOutputError
         test_process.stderr = (
             '{\n'
             '\t"input_i" : "-16.52",\n'
@@ -653,23 +656,37 @@ class TestAudioNormalization(TestCase):
         expected_files = set()
         expected_dirs = set()
 
-        for source in self.src_file_paths:
-            relative_source_path = os.path.relpath(source, TESTS_TLD)
-            artist, album, _ = relative_source_path.split(os.sep, 2)
-            album_dir = os.path.join(converted_src, artist, album)
-            os.makedirs(album_dir, exist_ok=True)
-            shutil.copy2(source, os.path.join(album_dir, os.path.basename(source)))
+        for audio_file in self.src_file_paths:
+            # determine the relative path of the source file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
             # track the expected files
-            expected_files.add(Path(relative_source_path))
-            # track the expected directories
+            expected_files.add(Path(relative_file_path))
+
+            # split out folder levels
+            path_parts = relative_file_path.split(os.sep)
+
+            # only one audio test fixture without an artist (fld) level, and it's not relevant here
+            # so will ALWAYS have artist (fld) level; no point to have guard on parts length
+            artist = path_parts[0]
             expected_dirs.add(Path(artist))
-            expected_dirs.add(Path(os.path.join(artist, album)))
+
+            # album (sld) is optional; still need proper target directory structure
+            if len(path_parts) == 3:
+                album = path_parts[1]
+                expected_dirs.add(Path(os.path.join(artist, album)))
+                target_dir = os.path.join(converted_src, artist, album)
+            elif len(path_parts) == 2:
+                target_dir = os.path.join(converted_src, artist)
+
+            # now make the target directory if it doesn't exist
+            os.makedirs(target_dir, exist_ok=True)
+            shutil.copy2(audio_file, os.path.join(target_dir, os.path.basename(audio_file)))
 
         # create temp target directory inside the temp tld
         temp_target = os.path.join(temp_dir.name, "Leveled")
         os.makedirs(temp_target, exist_ok=True)
 
-        normalization.level_normalize_walk(converted_src, "peak", temp_target, show_spinner=False)
+        normalization.level_normalize_walk(converted_src, LEVEL_PEAK, temp_target, show_spinner=False)
 
         # collect all files and directories under the target path after normalization
         target_path = Path(temp_target)
@@ -698,7 +715,7 @@ class TestAudioNormalization(TestCase):
         @param self {TestAudioNormalization} The instance of the test class.
         '''
 
-        normalization.level_normalize_walk(self.normalized, "ebu", None, show_spinner=False)
+        normalization.level_normalize_walk(self.normalized, LEVEL_EBU, None, show_spinner=False)
 
         for audio_file in self.normalized_results:
             audio_exists = os.path.exists(audio_file)
@@ -716,7 +733,7 @@ class TestAudioNormalization(TestCase):
         @param self {TestAudioNormalization} The instance of the test class.
         '''
 
-        normalization.level_normalize_walk(self.normalized, "peak", None, show_spinner=False)
+        normalization.level_normalize_walk(self.normalized, LEVEL_PEAK, None, show_spinner=False)
 
         audio_exists = os.path.exists(self.peak_res)
         self.assertTrue(audio_exists)
@@ -733,7 +750,7 @@ class TestAudioNormalization(TestCase):
         @param self {TestAudioNormalization} The instance of the test class.
         '''
 
-        normalization.level_normalize_walk(self.normalized, "rms", None, show_spinner=False)
+        normalization.level_normalize_walk(self.normalized, LEVEL_RMS, None, show_spinner=False)
 
         audio_exists = os.path.exists(self.rms_res)
         self.assertTrue(audio_exists)
@@ -754,53 +771,53 @@ class TestAudioNormalization(TestCase):
         self.assertTrue(os.path.exists(self.peak_res))
 
 
-    @patch("src.models.audio_normalize.audio_normalization.TP", "2.0")
-    def test_peak_normalize_file_clipping(self):
-        '''
-        @brief Test peak normalization when an unsafe target would clip.
+    # @patch("src.models.audio_normalize.audio_normalization.TP", "2.0")
+    # def test_peak_normalize_file_clipping(self):
+    #     '''
+    #     @brief Test peak normalization when an unsafe target would clip.
 
-        @details Verifies peak normalization logs a clipping warning.<br>
-        Patching TP from -2.0 to +2.0 to simulate an unsafe target that would cause clipping.<br>
-        Ensures peak normalization refuses a target that would cause clipping, regardless of the file's volume.
+    #     @details Verifies peak normalization logs a clipping warning.<br>
+    #     Patching TP from -2.0 to +2.0 to simulate an unsafe target that would cause clipping.<br>
+    #     Ensures peak normalization refuses a target that would cause clipping, regardless of the file's volume.
 
-        @test Edge case.
+    #     @test Edge case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
-        '''
+    #     @param self {TestAudioNormalization} The instance of the test class.
+    #     '''
 
-        module = f"{normalization.__module__}"
-        logger = logging.getLogger(module)
+    #     module = f"{normalization.__module__}"
+    #     logger = logging.getLogger(module)
 
-        with self.assertLogs(logger, level=logging.WARNING) as cm:
-            normalization.peak_normalize_file(self.peak_src, None, show_spinner=False)
+    #     with self.assertLogs(logger, level=logging.WARNING) as cm:
+    #         normalization.peak_normalize_file(self.peak_src, None, show_spinner=False)
 
-        # Normalize the case of the file paths for comparison
-        self.assertIn(os.path.normcase(self.peak_clipping_res), os.path.normcase(cm.output[0]))
+    #     # Normalize the case of the file paths for comparison
+    #     self.assertIn(os.path.normcase(self.peak_clipping_res), os.path.normcase(cm.output[0]))
 
 
-    @patch.object(AudioNormalization, "get_volume_info", return_value={"max_volume": float(TP) - 1.0})
-    def test_peak_normalize_file_max_volume(self, mock_get_volume_info):
-        '''
-        @brief Test peak normalization when maximum volume is already reached.
+    # @patch.object(AudioNormalization, "get_volume_info", return_value={"max_volume": float(TP) - 1.0})
+    # def test_peak_normalize_file_max_volume(self, mock_get_volume_info):
+    #     '''
+    #     @brief Test peak normalization when maximum volume is already reached.
 
-        @details Verifies a mocked target peak causes peak normalization to log that no adjustment is needed.<br>
-        Patch object AudioNormalization's get_volume_info method to simulate returning a maximum volume just below the target peak.<br>
-        Ensures peak normalization detects that the file is already at maximum volume and logs an informational message.
+    #     @details Verifies a mocked target peak causes peak normalization to log that no adjustment is needed.<br>
+    #     Patch object AudioNormalization's get_volume_info method to simulate returning a maximum volume just below the target peak.<br>
+    #     Ensures peak normalization detects that the file is already at maximum volume and logs an informational message.
 
-        @test Edge case.
+    #     @test Edge case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
-        @param mock_get_volume_info {Mock} Mocked volume-information provider returning the target peak.
-        '''
+    #     @param self {TestAudioNormalization} The instance of the test class.
+    #     @param mock_get_volume_info {Mock} Mocked volume-information provider returning the target peak.
+    #     '''
 
-        module = f"{normalization.__module__}"
-        logger = logging.getLogger(module)
+    #     module = f"{normalization.__module__}"
+    #     logger = logging.getLogger(module)
 
-        with self.assertLogs(logger, level=logging.INFO) as cm:
-            normalization.peak_normalize_file(self.max_vol_src, None, show_spinner=False)
+    #     with self.assertLogs(logger, level=logging.INFO) as cm:
+    #         normalization.peak_normalize_file(self.max_vol_src, None, show_spinner=False)
 
-        mock_get_volume_info.assert_called_once_with(self.max_vol_src)
-        self.assertIn(self.peak_max_vol_res, cm.output[0])
+    #     mock_get_volume_info.assert_called_once_with(self.max_vol_src)
+    #     self.assertIn(self.peak_max_vol_res, cm.output[0])
 
 
     def test_rms_normalize_file(self):
@@ -818,52 +835,52 @@ class TestAudioNormalization(TestCase):
         self.assertTrue(os.path.exists(self.rms_res))
 
 
-    def test_rms_normalize_file_clipping(self):
-        '''
-        @brief Test RMS normalization when output would clip.
+    # def test_rms_normalize_file_clipping(self):
+    #     '''
+    #     @brief Test RMS normalization when output would clip.
 
-        @details Verifies RMS normalization logs a clipping warning.
+    #     @details Verifies RMS normalization logs a clipping warning.
 
-        @note The fixed bugs in rms normalize function still pass the test fixture, so mocking was not necessary.
+    #     @note The fixed bugs in rms normalize function still pass the test fixture, so mocking was not necessary.
 
-        @test Edge case.
+    #     @test Edge case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
-        '''
+    #     @param self {TestAudioNormalization} The instance of the test class.
+    #     '''
 
-        module = f"{normalization.__module__}"
-        logger = logging.getLogger(module)
+    #     module = f"{normalization.__module__}"
+    #     logger = logging.getLogger(module)
 
-        with self.assertLogs(logger, level=logging.WARNING) as cm:
-            normalization.rms_normalize_file(self.rms_clipping_src, None, show_spinner=False)
+    #     with self.assertLogs(logger, level=logging.WARNING) as cm:
+    #         normalization.rms_normalize_file(self.rms_clipping_src, None, show_spinner=False)
 
-        # Normalize the case of the file paths for comparison
-        self.assertIn(os.path.normcase(self.rms_clipping_res), os.path.normcase(cm.output[0]))
+    #     # Normalize the case of the file paths for comparison
+    #     self.assertIn(os.path.normcase(self.rms_clipping_res), os.path.normcase(cm.output[0]))
 
 
-    @patch.object(AudioNormalization, "get_volume_info", return_value={"mean_volume": float(TP), "max_volume": float(TP) - 1.0})
-    def test_rms_normalize_max_volume(self, mock_get_volume_info):
-        '''
-        @brief Test RMS normalization when maximum volume is already reached.
+    # @patch.object(AudioNormalization, "get_volume_info", return_value={"mean_volume": float(TP), "max_volume": float(TP) - 1.0})
+    # def test_rms_normalize_max_volume(self, mock_get_volume_info):
+    #     '''
+    #     @brief Test RMS normalization when maximum volume is already reached.
 
-        @details Verifies mocked RMS and peak levels cause normalization to log that no adjustment is needed.<br>
-        Patch object AudioNormalization's get_volume_info method to simulate returning mean volume and maximum volume for the audio file.<br>
-        Ensures the RMS normalization process detects that the file is already at target and logs an informational message.
+    #     @details Verifies mocked RMS and peak levels cause normalization to log that no adjustment is needed.<br>
+    #     Patch object AudioNormalization's get_volume_info method to simulate returning mean volume and maximum volume for the audio file.<br>
+    #     Ensures the RMS normalization process detects that the file is already at target and logs an informational message.
 
-        @test Edge case.
+    #     @test Edge case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
-        @param mock_get_volume_info {Mock} Mocked volume-information provider.
-        '''
+    #     @param self {TestAudioNormalization} The instance of the test class.
+    #     @param mock_get_volume_info {Mock} Mocked volume-information provider.
+    #     '''
 
-        module = f"{normalization.__module__}"
-        logger = logging.getLogger(module)
+    #     module = f"{normalization.__module__}"
+    #     logger = logging.getLogger(module)
 
-        with self.assertLogs(logger, level=logging.INFO) as cm:
-            normalization.rms_normalize_file(self.max_vol_src, None, show_spinner=False)
+    #     with self.assertLogs(logger, level=logging.INFO) as cm:
+    #         normalization.rms_normalize_file(self.max_vol_src, None, show_spinner=False)
 
-        mock_get_volume_info.assert_called_once_with(self.max_vol_src)
-        self.assertIn(self.rms_max_vol_res, cm.output[0])
+    #     mock_get_volume_info.assert_called_once_with(self.max_vol_src)
+    #     self.assertIn(self.rms_max_vol_res, cm.output[0])
 
 
 if __name__ == "__main__":

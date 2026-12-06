@@ -21,7 +21,6 @@ import struct                                               # for binary ASF ima
 import tempfile                                             # for isolated generated-file fixtures
 import unittest                                             # for direct test-suite execution
 from pathlib import Path                                    # for test-fixture path manipulation
-from subprocess import CalledProcessError                   # for expected ffmpeg extraction failures
 from unittest import TestCase                               # for test-case assertions and lifecycle hooks
 from unittest.mock import patch                             # for write-operation error simulation
 
@@ -31,21 +30,19 @@ from tests.support import get_method_names                  # for direct test-su
 # Local Module Constants
 from src.core.constants import ALBUM_ART                    # for album art directory
 from src.core.constants import FOLDER_ART                   # for album-art fixture filenames
+from src.core.constants import M3U_EXT                      # for M3U file-pattern extraction tests
 from src.core.constants import MP3_EXT                      # for MP3 file-pattern extraction tests
-from src.core.constants import PLAYLIST_EXTS                # for invalid file-pattern extraction tests
 
-from src.core.paths import GENERATED_PATH                   # path to generated files
+from src.core.paths import RESOURCES_PATH                   # path to static resource files
 
-from tests import TEST_FLAC_ALANNAH_MYLES                   # for FLAC album-art extraction tests
+from tests import TEST_FLAC_MYLES                           # for FLAC album-art extraction tests
 from tests import TEST_M3U                                  # for invalid audio input tests
 from tests import TEST_M4A_DAVIS                            # for M4A album-art extraction tests
 from tests import TEST_MP3_ABBA                             # for existing album-art file tests
+from tests import TEST_MP3_COLLINS                          # for MP3 album-art extraction tests
 from tests import TEST_MP3_CRUSH                            # for MP3 album-art extraction tests
 from tests import TEST_MP3_NO_TAG                           # for absent album-art tests
-from tests import TEST_WMA_HOLIDAY                          # for WMA metadata album-art tests
 from tests import TEST_WMA_JOHN                             # for WMA stream album-art tests
-from tests import TEST_WMA_CCR                              # for WMA without video stream tests
-from tests import TESTS_PATH                                # for prepared-fixture directory paths
 from tests import TESTS_TLD                                 # for test music fixture paths
 
 # Local Module Classes
@@ -69,115 +66,75 @@ class TestAudioArt(TestCase):
         '''
         @brief Initialize data for test suite.
 
-        @details Creates shared input, output, and cleanup paths for the test suite.
+        @details Creates & cleanup a temporary root directory for test fixtures.
+        The temporary root only needs to be created once for the entire test suite.<br>
 
         @param cls {type[TestAudioArt]} Test class receiving shared fixtures.
         '''
 
-        # directory for "walk" type tests: D:\MusicProcessing\tests\PreppedMusic
-        cls.prepped = os.path.join(TESTS_PATH, "PreppedMusic")
-
-        # audio source files for walk tests
-        cls.src_file_paths = [TEST_M4A_DAVIS, TEST_MP3_CRUSH, TEST_WMA_JOHN]
-
-        # results files
-        cls.mp3_result = os.path.join(cls.prepped, "Crush", "Here", FOLDER_ART)
-
-        cls.prepped_results = []
-        cls.prepped_results.append(os.path.join(cls.prepped, "Joshua Davis", "The Voice Peformance", FOLDER_ART))
-        cls.prepped_results.append(cls.mp3_result)
-        cls.prepped_results.append(os.path.join(cls.prepped, "Elton John", "Goodbye Yellow Brick Road", FOLDER_ART))
-
-        # copy input files to "walk" directory
-        for src_path in cls.src_file_paths:
-            # get the audio file name w/o path
-            file_name = os.path.basename(src_path)
-
-            # get audio file parent path parts
-            file_path = Path(src_path)
-            file_parent = file_path.parent
-            path_parts = file_parent.parts
-
-            # build up the artist & album path, from last 2 elements of file parent path parts
-            full_len = len(path_parts)
-            artist_len = full_len - 2
-            artist_album = ""
-            for i in range(artist_len, full_len):
-                artist_album = os.path.join(artist_album, path_parts[i])
-
-            # create the destination directory and copy file
-            dest_dir = os.path.join(cls.prepped, artist_album)
-            os.makedirs(dest_dir, exist_ok=True)
-            dest_path = os.path.join(dest_dir, file_name)
-            shutil.copy(src_path, dest_path)
-
-        # don't add this one to delete list used by tearDown, need it for an error test
-        cls.found_album_art_jpg = os.path.join(TESTS_TLD, "Abba", "Waterloo", FOLDER_ART)
-
-        cls.m4a_jpg = os.path.join(TESTS_TLD, "Joshua Davis", "The Voice Peformance", FOLDER_ART)
-        cls.flac_jpg = os.path.join(TESTS_TLD, "Alannah Myles", "A-Lan-Nah", FOLDER_ART)
-        cls.mp3_jpg = os.path.join(TESTS_TLD, "Crush", "Here", FOLDER_ART)
-        cls.no_stream_jpg = os.path.join(TESTS_TLD, "Billie Holiday", "Georgia On My Mind", FOLDER_ART)
-        cls.set_album_art_jpg = os.path.join(TESTS_TLD, "Albert Collins", "Best Of The Blues, Vol. 1", FOLDER_ART)
-        cls.wma_jpg = os.path.join(TESTS_TLD, "Elton John", "Goodbye Yellow Brick Road", FOLDER_ART)
-        # CCR's Folder.jpg is a persistent fixture and should not be deleted
-        cls.delete_jpgs = [cls.m4a_jpg, cls.flac_jpg, cls.mp3_jpg, cls.no_stream_jpg, cls.set_album_art_jpg, cls.wma_jpg]
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
+        cls.addClassCleanup(cls.temp_dir.cleanup)
 
 
-    @classmethod
-    def tearDownClass(cls):
+    def setUp(self):
         '''
-        @brief Clean up walk-test source files and directories.
+        @brief Sets up the test environment for each test method.
 
-        @details Removes the prepared directory when it was created during setup.
+        @details Create & cleanup a temporary top level directory for test fixtures.<br>
+        Individual test cases will create and use subdirectories within this temporary tld to isolate their artifacts.
 
-        @param cls {type[TestAudioArt]} Test class containing shared fixtures.
+        @param self {TestGuiArtProcessing} Test instance receiving the setup environment.
         '''
 
-        if os.path.exists(cls.prepped):
-            shutil.rmtree(cls.prepped)
-
-
-    def tearDown(self):
-        '''
-        @brief Clean up the created Folder.jpg files.
-
-        @details Removes album-art files created by individual test cases.
-
-        @param self {TestAudioArt} Test instance containing cleanup paths.
-        '''
-
-        for jpg in self.delete_jpgs:
-            if os.path.exists(jpg):
-                os.remove(jpg)
-
-        for jpg in self.prepped_results:
-            if os.path.exists(jpg):
-                os.remove(jpg)
+        self.prepped = os.path.join(self.temp_dir.name, "Prepped")
+        os.makedirs(self.prepped, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
 
     def test_extract_album_art(self):
         '''
-        @brief Test album-art extraction from an audio file.
+        @brief Test album art extraction from an audio file.
 
-        @details Verifies extraction creates the expected album-art file.
+        @details Verifies extraction creates the expected album art file co-located with the audio file.
+
+        @note Test fixture must have valid art metadata tag and data for the audio file type.<br>
+        Does create a co-located art file, fixture must be copied to temporary directory.
 
         @test Happy path.
 
         @param self {TestAudioArt} The instance of the test class.
         '''
 
-        input_audio = TEST_WMA_JOHN
-        art.extract_album_art(input_audio)
-        has_jpg = os.path.exists(self.wma_jpg)
-        self.assertTrue(has_jpg)
+        audio_file = TEST_WMA_JOHN
+
+        # determine the relative path of the audio file with respect to the test root directory
+        relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+        # don't need the filename, just the all the folder parts
+        parts = relative_file_path.split(os.sep)[:-1]
+
+        # create the target folders structure from the parts and copy audio with all metadata to it
+        target_path = os.path.join(self.prepped, *parts)
+        os.makedirs(target_path, exist_ok=True)
+        target_file = os.path.join(target_path, os.path.basename(audio_file))
+        shutil.copy2(audio_file, target_file)
+
+        art.extract_album_art(target_file)
+
+        # verify that the folder album art file was created in temporary directory
+        folder_jpg = os.path.join(target_path, FOLDER_ART)
+        self.assertTrue(os.path.exists(folder_jpg))
 
 
-    def test_extract_album_art_folder_exists(self):
+    def test_extract_album_art_exists(self):
         '''
-        @brief Test album-art extraction when Folder.jpg already exists.
+        @brief Test album art extraction when album art already exists.
 
-        @details Verifies extraction logs that the co-located album-art file already exists.
+        @details Verifies extraction logs that the co-located Folder.jpg already exists.
+
+        @note Test fixture must have a co-located art file, and preferably not have embedded art metadata.<br>
+        Does not create or modify any album art files, does not need to copy test fixture.<br>
+        Test is coupled to extraction function log output for verification.
 
         @test Edge case.
 
@@ -197,9 +154,13 @@ class TestAudioArt(TestCase):
 
     def test_extract_album_art_invalid_audio(self):
         '''
-        @brief Test album-art extraction from an invalid audio file.
+        @brief Test album art extraction from an invalid file.
 
         @details Verifies extraction logs a message for a non-audio playlist file.
+
+        @note Test fixture must be one of either a non-audio file or an unsupported audio file type.<br>
+        Does not create or modify any album art files, does not need to copy test fixture.<br>
+        Test is coupled to extraction function log output for verification.<br>
 
         @test Error case.
 
@@ -217,11 +178,15 @@ class TestAudioArt(TestCase):
         self.assertEqual(captured.records[0].getMessage(), log_msg)
 
 
-    def test_extract_album_art_no_tag_or_stream(self):
+    def test_extract_album_art_no_embedded_art(self):
         '''
-        @brief Test album-art extraction without streams or metadata tags.
+        @brief Test album art extraction on audio file without stream or art metadata tag.
 
-        @details Verifies both ffmpeg and mutagen extraction paths report absent album art.
+        @details Verifies art extraction reports absent album art.
+
+        @note Test fixture must not have a valid art tag for any audio type supported by Mutagen library.<br>
+        Does not create or modify any album art files, does not need to copy test fixture.<br>
+        Test is coupled to extraction function log output for verification.
 
         @test Edge case.
 
@@ -229,161 +194,192 @@ class TestAudioArt(TestCase):
         '''
 
         input_audio = TEST_MP3_NO_TAG
-        no_jpg = os.path.join(TESTS_TLD, FOLDER_ART)
-        info_msg = f"No video stream album art present in {input_audio}"
-        no_art_msg = f"No album art present in {input_audio}"
+
+        log_msg = f"No album art present in {input_audio}"
 
         with self.assertLogs(level="INFO") as captured:
             art.extract_album_art(input_audio)
 
-        art_exists = os.path.exists(no_jpg)
-        self.assertFalse(art_exists)
-
-        self.assertEqual(len(captured.records), 2)
-        self.assertEqual(captured.records[0].getMessage(), info_msg)
-        self.assertEqual(captured.records[1].getMessage(), no_art_msg)
-
-
-    def test_extract_album_art_without_stream_with_tag(self):
-        '''
-        @brief Test album-art extraction without a video stream.
-
-        @details Verifies the mutagen fallback extracts artwork from WM/Picture metadata.
-
-        @test Edge case.
-
-        @param self {TestAudioArt} The instance of the test class.
-        '''
-
-        input_audio = TEST_WMA_HOLIDAY
-        art.extract_album_art(input_audio)
-        has_jpg = os.path.exists(self.no_stream_jpg)
-        self.assertTrue(has_jpg)
+        self.assertEqual(len(captured.records), 1)
+        self.assertEqual(captured.records[0].getMessage(), log_msg)
 
 
     def test_extract_asf_art(self):
         '''
         @brief Test ASF album-art extraction from a WMA file.
 
-        @details Verifies the ASF extraction method creates the expected album-art file.
+        @details Verifies the ASF extraction method creates the expected album art file.
+
+        @note Test fixture must have a valid ASF metadata WM/Picture tag and data for the art.<br>
+        Does create a co-located art file, fixture must be copied to temporary directory.
 
         @test Happy path.
 
         @param self {TestAudioArt} The instance of the test class.
         '''
 
-        input_audio = TEST_WMA_JOHN
+        audio_file = TEST_WMA_JOHN
+
+        # determine the relative path of the audio file with respect to the test root directory
+        relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+        # don't need filename, just the directory parts
+        parts = relative_file_path.split(os.sep)[:-1]
+
+        # create the target directory structure and copy audio with all metadata to it
+        target_path = os.path.join(self.prepped, *parts)
+        os.makedirs(target_path, exist_ok=True)
+        shutil.copy2(audio_file, os.path.join(target_path, os.path.basename(audio_file)))
+
+        input_audio = os.path.join(target_path, os.path.basename(audio_file))
         art.extract_asf_art(input_audio)
-        art_exists = os.path.exists(self.wma_jpg)
-        self.assertTrue(art_exists)
+
+        # verify that the album-art file was created in temporary directory
+        expected_jpg = os.path.join(target_path, FOLDER_ART)
+        self.assertTrue(os.path.exists(expected_jpg))
 
 
     def test_extract_flac_art(self):
         '''
         @brief Test FLAC album-art extraction.
 
-        @details Verifies extraction creates the expected album-art file.
+        @details Verifies the FLAC extraction creates the expected album art file.
+
+        @note Test fixture must have a valid pictures metadata attribute and data for the art.<br>
+        Does create a co-located art file, fixture must be copied to temporary directory.
 
         @test Happy path.
 
         @param self {TestAudioArt} The instance of the test class.
         '''
 
-        input_audio = TEST_FLAC_ALANNAH_MYLES
-        art.extract_album_art(input_audio)
-        art_exists = os.path.exists(self.flac_jpg)
-        self.assertTrue(art_exists)
+        audio_file = TEST_FLAC_MYLES
 
+        # determine the relative path of the audio file with respect to the test root directory
+        relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
 
-    def test_extract_ffmpeg_art(self):
-        '''
-        @brief Test ffmpeg album-art extraction.
+        # don't need filename, just the directory parts
+        parts = relative_file_path.split(os.sep)[:-1]
 
-        @details Verifies the ffmpeg extraction method creates the expected album-art file.
+        # create the target directory structure and copy audio with all metadata to it
+        target_path = os.path.join(self.prepped, *parts)
+        os.makedirs(target_path, exist_ok=True)
+        shutil.copy2(audio_file, os.path.join(target_path, os.path.basename(audio_file)))
 
-        @test Happy path.
+        input_audio = os.path.join(target_path, os.path.basename(audio_file))
+        art.extract_flac_art(input_audio)
 
-        @param self {TestAudioArt} The instance of the test class.
-        '''
-
-        input_audio = TEST_MP3_CRUSH
-        art.extract_ffmpeg_art(input_audio)
-        art_exists = os.path.exists(self.mp3_jpg)
-        self.assertTrue(art_exists)
-
-
-    def test_extract_ffmpeg_art_no_stream(self):
-        '''
-        @brief Test ffmpeg album-art extraction without a video stream.
-
-        @details Verifies that extract_ffmpeg_art fails appropriately when no video stream 
-        exists (file has no attached artwork).
-
-        @test Error case.
-
-        @param self {TestAudioArt} The instance of the test class.
-
-        @exception CalledProcessError ffmpeg fails because the input has no video stream.
-        '''
-
-        input_audio = TEST_WMA_CCR
-
-        # This WMA file has no attached artwork / video stream
-        # So ffmpeg extraction should fail
-        with self.assertRaises(CalledProcessError):
-            art.extract_ffmpeg_art(input_audio)
+        # verify that the album-art file was created in temporary directory
+        expected_jpg = os.path.join(target_path, FOLDER_ART)
+        self.assertTrue(os.path.exists(expected_jpg))
 
 
     def test_extract_m4a_art(self):
         '''
         @brief Test M4A album-art extraction.
 
-        @details Verifies the M4A extraction method creates the expected album-art file.
+        @details Verifies the M4A extraction method creates the expected album art file.
+
+        @note Test fixture must have a valid MP4 metadata covr tag and data for the art.<br>
+        Does create a co-located art file, fixture must be copied to temporary directory.
 
         @test Happy path.
 
         @param self {TestAudioArt} The instance of the test class.
         '''
 
-        input_audio = TEST_M4A_DAVIS
+        audio_file = TEST_M4A_DAVIS
+
+        # determine the relative path of the audio file with respect to the test root directory
+        relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+        # don't need filename, just the directory parts
+        parts = relative_file_path.split(os.sep)[:-1]
+
+        # create the target directory structure and copy audio with all metadata to it
+        target_path = os.path.join(self.prepped, *parts)
+        os.makedirs(target_path, exist_ok=True)
+        shutil.copy2(audio_file, os.path.join(target_path, os.path.basename(audio_file)))
+
+        input_audio = os.path.join(target_path, os.path.basename(audio_file))
         art.extract_m4a_art(input_audio)
-        art_exists = os.path.exists(self.m4a_jpg)
-        self.assertTrue(art_exists)
+
+        # verify that the album-art file was created in temporary directory
+        expected_jpg = os.path.join(target_path, FOLDER_ART)
+        self.assertTrue(os.path.exists(expected_jpg))
 
 
     def test_extract_mp3_art(self):
         '''
         @brief Test MP3 album-art extraction.
 
-        @details Verifies the MP3 extraction method creates the expected album-art file.
+        @details Verifies the MP3 extraction method creates the expected album art file.
+
+        @note Test fixture must have a valid ID3v2.3 metadata APIC tag and data for the art.<br>
+        Does create a co-located art file, fixture must be copied to temporary directory.
 
         @test Happy path.
 
         @param self {TestAudioArt} The instance of the test class.
         '''
 
-        input_audio = TEST_MP3_CRUSH
+        audio_file = TEST_MP3_CRUSH
+
+        # determine the relative path of the audio file with respect to the test root directory
+        relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+        # don't need filename, just the directory parts
+        parts = relative_file_path.split(os.sep)[:-1]
+
+        # create the target directory structure and copy audio with all metadata to it
+        target_path = os.path.join(self.prepped, *parts)
+        os.makedirs(target_path, exist_ok=True)
+        shutil.copy2(audio_file, os.path.join(target_path, os.path.basename(audio_file)))
+
+        input_audio = os.path.join(target_path, os.path.basename(audio_file))
         art.extract_mp3_art(input_audio)
-        art_exists = os.path.exists(self.mp3_jpg)
-        self.assertTrue(art_exists)
+
+        # verify that the album-art file was created in temporary directory
+        expected_jpg = os.path.join(target_path, FOLDER_ART)
+        self.assertTrue(os.path.exists(expected_jpg))
 
 
     def test_extract_walk(self):
         '''
-        @brief Test album-art extraction from all valid audio files.
+        @brief Test album art extraction from all valid audio files.
 
         @details Verifies walk extraction creates artwork for prepared files without a pattern.
+
+        @note Test fixtures must be one of each supported audio file type, with valid art metadata tag and data for the audio file type.<br>
+        Does create a co-located art files, fixtures must be copied to temporary directory structures.
 
         @test Happy path.
 
         @param self {TestAudioArt} The instance of the test class.
         '''
 
+        prepped_src_file_paths = [TEST_FLAC_MYLES, TEST_M4A_DAVIS, TEST_MP3_CRUSH, TEST_WMA_JOHN]
+
+        for audio_file in prepped_src_file_paths:
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+            # don't need the filename, just the all the folder parts
+            parts = relative_file_path.split(os.sep)[:-1]
+
+            # create the target folders structure from the parts and copy audio with all metadata to it
+            target_path = os.path.join(self.prepped, *parts)
+            os.makedirs(target_path, exist_ok=True)
+            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
+
         art.extract_walk(self.prepped, None)
 
-        for jpg_file in self.prepped_results:
-            jpg_exists = os.path.exists(jpg_file)
-            self.assertTrue(jpg_exists)
+        # verify that the expected album-art files exist for all prepared source files
+        for audio_file in prepped_src_file_paths:
+            album_dir = os.path.join(self.prepped, os.path.relpath(os.path.dirname(audio_file), TESTS_TLD))
+            expected_art = os.path.join(album_dir, FOLDER_ART)
+            self.assertTrue(os.path.isfile(expected_art), expected_art)
 
 
     def test_extract_walk_pattern(self):
@@ -392,15 +388,39 @@ class TestAudioArt(TestCase):
 
         @details Verifies walk extraction creates artwork only for matching prepared MP3 files.
 
+        @note Test fixtures must be one of each supported audio file type, with valid art metadata tag and data for the audio file type.<br>
+        Does create a co-located art files, fixtures must be copied to temporary directory structures.
+
         @test Happy path.
 
         @param self {TestAudioArt} The instance of the test class.
         '''
 
+        prepped_src_file_paths = [TEST_FLAC_MYLES, TEST_M4A_DAVIS, TEST_MP3_CRUSH, TEST_WMA_JOHN]
+
+        for audio_file in prepped_src_file_paths:
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+            # don't need the filename, just the all the folder parts
+            parts = relative_file_path.split(os.sep)[:-1]
+
+            # create the target folders structure from the parts and copy audio with all metadata to it
+            target_path = os.path.join(self.prepped, *parts)
+            os.makedirs(target_path, exist_ok=True)
+            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
+
         art.extract_walk(self.prepped, MP3_EXT)
 
-        jpg_exists = os.path.exists(self.mp3_result)
-        self.assertTrue(jpg_exists)
+        # verify that the expected album-art file exists for the MP3 album
+        mp3_album_dir = os.path.join(self.prepped, os.path.relpath(os.path.dirname(TEST_MP3_CRUSH), TESTS_TLD))
+        self.assertTrue(os.path.isfile(os.path.join(mp3_album_dir, FOLDER_ART)))
+
+        # verify that no album-art files exist for non-MP3 albums
+        for source in (TEST_FLAC_MYLES, TEST_M4A_DAVIS, TEST_WMA_JOHN):
+            album_dir = os.path.join(self.prepped, os.path.relpath(os.path.dirname(source), TESTS_TLD))
+            self.assertFalse(os.path.exists(os.path.join(album_dir, FOLDER_ART)))
 
 
     def test_extract_walk_pattern_invalid(self):
@@ -409,50 +429,21 @@ class TestAudioArt(TestCase):
 
         @details Verifies walk extraction logs an error for a playlist file extension.
 
+        @note Does not create or modify any album art files, does not need to copy test fixture.<br>
+        Test is coupled to extraction function log output for verification.<br>
+
         @test Error case.
 
         @param self {TestAudioArt} The instance of the test class.
         '''
 
-        log_msg = f"Pattern {PLAYLIST_EXTS[0]} is not for a valid audio file"
+        log_msg = f"Pattern {M3U_EXT} is not for a valid audio file"
 
         with self.assertLogs() as captured:
-            art.extract_walk(self.prepped, PLAYLIST_EXTS[0])
+            art.extract_walk(TESTS_TLD, M3U_EXT)
 
         self.assertEqual(len(captured.records), 1)
         self.assertEqual(captured.records[0].getMessage(), log_msg)
-
-
-    def test_has_video_stream_false(self):
-        '''
-        @brief Test video-stream detection when no stream exists.
-
-        @details Verifies the method returns false for a WMA file without a video stream or embedded artwork.
-
-        @test Edge case.
-
-        @param self {TestAudioArt} The instance of the test class.
-        '''
-
-        input_audio = TEST_WMA_CCR
-        has_video = art.has_video_stream(input_audio)
-        self.assertFalse(has_video)
-
-
-    def test_has_video_stream_true(self):
-        '''
-        @brief Test video-stream detection when a stream exists.
-
-        @details Verifies the method returns true for an MP3 file with a video stream.
-
-        @test Happy path.
-
-        @param self {TestAudioArt} The instance of the test class.
-        '''
-
-        input_audio = TEST_MP3_CRUSH
-        has_video = art.has_video_stream(input_audio)
-        self.assertTrue(has_video)
 
 
     def test_set_album_art(self):
@@ -461,72 +452,57 @@ class TestAudioArt(TestCase):
 
         @details Verifies existing artwork is retained and matching artwork is copied from an isolated fixture.
 
+        @note Audio test fixture must not have a valid art tag for the audio file type or have a co-located art file.<br>
+        The art test fixture file name must correspond to the audio text fixture album name.<br>
+        Does create a co-located art file, fixture must be copied to temporary directory.<br>
+        Patch the GENERATED_PATH constant to point to the temporary generated directory.
+
         @test Happy path.
 
         @param self: (TestAudioArt) The instance of the test class.
         '''
 
-        with tempfile.TemporaryDirectory() as generated_path:
-            album_art_dir = os.path.join(generated_path, "AlbumArt")
-            os.makedirs(album_art_dir)
-            shutil.copy(
-                self.found_album_art_jpg,
-                os.path.join(album_art_dir, "Best Of The Blues, Vol. 1.jpg"),
-            )
+        # create path for the source mp3
+        audio_file = TEST_MP3_COLLINS
 
-            original_join = os.path.join
+        relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
 
-            def join_side_effect(*paths):
-                '''
-                @brief Redirect the generated album-art path to the isolated fixture.
+        # don't need the filename, just the all the folder parts
+        parts = relative_file_path.split(os.sep)[:-1]
 
-                @details Returns the temporary album-art directory for the generated album-art path and defers all other joins to the original function.
+        # create the target folders structure from the parts and copy audio with all metadata to it
+        target_path = os.path.join(self.prepped, *parts)
+        os.makedirs(target_path, exist_ok=True)
+        target_file = os.path.join(target_path, os.path.basename(audio_file))
+        shutil.copy2(audio_file, target_file)
 
-                @param paths {tuple[str, ...]} Path components passed to os.path.join.
+        # create temp default resource location; cleanup will handle directory itself & all subdirectories within it
+        generated_files = os.path.join(self.temp_dir.name, "generated_files")
+        album_art = os.path.join(generated_files, ALBUM_ART)
+        os.makedirs(album_art, exist_ok=True)
+        self.addCleanup(shutil.rmtree, generated_files, ignore_errors=True)
 
-                @return The temporary album-art directory or the normally joined path.
-                '''
+        # copy in album art file fixture from repository resources
+        album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Best Of The Blues, Vol. 1.jpg")
+        shutil.copy(album_art_fixture, album_art)
 
-                if paths == (GENERATED_PATH, ALBUM_ART):
-                    return album_art_dir
-                return original_join(*paths)
+        # patch the GENERATED_PATH constant to point to the temporary generated directory and cleanup after the test
+        generated_path_patcher = patch("src.models.audio_info.audio_art.GENERATED_PATH", generated_files)
+        generated_path_patcher.start()
+        self.addCleanup(generated_path_patcher.stop)
 
-            # patch os.path.join to redirect the generated album-art path to the isolated fixture
-            with patch("src.models.audio_info.audio_art.os.path.join", side_effect=join_side_effect):
-                art.set_album_art(TESTS_TLD)
+        art.set_album_art(self.prepped)
 
-        # verify that the album-art files exist after setting them
-        found_art_exists = os.path.exists(self.found_album_art_jpg)
-        set_art_exists = os.path.exists(self.set_album_art_jpg)
-
-        self.assertTrue(found_art_exists)
-        self.assertTrue(set_art_exists)
-
-
-    def test_unpack_asf_image_invalid_utf16(self):
-        '''
-        @brief Test ASF image parsing with invalid UTF-16 data.
-
-        @details Verifies malformed UTF-16 metadata raises a value error.
-
-        @test Error case.
-
-        @param self {TestAudioArt} The instance of the test class.
-
-        @exception ValueError ASF image metadata is not valid UTF-16-LE.
-        '''
-
-        data = bytearray(struct.pack('<bi', 3, 0) + b'\x00\xdc\x00\x00\x00\x00')
-
-        with self.assertRaisesRegex(ValueError, "not valid UTF-16-LE"):
-            art._AudioArt__unpack_asf_image(data)
+        # verify album art was copied to the prepped directory
+        expected_art_path = os.path.join(target_path, FOLDER_ART)
+        self.assertTrue(os.path.exists(expected_art_path))
 
 
     def test_unpack_asf_image_malformed_data(self):
         '''
         @brief Test ASF image parsing with malformed tag data.
 
-        @details Verifies incomplete headers, MIME types, and image payloads raise value errors.
+        @details Verifies incomplete headers, MIME types, image payloads raise value, and malformed UTF-16 raises Value errors.
 
         @test Error case.
 
@@ -538,10 +514,8 @@ class TestAudioArt(TestCase):
         cases = (
             (bytearray(b'\xff'), "missing its header"),
             (bytearray(struct.pack('<bi', 3, 0) + b'i\x00'), "MIME type is missing its terminator"),
-            (
-                bytearray(struct.pack('<bi', 3, 2) + "image/jpeg".encode("utf-16-le") + b'\x00\x00\x00\x00\xff'),
-                "image payload is truncated",
-            ),
+            (bytearray(struct.pack('<bi', 3, 2) + "image/jpeg".encode("utf-16-le") + b'\x00\x00\x00\x00\xff'), "image payload is truncated"),
+            (bytearray(struct.pack('<bi', 3, 0) + b'\x00\xdc\x00\x00\x00\x00'), "not valid UTF-16-LE")
         )
 
         for data, error_message in cases:
@@ -561,20 +535,27 @@ class TestAudioArt(TestCase):
         @param self {TestAudioArt} The instance of the test class.
         '''
 
+        # Prepare valid ASF image data with MIME type, description, and image payload
         image_data = b'\xff\xd8'
-        data = bytearray(b''.join((
-            struct.pack('<bi', 3, len(image_data)),
-            "image/jpeg".encode("utf-16-le"),
-            b'\x00\x00',
-            "Front cover".encode("utf-16-le"),
-            b'\x00\x00',
-            image_data,
-        )))
+        img_len = len(image_data)
+        # UTF-16-LE terminator for strings
+        term = b'\x00\x00'
 
-        self.assertEqual(
-            ("image/jpeg", bytearray(image_data), 3, "Front cover"),
-            art._AudioArt__unpack_asf_image(data),
+        # image payload for the ASF image data
+        data = bytearray(
+            b''.join(
+                (
+                    struct.pack('<bi', 3, img_len),         # picture type and image data length
+                    "image/jpeg".encode("utf-16-le"),       # MIME type encoded in UTF-16-LE
+                    term,                                   # MIME type terminator
+                    "Front cover".encode("utf-16-le"),      # description encoded in UTF-16-LE
+                    term,                                   # description terminator
+                    image_data                              # image payload
+                )
+            )
         )
+
+        self.assertEqual(("image/jpeg", bytearray(image_data), 3, "Front cover"), art._AudioArt__unpack_asf_image(data))
 
 
     @patch("builtins.open", side_effect=BlockingIOError(errno.EWOULDBLOCK, "Operation blocked"))

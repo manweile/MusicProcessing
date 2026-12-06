@@ -148,7 +148,12 @@ class TestGuiInformation(TestCase):
         # reuse the wx.App instance for the GUI tests, else could get a segmentation fault due to multiple wx.App instances
         cls.app = get_wx_app()
 
+        # only need to create temp source folder once and add it to post cleanup
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
+        cls.addClassCleanup(cls.temp_dir.cleanup)
+
         # @todo add necessary paths here, such as source file paths for audio information tests
+        # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
 
 
     def setUp(self):
@@ -159,12 +164,24 @@ class TestGuiInformation(TestCase):
 
         @param self {TestGuiInformation} Test instance receiving the setup environment.
         '''
-
-        temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-gui-")
-        self.addCleanup(temp_dir.cleanup)
+        self.prepped = os.path.join(self.temp_dir.name, "Prepped")
+        os.makedirs(self.prepped, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
         # @todo add any additional setup required for information tests, such as preparing source files
+        # # copy in the fixtures
+        # for audio_file in self.prepped_src_file_paths:
+        #     # determine the relative path of the audio file with respect to the test root directory
+        #     relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
 
+        #     # don't need the filename, just the all the folder parts
+        #     parts = relative_file_path.split(os.sep)[:-1]
+
+        #     # create the target folders structure from the parts and copy audio with all metadata to it
+        #     target_path = os.path.join(self.prepped, *parts)
+        #     os.makedirs(target_path, exist_ok=True)
+        #     target_file = os.path.join(target_path, os.path.basename(audio_file))
+        #     shutil.copy2(audio_file, target_file)
 
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(
