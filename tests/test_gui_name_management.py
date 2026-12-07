@@ -172,12 +172,16 @@ class TestGuiNameManagement(TestCase):
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
+        # @todo mvc-refactoring will eventually change generated_files
+
         self.generated = os.path.join(self.temp_dir.name, "generated_files")
         os.makedirs(os.path.join(self.generated, CSV_DIR), exist_ok=True)
         self.addCleanup(shutil.rmtree, self.generated, ignore_errors=True)
 
+        # @todo mvc-refactoring will eventually change GENERATED_PATH
+
         # patch the GENERATED_PATH constant to point to the temporary generated directory
-        # using directory_processing because the underlying models are creating results files with functions from that class
+        # mock requires imported names must be patched where used, not where defined
         generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)

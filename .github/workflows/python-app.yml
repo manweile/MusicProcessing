@@ -209,7 +209,7 @@ jobs:
       # 3:particular unittest test suite files now coupled to pattern; any change to them requires updating the patterns here accordingly
 
       # non-GUI test suites run first to prevent any interference with GUI tests
-      - name: Test model and unit suites
+      - name: Test Entry point, CLI, Core and Model unit suites
         env:
           PYTHONTRACEMALLOC: ${{ steps.detect-act.outputs.is-act == 'false' && '1' || '0' }}
         run: |
@@ -222,14 +222,13 @@ jobs:
           for pattern in \
             'test_project_main.py' \
             'test_cli_*.py' \
-            'test_controllers_*.py' \
             'test_core_*.py' \
             'test_models_*.py'
           do
             xvfb-run -a python -m unittest discover -v -s tests -p "$pattern"
           done
 
-      - name: Test GUI functional suite
+      - name: Test Controller unit suites and GUI functional suites
         env:
           PYTHONTRACEMALLOC: ${{ steps.detect-act.outputs.is-act == 'false' && '1' || '0' }}
         run: |
@@ -240,6 +239,7 @@ jobs:
           fi
 
           for pattern in \
+            'test_controllers_*.py' \
             'test_gui_*.py'
           do
             xvfb-run -a python -m unittest discover -v -s tests -p "$pattern"
