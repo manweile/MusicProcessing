@@ -314,6 +314,8 @@ class TestGuiArtProcessing(TestCase):
         @param self: (TestGuiArtProcessing) The instance of the test class.
         '''
 
+        # @todo mvc-refactoring will eventually change generated_files
+
         # create temp default resource location; cleanup will handle directory itself & all subdirectories within it
         generated_files = os.path.join(self.temp_dir.name, "generated_files")
         album_art = os.path.join(generated_files, ALBUM_ART)
@@ -325,12 +327,11 @@ class TestGuiArtProcessing(TestCase):
         album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Here.jpg")
         shutil.copy(album_art_fixture, album_art)
 
-        # @todo mvc-refactoring will eventually change GENERATED_PATH to point to src/resources/AlbumArt for album art fixtures
-        # also why does this test and test_models_art_processing.py both use "src.core.paths.GENERATED_PATH" successfully
-        # instead of "src.models.audio_info.audio_art.GENERATED_PATH"
-        # whereas the other gui tests that check result files in the generated directory must use the directory processing path?
+        # @todo mvc-refactoring will eventually change GENERATED_PATH
+
         # patch the GENERATED_PATH constant to point to the temporary generated directory and cleanup after the test
-        generated_path_patcher = patch("src.core.paths.GENERATED_PATH", generated_files)
+        # mock requires imported names must be patched where used, not where defined
+        generated_path_patcher = patch("src.models.audio_info.audio_art.GENERATED_PATH", generated_files)
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 

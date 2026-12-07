@@ -170,6 +170,8 @@ class TestGuiAudioConversion(TestCase):
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
+        # @todo mvc-refactoring will eventually change generated_files
+
         # create temp default output location; cleanup will handle directory itself & all subdirectories within it
         self.generated_files = os.path.join(self.temp_dir.name, "generated_files")
         os.makedirs(self.generated_files, exist_ok=True)
@@ -188,13 +190,12 @@ class TestGuiAudioConversion(TestCase):
         os.makedirs(self.target, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
 
-        # @todo figure why "src.core.paths.GENERATED_PATH" causes failures in this test setup
+        # @todo mvc-refactoring will eventually change GENERATED_PATH
+
         # patch the GENERATED_PATH constant to point to the temporary generated directory
-        # using directory_processing because the underlying models are creating results files with functions from that class
-        # @todo note that mvc-refactoring will eventually send results files to src/output/csv_files and result_files
-        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated_files)
+        # mock requires imported names must be patched where used, not where defined
+        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
         generated_path_patcher.start()
-        # ensure the GENERATED_PATH patch is cleaned up after the test cases
         self.addCleanup(generated_path_patcher.stop)
 
         # populate the prepped source directory with the source files and track expected files and directories paths

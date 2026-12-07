@@ -41,6 +41,7 @@ from tests.support import FakeProgress                      # recording progress
 # Local Module Constants
 from src.core.constants import AUDIO_FILES                  # directory containing audio files
 from src.core.constants import CSV_DIR                      # directory containing CSV files
+from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
 from src.core.constants import FOLDER_ART                   # directory containing folder art images
 from src.core.constants import M3U_EXT                      # file extension for M3U playlist files
 from src.core.constants import MP3_EXT                      # file extension for MP3 audio files
@@ -287,6 +288,10 @@ class TestAudioMetadata(TestCase):
         test_csv_path = os.path.join(TESTS_PATH, "artist_genre_test.csv")
         shutil.copy(test_csv_path, cls.genre_csv)
 
+        # only need to create temp source folder once and add it to post cleanup
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
+        cls.addClassCleanup(cls.temp_dir.cleanup)
+
 
     @classmethod
     def tearDownClass(cls):
@@ -325,6 +330,22 @@ class TestAudioMetadata(TestCase):
 
         if os.path.exists(cls.genre):
             shutil.rmtree(cls.genre, onexc=remove_readonly)
+
+
+    def setUp(self):
+        '''
+        @brief Sets up the test environment for each test method.
+
+        @details Create & cleanup a temporary top level directory for test fixtures.<br>
+        Individual test cases will create and use subdirectories within this temporary tld to isolate their artifacts.
+
+        @param self {TestAudioMetadata} Test instance receiving the setup environment.
+        '''
+
+        # create temp prepped folder for source files and ensure cleanup after the test cases
+        self.prepped = os.path.join(self.temp_dir.name, "Prepped")
+        os.makedirs(self.prepped, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
 
     def tearDown(self):
@@ -435,48 +456,68 @@ class TestAudioMetadata(TestCase):
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        # create temp directory and add it to post cleanup
-        temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
-        self.addCleanup(temp_dir.cleanup)
+        # @todo mvc-refactoring will eventually change generated_files
 
-        # create temp source directory inside the temp tld
-        prepped_source = os.path.join(temp_dir.name, "Source")
-        os.makedirs(prepped_source, exist_ok=True)
+        # create temp default output location; cleanup will handle directory itself & all subdirectories within it
+        self.generated = os.path.join(self.temp_dir.name, "generated_files")
+        os.makedirs(self.generated, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.generated, ignore_errors=True)
+
+        # create default output location where converted files will be stored
+        self.music_dir = os.path.join(self.generated, MUSIC_TLD)
+        os.makedirs(self.music_dir, exist_ok=True)
+
+        # create result_files subdirectory where reports will be stored
+        self.result_files_dir = os.path.join(self.generated, RESULT_DIR)
+        os.makedirs(self.result_files_dir, exist_ok=True)
+
+        # create optional temp target folder for converted files and ensure cleanup after the test cases
+        self.target = os.path.join(self.temp_dir.name, "Converted")
+        os.makedirs(self.target, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
+
+        # @todo mvc-refactoring will eventually change GENERATED_PATH
+
+        # patch the GENERATED_PATH constant to point to the temporary generated directory
+        # mock requires imported names must be patched where used, not where defined
+        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
+        generated_path_patcher.start()
+        self.addCleanup(generated_path_patcher.stop)
 
         # populate the prepped source directory with the source files and track expected files and directories paths
-        expected_files = set()
-        expected_dirs = set()
+        self.expected_files = set()
+        self.expected_dirs = set()
 
-        for source in self.prepped_src_file_paths:
-            # determine the relative path of the source file with respect to the test root directory
-            relative_source_path = os.path.relpath(source, TESTS_TLD)
-            # extract the artist and album from the relative path, no need for filename
-            artist, album, _ = relative_source_path.split(os.sep, 2)
-            # create the /artist/album directory under the prepped source path if it doesn't exist
-            artist_album_dir = os.path.join(prepped_source, artist, album)
-            os.makedirs(artist_album_dir, exist_ok=True)
-            # copy the source audio file into the /artist/album directory
-            shutil.copy2(source, os.path.join(artist_album_dir, os.path.basename(source)))
+        # copy in the fixtures
+        for audio_file in self.prepped_src_file_paths:
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
 
-            # copy the folder art into the album directory
-            source_cover = os.path.join(os.path.dirname(source), FOLDER_ART)
-            shutil.copy2(source_cover, os.path.join(artist_album_dir, FOLDER_ART))
+            # track the expected mp3 files
+            expected_mp3 = Path(relative_file_path).with_suffix(MP3_EXT)
+            self.expected_files.add(expected_mp3)
 
-            # track the expected files
-            expected_files.add(Path(relative_source_path).with_suffix(MP3_EXT))
+            # don't need the filename, just the all the folder parts
+            parts = relative_file_path.split(os.sep)[:-1]
 
             # track the expected directories
-            expected_dirs.add(Path(artist))
-            expected_dirs.add(Path(os.path.join(artist, album)))
+            for i in range(1, len(parts) + 1):
+                self.expected_dirs.add(Path(os.path.join(*parts[:i])))
 
-        # create temp target directory inside the temp tld
-        temp_target = os.path.join(temp_dir.name, "Converted")
-        os.makedirs(temp_target, exist_ok=True)
+            # create the target folders structure from the parts and copy audio with all metadata to it
+            target_path = os.path.join(self.prepped, *parts)
+            os.makedirs(target_path, exist_ok=True)
+            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
 
-        metadata.convert_walk(prepped_source, None, temp_target, show_spinner=False)
+            # copy the folder art into the target directory
+            audio_cover = os.path.join(os.path.dirname(audio_file), FOLDER_ART)
+            shutil.copy2(audio_cover, os.path.join(target_path, FOLDER_ART))
+
+        metadata.convert_walk(self.prepped, None, self.target, show_spinner=False)
 
         # collect all files and directories under the target path after conversion
-        target_path = Path(temp_target)
+        target_path = Path(self.target)
         # list all entries under the target path recursively
         entries = list(target_path.rglob("*"))
         # separate the entries into files and directories relative to the target path
@@ -484,11 +525,12 @@ class TestAudioMetadata(TestCase):
         leveled_dirs = {entry.relative_to(target_path) for entry in entries if entry.is_dir()}
 
         # verify the number of files and directories matches the expected count
-        self.assertEqual(len(leveled_files), len(expected_files))
-        self.assertEqual(len(leveled_dirs), len(expected_dirs))
+        self.assertEqual(len(leveled_files), len(self.expected_files))
+        self.assertEqual(len(leveled_dirs), len(self.expected_dirs))
+
         # verify the actual files and directories match the expected ones
-        self.assertEqual(leveled_files, expected_files)
-        self.assertEqual(leveled_dirs, expected_dirs)
+        self.assertEqual(leveled_files, self.expected_files)
+        self.assertEqual(leveled_dirs, self.expected_dirs)
 
 
     def test_convert_walk_pattern(self):
@@ -502,10 +544,61 @@ class TestAudioMetadata(TestCase):
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
+        # create temp default output location; cleanup will handle directory itself & all subdirectories within it
+        self.generated = os.path.join(self.temp_dir.name, "generated_files")
+        os.makedirs(self.generated, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.generated, ignore_errors=True)
+
+        # create default output location where converted files will be stored
+        self.music_dir = os.path.join(self.generated, MUSIC_TLD)
+        os.makedirs(self.music_dir, exist_ok=True)
+
+        # create result_files subdirectory where reports will be stored
+        self.result_files_dir = os.path.join(self.generated, RESULT_DIR)
+        os.makedirs(self.result_files_dir, exist_ok=True)
+
+        # create optional temp target folder for converted files and ensure cleanup after the test cases
+        self.target = os.path.join(self.temp_dir.name, "Converted")
+        os.makedirs(self.target, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
+
+        # @todo mvc-refactoring will eventually change GENERATED_PATH
+
+        # patch the GENERATED_PATH constant to point to the temporary generated directory
+        # mock requires imported names must be patched where used, not where defined
+        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
+        generated_path_patcher.start()
+        self.addCleanup(generated_path_patcher.stop)
+
+        # copy in the fixtures
+        for audio_file in self.converted_file_paths:
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+            # don't need the filename, just the all the folder parts
+            parts = relative_file_path.split(os.sep)[:-1]
+
+            # create the target folders structure from the parts and copy audio with all metadata to it
+            target_path = os.path.join(self.prepped, *parts)
+            os.makedirs(target_path, exist_ok=True)
+            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
+
+            # copy the folder art into the target directory
+            audio_cover = os.path.join(os.path.dirname(audio_file), FOLDER_ART)
+            shutil.copy2(audio_cover, os.path.join(target_path, FOLDER_ART))
+
         metadata.convert_walk(self.converted, MP3_EXT, None, show_spinner=False)
 
-        audio_exists = os.path.exists(self.mp3_result)
-        self.assertTrue(audio_exists)
+        # specify the expected result files for conversion
+        expected_audio = os.path.join(self.music_dir, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
+        report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
+
+        # verify that the expected converted file exists
+        self.assertTrue(os.path.isfile(expected_audio), expected_audio)
+
+        # verify the report file exists
+        self.assertTrue(os.path.isfile(report_path), report_path)
 
 
     def test_convert_walk_pattern_invalid(self):
@@ -697,7 +790,8 @@ class TestAudioMetadata(TestCase):
         @brief Test media-info parsing when nested dictionaries are absent.
 
         @details Verifies parsing retains values when mocked ffprobe output has no nested dictionaries.<br>
-        Patching SubprocessUtilities.popen_pipe return value to provide simplified ffprobe output without nested dictionaries.
+
+        @note Patching SubprocessUtilities.popen_pipe return value to provide simplified ffprobe output without nested dictionaries.
 
         @test Edge case.
 
@@ -889,7 +983,8 @@ class TestAudioMetadata(TestCase):
         @brief Test media-tag parsing with invalid JSON output.
 
         @details Verifies invalid mocked ffprobe JSON raises a JSON decode error.<br>
-        Patching SubprocessUtilities.subprocess_run return value to provide invalid JSON output.
+
+        @notePatching SubprocessUtilities.subprocess_run return value to provide invalid JSON output.
 
         @code{.text}
         get
