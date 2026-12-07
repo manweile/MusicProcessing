@@ -516,13 +516,14 @@ class AudioArt():
                     logger.info(f"Found {FOLDER_ART} in {album_path}")
                     continue
 
-                # check in AlbumArt folder if a jpg for album name exists
+                # create expected album art jpg name
                 # eg: should be "Best Of The Blues, Vol. 1.jpg"
                 album_dir_name = os.path.basename(dir_path)
                 album_jpg = album_dir_name + ".jpg"
 
                 # get the album art directory, per the project hierarchy
-                # eg: output/AlbumArt
+                # eg: src/generated_files/AlbumArt
+                # @todo mvc-refactoring will change this to src/resources/AlbumArt
                 album_art_dir = os.path.join(GENERATED_PATH, ALBUM_ART)
                 album_art_dir_content = os.listdir(album_art_dir)
 

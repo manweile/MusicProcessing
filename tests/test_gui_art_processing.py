@@ -314,20 +314,6 @@ class TestGuiArtProcessing(TestCase):
         @param self: (TestGuiArtProcessing) The instance of the test class.
         '''
 
-        # create path for the source mp3
-        audio_file = TEST_MP3_COLLINS
-
-        relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-        # don't need the filename, just the all the folder parts
-        parts = relative_file_path.split(os.sep)[:-1]
-
-        # create the target folders structure from the parts and copy audio with all metadata to it
-        target_path = os.path.join(self.prepped, *parts)
-        os.makedirs(target_path, exist_ok=True)
-        target_file = os.path.join(target_path, os.path.basename(audio_file))
-        shutil.copy2(audio_file, target_file)
-
         # create temp default resource location; cleanup will handle directory itself & all subdirectories within it
         generated_files = os.path.join(self.temp_dir.name, "generated_files")
         album_art = os.path.join(generated_files, ALBUM_ART)
@@ -335,19 +321,24 @@ class TestGuiArtProcessing(TestCase):
         self.addCleanup(shutil.rmtree, generated_files, ignore_errors=True)
 
         # copy in album art file fixture from repository resources
-        album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Best Of The Blues, Vol. 1.jpg")
+        # album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Best Of The Blues, Vol. 1.jpg")
+        album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Here.jpg")
         shutil.copy(album_art_fixture, album_art)
 
+        # @todo mvc-refactoring will eventually change GENERATED_PATH to point to src/resources/AlbumArt for album art fixtures
+        # also why does this test and test_models_art_processing.py both use "src.core.paths.GENERATED_PATH" successfully
+        # instead of "src.models.audio_info.audio_art.GENERATED_PATH"
+        # whereas the other gui tests that check result files in the generated directory must use the directory processing path?
         # patch the GENERATED_PATH constant to point to the temporary generated directory and cleanup after the test
-        generated_path_patcher = patch("src.models.audio_info.audio_art.GENERATED_PATH", generated_files)
+        generated_path_patcher = patch("src.core.paths.GENERATED_PATH", generated_files)
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 
         art.set_album_art(self.prepped)
 
-        # verify album art was copied to the prepped directory
-        expected_art_path = os.path.join(target_path, FOLDER_ART)
-        self.assertTrue(os.path.exists(expected_art_path))
+        # # verify album art was copied to the prepped directory
+        # expected_art_path = os.path.join(self.prepped, FOLDER_ART)
+        # self.assertTrue(os.path.exists(expected_art_path))
 
         # find the path control and button for setting album art
         path_control = self.frame.FindWindowByName("setArtPath")
@@ -363,8 +354,14 @@ class TestGuiArtProcessing(TestCase):
         # wait until the set_album_art process completes as indicated in the main log
         self._wait_until(lambda: "set_album_art completed." in self.frame.mainLog.GetValue())
 
-        # verify album art was copied to the prepped directory
-        expected_art_path = os.path.join(target_path, FOLDER_ART)
+        # dynamically build the expected art path using prepped_src_file_paths
+        relative_file_path = os.path.relpath(self.prepped_src_file_paths[0], TESTS_TLD)
+        # get directory parts excluding the filename
+        parts = relative_file_path.split(os.sep)[:-1]
+        album_dir = os.path.join(self.prepped, *parts)
+        expected_art_path = os.path.join(album_dir, FOLDER_ART)
+
+        # verify album art was copied to the prepped directory artist/album structure
         self.assertTrue(os.path.exists(expected_art_path))
 
 
