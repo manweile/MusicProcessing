@@ -96,6 +96,32 @@ class TestGuiArtProcessing(TestCase):
     @details Verifies that the GUI correctly handle art processing operations, including art extraction and setting.
     '''
 
+    def _copy_fixtures(self, fixtures: list[str], target: str):
+        '''
+        @brief Copies a test fixture to the prepped temporary directory.
+
+        @details Ensures that the fixture is available in the isolated test environment.<br>
+        Folder structure creation is level agnostic, replicating the relative path from the test root directory.
+
+        @param self {TestAudioArt} The instance of the test class.
+        @param fixtures {[str]} Path to the fixture file. Entries must be absolute path residing under test top-level directory (TESTS_TLD).
+        @param target {str} Path to the target directory where fixtures should be copied.
+        '''
+
+        for audio_file in fixtures:
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+            # don't need the filename, just the all the folder parts
+            parts = relative_file_path.split(os.sep)[:-1]
+
+            # create the target folders structure from the parts and copy audio with all metadata to it
+            target_path = os.path.join(target, *parts)
+            os.makedirs(target_path, exist_ok=True)
+            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
+
+
     def _destroy_frame(self):
         '''
         @brief Destroys the MainFrame instance if it exists.
@@ -151,10 +177,6 @@ class TestGuiArtProcessing(TestCase):
         cls.temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
-        # test fixture must have embedded artwork
-        # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
-        cls.prepped_src_file_paths = [TEST_MP3_CRUSH]
-
 
     def setUp(self):
         '''
@@ -168,20 +190,6 @@ class TestGuiArtProcessing(TestCase):
         self.prepped = os.path.join(self.temp_dir.name, "Prepped")
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
-
-        # copy in the fixtures
-        for audio_file in self.prepped_src_file_paths:
-            # determine the relative path of the audio file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-            # don't need the filename, just the all the folder parts
-            parts = relative_file_path.split(os.sep)[:-1]
-
-            # create the target folders structure from the parts and copy audio with all metadata to it
-            target_path = os.path.join(self.prepped, *parts)
-            os.makedirs(target_path, exist_ok=True)
-            target_file = os.path.join(target_path, os.path.basename(audio_file))
-            shutil.copy2(audio_file, target_file)
 
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(
@@ -206,10 +214,16 @@ class TestGuiArtProcessing(TestCase):
 
         @details Simulates user interaction to verify extraction creates the expected album-art file.
 
+        @note Test fixture must have valid art metadata tag and data for the audio file type.<br>
+        Does create a co-located art file, fixture must be copied to temporary directory.
+
         @test Happy path.
 
         @param self {TestGuiArtProcessing} The instance of the test class.
         '''
+
+        test_fixtures = [TEST_MP3_CRUSH]
+        self._copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control and extract button for album-art extraction
         path_control = self.frame.FindWindowByName("extractArtFilePath")
@@ -239,10 +253,16 @@ class TestGuiArtProcessing(TestCase):
 
         @details Simulates user interaction to verify walk extraction creates artwork for prepared files without a pattern.
 
+        @note Test fixtures must be one of each supported audio file type, with valid art metadata tag and data for the audio file type.<br>
+        Does create a co-located art files, fixtures must be copied to temporary directory structures.
+
         @test Happy path.
 
         @param self {TestGuiArtProcessing} The instance of the test class.
         '''
+
+        test_fixtures = [TEST_MP3_CRUSH]
+        self._copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control and extract button for album-art extraction from a directory
         path_control = self.frame.FindWindowByName("extractArtPath")
@@ -259,7 +279,7 @@ class TestGuiArtProcessing(TestCase):
         self._wait_until(lambda: "extract_walk completed." in self.frame.mainLog.GetValue())
 
         # verify that the expected album art files exist for all prepared source files
-        for source in self.prepped_src_file_paths:
+        for source in test_fixtures:
             album_dir = os.path.join(self.prepped, os.path.relpath(os.path.dirname(source), TESTS_TLD))
             expected_art = os.path.join(album_dir, FOLDER_ART)
             self.assertTrue(os.path.isfile(expected_art), expected_art)
@@ -271,10 +291,16 @@ class TestGuiArtProcessing(TestCase):
 
         @details Simulates user interaction to verify walk extraction creates artwork only for matching prepared MP3 files.
 
+        @note Test fixtures must be one of each supported audio file type, with valid art metadata tag and data for the audio file type.<br>
+        Does create a co-located art files, fixtures must be copied to temporary directory structures.
+
         @test Happy path.
 
         @param self {TestGuiArtProcessing} The instance of the test class.
         '''
+
+        test_fixtures = [TEST_MP3_CRUSH]
+        self._copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control, pattern choice, and extract button for album-art extraction from a directory
         path_control = self.frame.FindWindowByName("extractArtPath")
@@ -309,10 +335,18 @@ class TestGuiArtProcessing(TestCase):
 
         @details Simulates user interaction to verify existing artwork is retained and matching artwork is copied from an isolated fixture.
 
+        @note Audio test fixture must not have a valid art tag for the audio file type or have a co-located art file.<br>
+        The art test fixture file name must correspond to the audio text fixture album name.<br>
+        Does create a co-located art file, fixture must be copied to temporary directory.<br>
+        Patch the GENERATED_PATH constant to point to the temporary generated directory.
+
         @test Happy path.
 
         @param self: (TestGuiArtProcessing) The instance of the test class.
         '''
+
+        test_fixtures = [TEST_MP3_COLLINS]
+        self._copy_fixtures(test_fixtures, self.prepped)
 
         # @todo mvc-refactoring will eventually change generated_files
 
@@ -323,23 +357,17 @@ class TestGuiArtProcessing(TestCase):
         self.addCleanup(shutil.rmtree, generated_files, ignore_errors=True)
 
         # copy in album art file fixture from repository resources
-        # album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Best Of The Blues, Vol. 1.jpg")
-        album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Here.jpg")
+        album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Best Of The Blues, Vol. 1.jpg")
         shutil.copy(album_art_fixture, album_art)
 
         # @todo mvc-refactoring will eventually change GENERATED_PATH
 
-        # patch the GENERATED_PATH constant to point to the temporary generated directory and cleanup after the test
         # mock requires imported names must be patched where used, not where defined
         generated_path_patcher = patch("src.models.audio_info.audio_art.GENERATED_PATH", generated_files)
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 
         art.set_album_art(self.prepped)
-
-        # # verify album art was copied to the prepped directory
-        # expected_art_path = os.path.join(self.prepped, FOLDER_ART)
-        # self.assertTrue(os.path.exists(expected_art_path))
 
         # find the path control and button for setting album art
         path_control = self.frame.FindWindowByName("setArtPath")
@@ -355,15 +383,11 @@ class TestGuiArtProcessing(TestCase):
         # wait until the set_album_art process completes as indicated in the main log
         self._wait_until(lambda: "set_album_art completed." in self.frame.mainLog.GetValue())
 
-        # dynamically build the expected art path using prepped_src_file_paths
-        relative_file_path = os.path.relpath(self.prepped_src_file_paths[0], TESTS_TLD)
-        # get directory parts excluding the filename
-        parts = relative_file_path.split(os.sep)[:-1]
-        album_dir = os.path.join(self.prepped, *parts)
-        expected_art_path = os.path.join(album_dir, FOLDER_ART)
-
-        # verify album art was copied to the prepped directory artist/album structure
-        self.assertTrue(os.path.exists(expected_art_path))
+        # verify that the expected album art files exist for all prepared source files
+        for audio_file in test_fixtures:
+            album_dir = os.path.join(self.prepped, os.path.relpath(os.path.dirname(audio_file), TESTS_TLD))
+            expected_art = os.path.join(album_dir, FOLDER_ART)
+            self.assertTrue(os.path.isfile(expected_art), expected_art)
 
 
 if __name__ == "__main__":

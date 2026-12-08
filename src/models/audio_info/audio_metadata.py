@@ -1208,137 +1208,6 @@ class AudioMetadata():
             raise e_error
 
 
-    def create_album_dirs(self, start_path: str, progress: ProgressReporter | None = None):
-        r'''
-        @brief Creates second level (sld) album sub-directories in first level (fld) artist directories.
-
-        @details Creates the album sub directory for the artist from album metadata if needed.<br>
-        Calling functions MUST verify valid start path. Audio files will be moved into their respective album directories.<br>
-
-        @note Using the Windows invalid character set because it is more restrictive (therefore OS universal).<br>
-        The characters `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|` will be replaced by `-`.<br>
-        Refer to https://pathvalidate.readthedocs.io/en/latest/pages/reference/function.html#pathvalidate.sanitize_filename<br>
-        <br>
-        A csv report named after the function (`create_album_dirs`) will be created in csv folder.<br>
-        It will contain all audio file paths, album metadata values and sanitized album directory names.
-
-        @param self {AudioMetadata} The instance of the class.
-        @param start_path {str} The top level directory that contains all the music files.<br>
-        The start path must be a valid top-level directory containing artist folders, and only a tld.
-        @param progress {ProgressReporter | None} Optional progress reporter.
-
-        @exception ValidationError A pathlib module validation error occurred.
-        @exception Exception A common baseclass exception to handle unforeseen errors.
-        '''
-
-        data = []
-        csv_filename = inspect.currentframe().f_code.co_name
-        header_row = ["audio file path", "album metadata", "sanitized album directory"]
-
-        progress_started = False
-
-        try:
-            # get the artist dirs under tld
-            tld_content = os.listdir(start_path)
-            len_tld_content = len(tld_content)
-
-            if progress is not None:
-                progress.start(len_tld_content, f"Processing {start_path} content")
-                progress_started = True
-
-            # top level directory consists of artist directories, playlist files and couple other sundry files
-            for tld_item in tld_content:
-                # Count every top-level entry to keep the total aligned with the report.
-                tld_item_path = os.path.join(start_path, tld_item)
-                if os.path.isfile(tld_item_path):
-                    if progress is not None:
-                        progress.advance(1)
-                    continue
-
-                # since we skip tld items that are files, now we need to check tld items that are directories
-                artist_content = os.listdir(tld_item_path)
-                # want to know if we have any empty artist directories so we can deal with them later
-                if os.path.isdir(tld_item_path) and not artist_content:
-                    logger.info(f"{tld_item_path} is an empty artist directory")
-                    if progress is not None:
-                        progress.advance(1)
-                    continue
-
-                # now we can look at what's in the current artist 1st level directory
-                for artist_item in artist_content:
-
-                    # we don't care about existing album 2nd level dirs
-                    artist_item_path = os.path.join(tld_item_path, artist_item)
-                    if os.path.isdir(artist_item_path):
-                        continue
-
-                    # if we find an audio file, we need a album sub-directory for it
-                    # as artist dirs are supposed to only contain album sub dirs
-                    if os.path.isfile(artist_item_path):
-                        _, file_ext = os.path.splitext(artist_item)
-
-                    # audio files are supposed to be in an album sub dir
-                    if file_ext.lower() in AUDIO_EXTS:
-                        audio_file = artist_item_path
-                        # using ffprobe function cause it is audio file type agnostic and returns generic keys, even though it is slower
-                        file_media_tags = self.get_ffprobe_tags(audio_file)
-                    else:
-                        # we found a non audio file
-                        continue
-
-                    # Returns False if file_media_tags is missing/empty
-                    album_exists = bool(file_media_tags) and any(k.lower() == "album" for k in file_media_tags)
-                    if album_exists:
-                        value_album = None
-                        # looking for exact word match for "album" key, handles album or ALBUM etc
-                        for key, value in file_media_tags.items():
-                            if key.lower() == "album":
-                                value_album = value
-                                # need the actual key for logging
-                                key_album = key
-                                break
-
-                        # replace any slashes, they would wreak havoc by creating nested dirs
-                        album = value_album.replace("/", "-")
-
-                        # sanitize because the metadata might have characters invalid for directory names
-                        sanitized_album_name = pathvalidate.sanitize_filepath(album, replacement_text="-", platform="Windows",
-                                                                              validate_after_sanitize=True)
-
-                        data.append([audio_file, file_media_tags[key_album], sanitized_album_name])
-
-                        # make the album sub directory is REQUIRED before moving the audio file
-                        album_path = os.path.join(tld_item_path, sanitized_album_name)
-                        directory.make_dir(album_path)
-
-                        # now transfer the audio file to new album directory
-                        file_path = os.path.basename(audio_file)
-                        destination_path = os.path.join(album_path, file_path)
-                        shutil.move(audio_file, destination_path)
-
-                    else:
-                        logger.info(f"{audio_file} is missing album metadata")
-                        continue
-
-                if progress is not None:
-                    progress.advance(1)
-
-            directory.create_csv(csv_filename, data, None, None, header_row, 0)
-
-        except RuntimeError as exc_error:
-            logger.exception(f"RuntimeError moving {file_path} to {destination_path}", exc_info=True)
-            raise exc_error
-        except ValidationError as v_error:
-            logger.exception(f"ValidationError sanitizing album metadata {album}", stack_info=True)
-            raise v_error
-        except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} creating sub-dirs for {start_path}", stack_info=True)
-            raise e_error
-        finally:
-            if progress_started:
-                progress.finish()
-
-
     def get_media_info_walk(self, start_path: str, file_pattern: str):
         '''
         @brief Gets media info (codec, duration, size, bitrate...) for audio files and saves to file.
@@ -1587,6 +1456,137 @@ class AudioMetadata():
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} normalizing filenames from: {start_path}", stack_info=True)
             raise e_error
+
+
+    def create_album_dirs(self, start_path: str, progress: ProgressReporter | None = None):
+        r'''
+        @brief Creates second level (sld) album sub-directories in first level (fld) artist directories.
+
+        @details Creates the album sub directory for the artist from album metadata if needed.<br>
+        Calling functions MUST verify valid start path. Audio files will be moved into their respective album directories.<br>
+
+        @note Using the Windows invalid character set because it is more restrictive (therefore OS universal).<br>
+        The characters `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|` will be replaced by `-`.<br>
+        Refer to https://pathvalidate.readthedocs.io/en/latest/pages/reference/function.html#pathvalidate.sanitize_filename<br>
+        <br>
+        A csv report named after the function (`create_album_dirs`) will be created in csv folder.<br>
+        It will contain all audio file paths, album metadata values and sanitized album directory names.
+
+        @param self {AudioMetadata} The instance of the class.
+        @param start_path {str} The top level directory that contains all the music files.<br>
+        The start path must be a valid top-level directory containing artist folders, and only a tld.
+        @param progress {ProgressReporter | None} Optional progress reporter.
+
+        @exception ValidationError A pathlib module validation error occurred.
+        @exception Exception A common baseclass exception to handle unforeseen errors.
+        '''
+
+        data = []
+        csv_filename = inspect.currentframe().f_code.co_name
+        header_row = ["audio file path", "album metadata", "sanitized album directory"]
+
+        progress_started = False
+
+        try:
+            # get the artist dirs under tld
+            tld_content = os.listdir(start_path)
+            len_tld_content = len(tld_content)
+
+            if progress is not None:
+                progress.start(len_tld_content, f"Processing {start_path} content")
+                progress_started = True
+
+            # top level directory consists of artist directories, playlist files and couple other sundry files
+            for tld_item in tld_content:
+                # Count every top-level entry to keep the total aligned with the report.
+                tld_item_path = os.path.join(start_path, tld_item)
+                if os.path.isfile(tld_item_path):
+                    if progress is not None:
+                        progress.advance(1)
+                    continue
+
+                # since we skip tld items that are files, now we need to check tld items that are directories
+                artist_content = os.listdir(tld_item_path)
+                # want to know if we have any empty artist directories so we can deal with them later
+                if os.path.isdir(tld_item_path) and not artist_content:
+                    logger.info(f"{tld_item_path} is an empty artist directory")
+                    if progress is not None:
+                        progress.advance(1)
+                    continue
+
+                # now we can look at what's in the current artist 1st level directory
+                for artist_item in artist_content:
+
+                    # we don't care about existing album 2nd level dirs
+                    artist_item_path = os.path.join(tld_item_path, artist_item)
+                    if os.path.isdir(artist_item_path):
+                        continue
+
+                    # if we find an audio file, we need a album sub-directory for it
+                    # as artist dirs are supposed to only contain album sub dirs
+                    if os.path.isfile(artist_item_path):
+                        _, file_ext = os.path.splitext(artist_item)
+
+                    # audio files are supposed to be in an album sub dir
+                    if file_ext.lower() in AUDIO_EXTS:
+                        audio_file = artist_item_path
+                        # using ffprobe function cause it is audio file type agnostic and returns generic keys, even though it is slower
+                        file_media_tags = self.get_ffprobe_tags(audio_file)
+                    else:
+                        # we found a non audio file
+                        continue
+
+                    # Returns False if file_media_tags is missing/empty
+                    album_exists = bool(file_media_tags) and any(k.lower() == "album" for k in file_media_tags)
+                    if album_exists:
+                        value_album = None
+                        # looking for exact word match for "album" key, handles album or ALBUM etc
+                        for key, value in file_media_tags.items():
+                            if key.lower() == "album":
+                                value_album = value
+                                # need the actual key for logging
+                                key_album = key
+                                break
+
+                        # replace any slashes, they would wreak havoc by creating nested dirs
+                        album = value_album.replace("/", "-")
+
+                        # sanitize because the metadata might have characters invalid for directory names
+                        sanitized_album_name = pathvalidate.sanitize_filepath(album, replacement_text="-", platform="Windows",
+                                                                              validate_after_sanitize=True)
+
+                        data.append([audio_file, file_media_tags[key_album], sanitized_album_name])
+
+                        # make the album sub directory is REQUIRED before moving the audio file
+                        album_path = os.path.join(tld_item_path, sanitized_album_name)
+                        directory.make_dir(album_path)
+
+                        # now transfer the audio file to new album directory
+                        file_path = os.path.basename(audio_file)
+                        destination_path = os.path.join(album_path, file_path)
+                        shutil.move(audio_file, destination_path)
+
+                    else:
+                        logger.info(f"{audio_file} is missing album metadata")
+                        continue
+
+                if progress is not None:
+                    progress.advance(1)
+
+            directory.create_csv(csv_filename, data, None, None, header_row, 0)
+
+        except RuntimeError as exc_error:
+            logger.exception(f"RuntimeError moving {file_path} to {destination_path}", exc_info=True)
+            raise exc_error
+        except ValidationError as v_error:
+            logger.exception(f"ValidationError sanitizing album metadata {album}", stack_info=True)
+            raise v_error
+        except Exception as e_error:
+            logger.exception(f"Exception {type(e_error).__name__} creating sub-dirs for {start_path}", stack_info=True)
+            raise e_error
+        finally:
+            if progress_started:
+                progress.finish()
 
 
     def rename_album_directories(self, start_path: str):

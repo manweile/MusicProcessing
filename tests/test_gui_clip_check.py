@@ -187,7 +187,7 @@ class TestGuiClipCheck(TestCase):
 
         # patch the GENERATED_PATH constant to point to the temporary generated directory
         # mock requires imported names must be patched where used, not where defined
-        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
+        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated_files)
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 

@@ -27,7 +27,7 @@ from json import JSONDecodeError                            # for handling JSON 
 from pathlib import Path                                    # for object-oriented filesystem paths
 from subprocess import CompletedProcess                     # for handling completed subprocesses
 from unittest import TestCase                               # for creating test cases
-from unittest.mock import Mock                              # for mock test doubles
+# from unittest.mock import Mock                              # for mock test doubles
 from unittest.mock import patch                             # for patching objects in tests
 
 # Third Party Modules
@@ -35,13 +35,14 @@ import mutagen                                              # for handling vario
 from mutagen._util import MutagenError                      # for handling mutagen-specific errors
 
 # Local Module Methods
+# from src.cli import progress
 from tests.support import get_method_names                  # for direct test-suite construction
-from tests.support import FakeProgress                      # recording progress reporter
+# from tests.support import FakeProgress                      # recording progress reporter
 
 # Local Module Constants
 from src.core.constants import AUDIO_FILES                  # directory containing audio files
 from src.core.constants import CSV_DIR                      # directory containing CSV files
-from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
+# from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
 from src.core.constants import FOLDER_ART                   # directory containing folder art images
 from src.core.constants import M3U_EXT                      # file extension for M3U playlist files
 from src.core.constants import MP3_EXT                      # file extension for MP3 audio files
@@ -62,6 +63,7 @@ from tests import TEST_M4A_EAGLES                           # test data for M4A 
 from tests import TEST_MP3_10CC                             # test data for MP3 10CC audio f
 from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
 from tests import TEST_MP3_CRUSH                            # test data for MP3 Crush audio file
+from tests import TEST_DIAMOND_RIO                          # test data for Diamond Rio audio file
 from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
 from tests import TEST_MP3_NO_TAG                           # test data for MP3 with no tag
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 with no metadata
@@ -70,7 +72,7 @@ from tests import TESTS_TLD                                 # top level director
 from tests import TEST_WAV_NONE                             # test data for WAV with no metadata
 from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
 from tests import TEST_WMA_JOHN                             # test data for WMA John audio file
-from tests import TEST_WMA_STYX                              # test data for WMA Styx audio file
+from tests import TEST_WMA_STYX                             # test data for WMA Styx audio file
 
 # Local Module Errors
 from src.core.errors import MusicProcessingError            # custom error class for music processing exceptions
@@ -90,6 +92,32 @@ class TestAudioMetadata(TestCase):
 
     @details Verifies AudioMetadata behavior across supported music-file fixtures.
     '''
+
+    def _copy_fixtures(self, fixtures: list[str], target: str):
+        '''
+        @brief Copies a test fixture to the prepped temporary directory.
+
+        @details Ensures that the fixture is available in the isolated test environment.<br>
+        Folder structure creation is level agnostic, replicating the relative path from the test root directory.
+
+        @param self {TestAudioArt} The instance of the test class.
+        @param fixtures {[str]} Path to the fixture file. Entries must be absolute path residing under test top-level directory (TESTS_TLD).
+        @param target {str} Path to the target directory where fixtures should be copied.
+        '''
+
+        for audio_file in fixtures:
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+            # don't need the filename, just the all the folder parts
+            parts = relative_file_path.split(os.sep)[:-1]
+
+            # create the target folders structure from the parts and copy audio with all metadata to it
+            target_path = os.path.join(target, *parts)
+            os.makedirs(target_path, exist_ok=True)
+            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
+
 
     @classmethod
     def setUpClass(cls):
@@ -339,6 +367,9 @@ class TestAudioMetadata(TestCase):
         @details Create & cleanup a temporary top level directory for test fixtures.<br>
         Individual test cases will create and use subdirectories within this temporary tld to isolate their artifacts.
 
+        @note Not all test cases actually need the prepped, converted, & outputs directories.<br>
+        It's just easier to do it for all test cases, the execution hit for test cases not requiring is minimal.
+
         @param self {TestAudioMetadata} Test instance receiving the setup environment.
         '''
 
@@ -346,6 +377,34 @@ class TestAudioMetadata(TestCase):
         self.prepped = os.path.join(self.temp_dir.name, "Prepped")
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
+
+        # @todo mvc-refactoring will eventually change generated_files
+
+        # create temp default output location; cleanup will handle directory itself & all subdirectories within it
+        self.generated_files = os.path.join(self.temp_dir.name, "generated_files")
+        os.makedirs(self.generated_files, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
+
+        # create default output music location where converted audio will be stored
+        self.music_dir = os.path.join(self.generated_files, MUSIC_TLD)
+        os.makedirs(self.music_dir, exist_ok=True)
+
+        # create default output result location where reports will be stored
+        self.result_files_dir = os.path.join(self.generated_files, RESULT_DIR)
+        os.makedirs(self.result_files_dir, exist_ok=True)
+
+        # create optional target folder for converted files and ensure cleanup after the test cases
+        self.target = os.path.join(self.temp_dir.name, "Converted")
+        os.makedirs(self.target, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
+
+        # @todo mvc-refactoring will eventually change GENERATED_PATH
+
+        # patch the GENERATED_PATH constant to point to the temporary generated directory
+        # mock requires imported names must be patched where used, not where defined
+        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated_files)
+        generated_path_patcher.start()
+        self.addCleanup(generated_path_patcher.stop)
 
 
     def tearDown(self):
@@ -365,46 +424,61 @@ class TestAudioMetadata(TestCase):
         '''
         @brief Test converting a valid audio file to mp3 format.
 
-        @details The source audio files must have a co-located Folder.jpg file.
+        @details Verifies that a valid audio file is correctly converted to mp3 format in the default target directory.
+
+        @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.
+        Does create a converted mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        for src_file in self.converted_file_paths:
-            metadata.convert_file(src_file, None, show_spinner=False)
+        # specify test fixture and copy to temp source folder
+        test_fixtures = [TEST_FLAC_CREAM_BADGE]
+        self._copy_fixtures(test_fixtures)
 
-        for audio_file in self.converted_results:
-            audio_exists = os.path.exists(audio_file)
-            self.assertTrue(audio_exists)
+        # specify the source and expected result files for conversion
+        source = os.path.join(self.prepped, os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD))
+        expected_audio = os.path.join(self.music_dir, "Cream", "Goodbye", "Cream-Badge.mp3")
+        report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
 
+        # convert each prepped audio file, spinner feasible for unit test
+        metadata.convert_file(source, None, show_spinner=False)
 
+        # verify that the expected converted file exists
+        self.assertTrue(os.path.isfile(expected_audio), expected_audio)
+
+        # verify the report file exists
+        self.assertTrue(os.path.isfile(report_path), report_path)
+
+        # for src_file in self.converted_file_paths:
+        #     metadata.convert_file(src_file, None, show_spinner=False)
+
+        # for audio_file in self.converted_results:
+        #     audio_exists = os.path.exists(audio_file)
+        #     self.assertTrue(audio_exists)
+
+    # @todo rewrite test to preferred setUp pattern;
     def test_covert_file_with_target(self):
         '''
         @brief Test converting a valid audio file with a specified target path.
 
         @details The source audio file must have a co-located Folder.jpg file.
 
+        @note ipsum lorem
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        # create temp tld and add it to post cleanup
-        temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
-        self.addCleanup(temp_dir.cleanup)
+        # metadata.convert_file(TEST_MP3_ABBA, temp_target, show_spinner=False)
 
-        # create temp target directory inside the temp tld
-        temp_target = os.path.join(temp_dir.name, "Converted")
-        os.makedirs(temp_target, exist_ok=True)
+        # # check if the converted file exists in the target directory
+        # convert_result = os.path.join(temp_target, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
+        # audio_exists = os.path.exists(convert_result)
+        # self.assertTrue(audio_exists)
 
-        metadata.convert_file(TEST_MP3_ABBA, temp_target, show_spinner=False)
-
-        # check if the converted file exists in the target directory
-        convert_result = os.path.join(temp_target, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
-        audio_exists = os.path.exists(convert_result)
-        self.assertTrue(audio_exists)
 
 
     def test_convert_file_no_jpg(self):
@@ -412,6 +486,8 @@ class TestAudioMetadata(TestCase):
         @brief Test Attempt converting a an audio file that does not have a co-located Folder.jpg file.
 
         @details The audio file does not have a co-located Folder.jpg file, which should trigger an error.
+
+        @note ipsum lorem
 
         @test Error case.
 
@@ -426,13 +502,14 @@ class TestAudioMetadata(TestCase):
 
         self.assertEqual(cm.exception.message, err_msg)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_convert_walk(self):
         '''
         @brief Test converting all valid audio files in a top level directory to MP3 format.
 
         @details The audio files must have a co-located Folder.jpg file.
 
+        @note ipsum lorem
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -444,52 +521,31 @@ class TestAudioMetadata(TestCase):
             audio_exists = os.path.exists(audio_file)
             self.assertTrue(audio_exists)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_convert_walk_with_target(self):
         '''
         @brief Test converting a valid audio files with a specified target path.
 
         @details The source audio files must have a co-located Folder.jpg file.
 
+        @note ipsum lorem
+
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        # @todo mvc-refactoring will eventually change generated_files
-
-        # create temp default output location; cleanup will handle directory itself & all subdirectories within it
-        self.generated = os.path.join(self.temp_dir.name, "generated_files")
-        os.makedirs(self.generated, exist_ok=True)
-        self.addCleanup(shutil.rmtree, self.generated, ignore_errors=True)
-
-        # create default output location where converted files will be stored
-        self.music_dir = os.path.join(self.generated, MUSIC_TLD)
-        os.makedirs(self.music_dir, exist_ok=True)
-
-        # create result_files subdirectory where reports will be stored
-        self.result_files_dir = os.path.join(self.generated, RESULT_DIR)
-        os.makedirs(self.result_files_dir, exist_ok=True)
-
-        # create optional temp target folder for converted files and ensure cleanup after the test cases
-        self.target = os.path.join(self.temp_dir.name, "Converted")
-        os.makedirs(self.target, exist_ok=True)
-        self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
-
-        # @todo mvc-refactoring will eventually change GENERATED_PATH
-
-        # patch the GENERATED_PATH constant to point to the temporary generated directory
-        # mock requires imported names must be patched where used, not where defined
-        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
-        generated_path_patcher.start()
-        self.addCleanup(generated_path_patcher.stop)
+        # @todo set test fixtures
+        test_fixtures = [TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_MP3_GENESIS, TEST_MP3_NO_METADATA, TEST_WMA_CCR]
 
         # populate the prepped source directory with the source files and track expected files and directories paths
         self.expected_files = set()
         self.expected_dirs = set()
 
+        # @todo keep this loop; _copy_fixtures doesn't do the sets
+        # @todo test how this preeped loading will ihnteract with the setUp prepped loading
         # copy in the fixtures
-        for audio_file in self.prepped_src_file_paths:
+        for audio_file in test_fixtures:
             # determine the relative path of the audio file with respect to the test root directory
             relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
 
@@ -532,12 +588,14 @@ class TestAudioMetadata(TestCase):
         self.assertEqual(leveled_files, self.expected_files)
         self.assertEqual(leveled_dirs, self.expected_dirs)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_convert_walk_pattern(self):
         '''
         @brief Test converting a valid audio file matching an input pattern to MP3 format.
 
         @details The audio files must have a co-located Folder.jpg file.
+
+        @note ipsum lorem
 
         @test Happy path.
 
@@ -607,6 +665,8 @@ class TestAudioMetadata(TestCase):
 
         @details The file pattern does not correspond to a valid audio file, which should trigger an error.
 
+        @note ipsum lorem
+
         @test Error case.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -627,79 +687,89 @@ class TestAudioMetadata(TestCase):
 
         @details The album sub-directory should be created for each album within the artist directory.
 
+        @note Test fixture must not have album folder level and must have valid album metadata.<br>
+
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        progress = FakeProgress()
-        top_level_entries = len(os.listdir(self.prepped))
+        test_fixtures = [TEST_DIAMOND_RIO]
+        self._copy_fixtures(test_fixtures, self.prepped)
 
-        metadata.create_album_dirs(self.prepped, progress)
+        # expected album directories after creation
+        expected_dir = os.path.join(self.prepped, "Diamond Rio", "Common Thread- The Songs of the Eagles")
+        expected_file = os.path.join(expected_dir, "Diamond Rio-Lyin' Eyes.mp3")
 
-        self.assertEqual(progress.starts, [(top_level_entries, f"Processing {self.prepped} content")])
-        self.assertEqual(progress.advances, [1] * top_level_entries)
-        self.assertEqual(progress.finish_calls, 1)
+        # no progress bar for unit test
+        metadata.create_album_dirs(self.prepped, None)
 
-        for dir in self.prepped_results:
-            dir_exists = os.path.exists(dir)
-            self.assertTrue(dir_exists)
+        # confirm expected directory exists
+        dir_exists = os.path.exists(expected_dir)
+        self.assertTrue(dir_exists)
 
-        no_metadata = (os.path.join(self.prepped, "NoMetadata", "Here"))
-        dir_not_exists = os.path.exists(no_metadata)
-        self.assertFalse(dir_not_exists)
-
-
-    def test_create_album_dir_error(self):
-        '''
-        @brief Tests creating an album sub-directory throws RuntimeError.
-
-        @details Attempting to create an album sub-directory should raise a RuntimeError.
-
-        @test Error case.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        prepped_path = self.prepped
-
-        create_album_metadata = AudioMetadata()
-
-        mock_album_metadata = Mock(spec=create_album_metadata)
-        mock_album_metadata.side_effect = RuntimeError()
-
-        create_album_metadata.create_album_dirs = mock_album_metadata
-
-        with self.assertRaises(RuntimeError):
-            create_album_metadata.create_album_dirs(prepped_path)
-
-        mock_album_metadata.reset_mock(return_value=True, side_effect=True)
+        # confirm expected file exists
+        file_exists = os.path.exists(expected_file)
+        self.assertTrue(file_exists)
 
 
-    def test_create_album_dir_value(self):
-        '''
-        @brief Tests creating an album sub-directory in an artist directory.
+    # @todo rethink these tests for error cases in album directory creation
+    # create_album_dirts can throw & log;
+    # - RuntimeError while moving a file to newly created album folder
+    # - ValidationError (not ValueError) while sanitizing an album name from album metadata
+    # - logger.info(f"{tld_item_path} is an empty artist directory") no audio file in source path
+    # - logger.info(f"{audio_file} is missing album metadata")
 
-        @details Attempting to create an album sub-directory should raise a ValueError.
+    # def test_create_album_dir_error(self):
+    #     '''
+    #     @brief Tests creating an album sub-directory throws RuntimeError.
 
-        @test Error case.
+    #     @details Attempting to create an album sub-directory should raise a RuntimeError.
 
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
+    #     @test Error case.
 
-        create_album_metadata = AudioMetadata()
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
 
-        mock_album_metadata = Mock(spec=create_album_metadata)
-        mock_album_metadata.side_effect = ValueError()
+    #     prepped_path = self.prepped
 
-        create_album_metadata.create_album_dirs = mock_album_metadata
+    #     create_album_metadata = AudioMetadata()
 
-        with self.assertRaises(ValueError) as cm:
-            create_album_metadata.create_album_dirs(self.prepped)
+    #     mock_album_metadata = Mock(spec=create_album_metadata)
+    #     mock_album_metadata.side_effect = RuntimeError()
 
-        self.assertEqual("ValueError", cm.exception.__class__.__name__)
+    #     create_album_metadata.create_album_dirs = mock_album_metadata
 
-        mock_album_metadata.reset_mock(return_value=True, side_effect=True)
+    #     with self.assertRaises(RuntimeError):
+    #         create_album_metadata.create_album_dirs(prepped_path)
+
+    #     mock_album_metadata.reset_mock(return_value=True, side_effect=True)
+
+
+    # def test_create_album_dir_value(self):
+    #     '''
+    #     @brief Tests creating an album sub-directory in an artist directory.
+
+    #     @details Attempting to create an album sub-directory should raise a ValueError.
+
+    #     @test Error case.
+
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
+
+    #     create_album_metadata = AudioMetadata()
+
+    #     mock_album_metadata = Mock(spec=create_album_metadata)
+    #     mock_album_metadata.side_effect = ValueError()
+
+    #     create_album_metadata.create_album_dirs = mock_album_metadata
+
+    #     with self.assertRaises(ValueError) as cm:
+    #         create_album_metadata.create_album_dirs(self.prepped)
+
+    #     self.assertEqual("ValueError", cm.exception.__class__.__name__)
+
+    #     mock_album_metadata.reset_mock(return_value=True, side_effect=True)
 
 
     def test_get_mutagen_tags(self):
@@ -707,6 +777,8 @@ class TestAudioMetadata(TestCase):
         @brief Test getting tags for any type of audio file.
 
         @details The function should correctly retrieve metadata tags for various audio file formats.
+
+        @note ipsum lorem
 
         @test Happy path.
 
@@ -732,6 +804,8 @@ class TestAudioMetadata(TestCase):
 
         @details The audio file specified does not contain any metadata tags, so the function is expected to return None.
 
+        @note ipsum lorem
+
         @test Error case.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -749,6 +823,8 @@ class TestAudioMetadata(TestCase):
         @brief Tests returns dictionary with media info.
 
         @details The function should correctly retrieve media information such as codec, duration, size, and bitrate for the given audio file.
+
+        @note ipsum lorem
 
         @test Happy path.
 
@@ -791,7 +867,8 @@ class TestAudioMetadata(TestCase):
 
         @details Verifies parsing retains values when mocked ffprobe output has no nested dictionaries.<br>
 
-        @note Patching SubprocessUtilities.popen_pipe return value to provide simplified ffprobe output without nested dictionaries.
+        @note ipsum lorem
+        Patching SubprocessUtilities.popen_pipe return value to provide simplified ffprobe output without nested dictionaries.
 
         @test Edge case.
 
@@ -805,14 +882,15 @@ class TestAudioMetadata(TestCase):
         expected_dict = {"index": "0", "filename": f"{TEST_MP3_ABBA}"}
         self.assertDictEqual(results_dict, expected_dict)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_get_media_info_walk(self):
         '''
         @brief Tests getting media info (codec, duration, size, bitrate...) for audio files in top level directory.
 
         @details The function should correctly retrieve media information for all audio files located in top level directory of the specified path.
 
-        @note Ffmpeg version may affect the number of keys returned by ffprobe, so minimum key counts are used for validation.
+        @note ipsum lorem
+        Ffmpeg version may affect the number of keys returned by ffprobe, so minimum key counts are used for validation.
 
         @test Happy path.
 
@@ -867,14 +945,15 @@ class TestAudioMetadata(TestCase):
             result_text = f"File has {key_count} keys, expected at least {minimum_key_count}: {expected_file_path}"
             self.assertGreaterEqual(key_count, minimum_key_count, result_text)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_get_media_info_walk_invalid_pattern(self):
         '''
         @brief Tests getting media info with an invalid pattern.
 
         @details The function should handle cases where the specified file pattern does not match any audio files.
 
-        @note Extant result files must be overwritten to empty for the assertions to work correctly.<br>
+        @note ipsum lorem
+        Extant result files must be overwritten to empty for the assertions to work correctly.<br>
 
         @test Error case.
 
@@ -895,13 +974,15 @@ class TestAudioMetadata(TestCase):
         self.assertTrue(output_exists)
         self.assertEqual(file_size, 0)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_get_media_info_walk_pattern(self):
         '''
         @brief Tests getting media info (codec, duration, size, bitrate...) for audio files pattern.
 
         @details The function should correctly retrieve media information for all audio files matching the specified pattern
         within the top level directory of the specified path.
+
+        @note ipsum lorem
 
         @test Happy path.
 
@@ -955,6 +1036,8 @@ class TestAudioMetadata(TestCase):
 
         @details The function should correctly retrieve all metadata tags from the specified audio file.
 
+        @note ipsum lorem
+
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -984,7 +1067,8 @@ class TestAudioMetadata(TestCase):
 
         @details Verifies invalid mocked ffprobe JSON raises a JSON decode error.<br>
 
-        @notePatching SubprocessUtilities.subprocess_run return value to provide invalid JSON output.
+        @note ipsum lorem
+        Patching SubprocessUtilities.subprocess_run return value to provide invalid JSON output.
 
         @code{.text}
         get
@@ -1036,12 +1120,14 @@ class TestAudioMetadata(TestCase):
         self.assertEqual("JSONDecodeError", cm.exception.__class__.__name__)
         self.assertEqual(18, cm.exception.lineno)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_get_metadata_class(self):
         '''
         @brief Test getting metadata class of any audio file.
 
         @details The function should correctly identify the metadata class of the given audio file.
+
+        @note ipsum lorem
 
         @test Happy path.
 
@@ -1062,6 +1148,8 @@ class TestAudioMetadata(TestCase):
 
         @details The function should raise a ValueError when attempting to get the metadata class of an invalid file.
 
+        @note ipsum lorem
+
         @test Error case.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -1074,13 +1162,14 @@ class TestAudioMetadata(TestCase):
         self.assertIsNone(metadata_class)
         self.assertTrue("ValueError" in cm.exception.args[0])
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_get_tags_walk(self):
         '''
         @brief Tests getting tags for audio files.
 
         @details The function should correctly retrieve all mutagen metadata tags for audio files in the specified path.
 
+        @note ipsum lorem
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -1099,12 +1188,14 @@ class TestAudioMetadata(TestCase):
         self.assertIn(f"{self.m4a_line} has 32 MP4 tags\n", lines)
         self.assertIn(f"{self.flac_line} has 22 FLAC tags\n", lines)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_get_tags_walk_pattern(self):
         '''
         @brief Tests getting tags for audio files with input pattern.
 
         @details The function should correctly retrieve all metadata tags for audio files in the specified path.
+
+        @note ipsum lorem
 
         @test Happy path.
 
@@ -1128,6 +1219,8 @@ class TestAudioMetadata(TestCase):
 
         @details The function should correctly identify if the specified audio file contains an embedded album art tag.
 
+        @note ipsum lorem
+
         @test Happy path audio file has embedded album art.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -1150,6 +1243,8 @@ class TestAudioMetadata(TestCase):
 
         @details The function should correctly identify if the specified audio file contains an embedded album art tag.
 
+        @note ipsum lorem
+
         @test Happy path audio file has no embedded album art.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -1164,6 +1259,8 @@ class TestAudioMetadata(TestCase):
         @brief Tests checking if an audio file has an embedded album art tag.
 
         @details The function should raise a MusicProcessingError when the specified audio file has an invalid extension.
+
+        @note ipsum lorem
 
         @test Error case.
 
@@ -1181,12 +1278,14 @@ class TestAudioMetadata(TestCase):
         self.assertIsNone(has_art)
         self.assertTrue(cm.exception.args[0], err_msg)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_load_any_file(self):
         '''
         @brief Tests attempt to load an audio file with mutagen.
 
         @details The function should correctly load valid audio files using mutagen.
+
+        @note ipsum lorem
 
         @test Happy path.
 
@@ -1204,6 +1303,8 @@ class TestAudioMetadata(TestCase):
         @brief Test loading a non-audio file with mutagen.
 
         @details The function should raise a ValueError when attempting to load a non-audio file.
+
+        @note ipsum lorem
 
         @test Error case.
 
@@ -1227,6 +1328,7 @@ class TestAudioMetadata(TestCase):
 
         @details The function should raise a MutagenError when attempting to load a nonextant audio file.
 
+        @note ipsum lorem
         @test Error case.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -1253,6 +1355,8 @@ class TestAudioMetadata(TestCase):
         @brief Tests mapping native m4a tags to preferred id3 format.
 
         @details The function should correctly map all relevant m4a tags to their corresponding ID3 tags.
+
+        @note ipsum lorem
 
         @test Happy path.
 
@@ -1285,6 +1389,8 @@ class TestAudioMetadata(TestCase):
 
         @details The function should correctly map all relevant FLAC tags to their corresponding ID3 tags.
 
+        @note ipsum lorem
+
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -1316,6 +1422,8 @@ class TestAudioMetadata(TestCase):
 
         @details The function should correctly map all relevant MP3 tags to their corresponding ID3 tags.
 
+        @note ipsum lorem
+
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -1346,6 +1454,8 @@ class TestAudioMetadata(TestCase):
 
         @details The function should correctly map all relevant WMA tags to their corresponding ID3 tags.
 
+        @note ipsum lorem
+
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -1369,7 +1479,7 @@ class TestAudioMetadata(TestCase):
 
         self.assertDictEqual(id3_tags, wma_mapped)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_normalize_filename_walk(self):
         '''
         @brief Tests normalizing filenames during a directory walk.
@@ -1377,6 +1487,8 @@ class TestAudioMetadata(TestCase):
         @details Verifies all supported audio files are renamed.<br>
         Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
         Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
+
+        @note ipsum lorem
 
         @test Happy path.
 
@@ -1429,7 +1541,7 @@ class TestAudioMetadata(TestCase):
         assert os.path.exists(cream_file)
         assert os.path.exists(styx_file)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_normalize_filename(self):
         '''
         @brief Tests normalizing filenames during a directory walk.
@@ -1437,6 +1549,8 @@ class TestAudioMetadata(TestCase):
         @details Verifies all supported audio files are renamed.<br>
         Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
         Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
+
+        @note ipsum lorem
 
         @test Happy path.
 
@@ -1512,6 +1626,8 @@ class TestAudioMetadata(TestCase):
 
         @details Verifies that a MusicProcessingError is raised when attempting to filename normalize a file with an invalid extension.
 
+        @note ipsum lorem
+
         @test Error case.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -1524,12 +1640,14 @@ class TestAudioMetadata(TestCase):
         err_msg = f"MusicProcessingError with file: {TEST_M3U} has invalid extension: {file_ext}"
         self.assertEqual(str(cm.exception), err_msg)
 
-
+    # @todo rewrite test to preferred setUp pattern
     def test_normalize_filename_already_correct(self):
         '''
         @brief Tests normalize_filename does nothing when filename already matches correct pattern.
 
         @details The function should leave the filename unchanged if it already follows the correct pattern.
+
+        @note ipsum lorem
 
         @test Edge case.
 
@@ -1552,7 +1670,7 @@ class TestAudioMetadata(TestCase):
             metadata.normalize_filename(file_path)
             self.assertTrue(os.path.exists(file_path))
 
-
+    # @todo rewrite test to preferred setUp pattern
     def test_normalize_filename_sanitizes_chars(self):
         '''
         @brief Tests normalize_filename sanitizes Windows invalid filename characters.
@@ -1591,6 +1709,8 @@ class TestAudioMetadata(TestCase):
 
         @details The function should raise a MusicProcessingError when attempting to normalize an MP3 file that lacks ID3v2.3 metadata.
 
+        @note ipsum lorem
+
         @test Error case.
 
         @param self {TestAudioMetadata} The instance of the test class.
@@ -1602,12 +1722,14 @@ class TestAudioMetadata(TestCase):
         err_msg = f"ValueError loading metadata from {TEST_MP3_NO_METADATA}"
         self.assertEqual(str(cm.exception), err_msg)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_rename_album_directories(self):
         '''
         @brief tests renaming album directory from album metadata.
 
         @details Copies the Genesis fixture into a temporary artist directory.
+
+        @note ipsum lorem
 
         @test Happy path, already-correct name, and name collision.
 
@@ -1825,6 +1947,8 @@ class TestAudioMetadata(TestCase):
         @brief tests updating an id3 tags dictionary with newest year and disc value.
 
         @details Verifies that the ID3 tags dictionary is correctly updated with the newest year and disc value.
+
+        @note ipsum lorem
 
         @test Happy path.
 

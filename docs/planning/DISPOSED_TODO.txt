@@ -458,3 +458,29 @@ DISPOSED:
   52) playlist update having optional target input
     a) keeps pattern established by convert and level
   COMPLETED
+
+  53) get_tags_walk does NOT require ffprobe option
+    a) ffmpeg does NOT have native metadata, can only report metadata tags IFF they are present ie flac, id3, m4a, asf
+    b) therefore the use ffprobe functionality does NOT need to be cli or gui exposed
+  COMPLETED
+
+  54) decide if models that can take optional target (conversion, leveling, playlist) get modal warning functionality
+    a) IFF user goes with default (no target dir), then modal warning dialog to move files from project default output location
+  PASS. INSTRUCTIONS IN GUI TEXT
+
+  55) ffprobe usage in get_tags_walk
+    a) model is being changed eventually; in interim GUI will always send false in handler call COMPLETED
+    b) remove hard coding when model is changed  COMPLETED
+  COMPLETED
+
+  56) add cancel buttons
+    a) will require thought about layout change
+    b) cancel action will clear related input field
+  PASS. TOO MANY ISSUES IN RE CANCELLATION OF LONG RUNNING PROCESSES LIKE CONVERSION AND LEVELING
+
+  57) does test_main.py really need to have:
+    a) test_main_without_arguments_create Main_log really belong there?
+      i) maybe it should be in test_cli.py
+    b) test_main_help_matches_baseline
+      i) maybe it should be in test_cli.py
+  COMPLETED. NO CHANGES NEEDED.

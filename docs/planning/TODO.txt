@@ -6,6 +6,21 @@ NOT DISPOSED:
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------
 
+PROJECT WIDE:
+  1) add input location for albumArt location
+    a) instead of relying on hard coded folder location, add album art folder input entry set_album_art function
+    b) large refactor, means changing:
+      i) model & model unit test
+      ii) gui & gui function test
+      iii) cli and cli unit test
+      iv) workflow markdown
+    c) benefits:
+      i) uncouples from fixed folder structure
+      ii) removes generated_files mocking requirement from model & gui tests
+  TODO
+
+------------------------------------------------------------------------------------------------------------------------------------------------------
+
 DOXYGEN:
   1) determine best practice for file doc blocks and update file doc blocks examples, this will be a major refactoring
     a) __init__.py files get:
@@ -144,8 +159,8 @@ ENVIRONMENT:
   3) Update environment.md
     a) think about adding wxPython install on Linux instructions - it's a brute
     b) think about adding ffmpeg install instructions, win & linux
-    c) add pip install -r requirements.txt option COMPLETED
-  IN PROGRESS
+    c) catch up with other changes
+  TODO
 
   4) Think about wxFormBuilder
     a) integrating and using
@@ -260,11 +275,6 @@ MODELS:
     a) required by cli todo "adding a get_tags_info ie for just 1 file"
     b) also requires get_tags_walk rebuild
   TODO
-
-  7) get_tags_walk does NOT require ffprobe option
-    a) ffmpeg does NOT have native metadata, can only report metadata tags IFF they are present ie flac, id3, m4a, asf
-    b) therefore the use ffprobe functionality does NOT need to be cli or gui exposed
-  COMPLETED
 TODO
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -328,10 +338,6 @@ GUI:
     a) reference appropriately and use
   TODO
 
-  5) decide if models that can take optional target (conversion, leveling, playlist) get modal warning functionality
-    a) IFF user goes with default (no target dir), then modal warning dialog to move files from project default output location
-  TODO
-
   6) add icons to tabs
     a) will need to find appropriate iconography
     b) will need to add licenses etc
@@ -357,11 +363,6 @@ GUI:
     c) this may mean some model functions will require return values
   TODO
 
-  11) add cancel buttons
-    a) will require thought about layout change
-    b) cancel action will clear related input field
-  TODO
-
   12) Add color to each function action sub panel border.
     a) wil be temp until GUI layout complete
     b) makes it easier to visualize layouts
@@ -374,11 +375,6 @@ GUI:
       i) why not use the same logging setup as models etc do?
   TODO
 
-  15) ffprobe usage in get_tags_walk
-    a) model is being changed eventually; in interim GUI will always send false in handler call COMPLETED
-    b) remove hard coding when model is changed  IN PROGRESS
-  IN PROGRESS
-
   16) look at _create_add_albums_sizer pattern and apply across GUI
     a) better text descriptions
     b) better widget sizing
@@ -388,12 +384,12 @@ IN PROGRESS
 ------------------------------------------------------------------------------------------------------------------------------------------------------
 
 TESTING:
-  1) refer to "cleanliness" of how TestGuinNameManagement and TestGuiArtProcessing do their setUpClass & setUp
+  1) refer to "cleanliness" of how TestGuiArtProcessing does setUpClass & setUp
     a) I want to use temp dirs instead of creating then removing dirs under /tests/Music
-    b) the only time I need to copy a test fixture is case where the test produces something that would be co-located
-      i) test fixture files and their siblings are immutable
-      ii) eg. extract art tests will produce a jpg. Some test fixtures already have a co-located jpeg, don't want to overwrite
-  TODO
+      i) copying test fixture to a temp ensures they stay static
+      ii) some tests create artefacts, raising possibility of overwriting eg art extraction tests
+      iii) quite possibly faster test execution time
+  IN PROGRESS
 
   2) add a test for get_ebu_loudness_info
     a) missed it somehow
@@ -449,7 +445,7 @@ TESTING:
 
   6) determine which tests till need to exist after MVC refactor is done
     a) planning markdown milestone 10 not explicit in that respect
-  TODO
+  IN PROGRESS
 
   7) consider bringing the nested tests out as main tests
     a) sometimes they don't run
@@ -470,17 +466,10 @@ TESTING:
       iv) 2 in TestDirectoryProcessing.test_get_audio_file_rejects_lower_level_paths:
         start_path = D:\MusicProcessing\tests\Music\Abba
         start_path = D:\MusicProcessing\tests\Music\Abba\Waterloo
-  TODO
-
-  8) does test_main.py really need to have:
-    a) test_main_without_arguments_create Main_log really belong there?
-      i) maybe it should be in test_cli.py
-    b) test_main_help_matches_baseline
-      i) maybe it should be in test_cli.py
-  TODO
+  IN PROGRESS
 
   9) convert file/convert walk tests need change
     a) they only test mp3 to mp3 conversion
     b) single file can stay mp3, but convert walk should do flac, m4a, and wma
-  TODO
-TODO
+  IN PROGRESS
+IN PROGRESS

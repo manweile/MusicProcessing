@@ -97,6 +97,32 @@ class TestGuiNameManagement(TestCase):
     @details Verifies that the GUI correctly handles name management operations, including adding, editing, and removing album folders.
     '''
 
+    def _copy_fixtures(self, fixtures: list[str], target: str):
+        '''
+        @brief Copies a test fixture to the prepped temporary directory.
+
+        @details Ensures that the fixture is available in the isolated test environment.<br>
+        Folder structure creation is level agnostic, replicating the relative path from the test root directory.
+
+        @param self {TestAudioArt} The instance of the test class.
+        @param fixtures {[str]} Path to the fixture file. Entries must be absolute path residing under test top-level directory (TESTS_TLD).
+        @param target {str} Path to the target directory where fixtures should be copied.
+        '''
+
+        for audio_file in fixtures:
+            # determine the relative path of the audio file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+            # don't need the filename, just the all the folder parts
+            parts = relative_file_path.split(os.sep)[:-1]
+
+            # create the target folders structure from the parts and copy audio with all metadata to it
+            target_path = os.path.join(target, *parts)
+            os.makedirs(target_path, exist_ok=True)
+            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            shutil.copy2(audio_file, target_file)
+
+
     def _destroy_frame(self):
         '''
         @brief Destroys the MainFrame instance if it exists.
@@ -174,15 +200,15 @@ class TestGuiNameManagement(TestCase):
 
         # @todo mvc-refactoring will eventually change generated_files
 
-        self.generated = os.path.join(self.temp_dir.name, "generated_files")
-        os.makedirs(os.path.join(self.generated, CSV_DIR), exist_ok=True)
-        self.addCleanup(shutil.rmtree, self.generated, ignore_errors=True)
+        self.generated_files = os.path.join(self.temp_dir.name, "generated_files")
+        os.makedirs(os.path.join(self.generated_files, CSV_DIR), exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
 
         # @todo mvc-refactoring will eventually change GENERATED_PATH
 
         # patch the GENERATED_PATH constant to point to the temporary generated directory
         # mock requires imported names must be patched where used, not where defined
-        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
+        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated_files)
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 
@@ -229,13 +255,14 @@ class TestGuiNameManagement(TestCase):
         # add cleanup to destroy the frame after the test completes
         self.addCleanup(self._destroy_frame)
 
-
+    # @todo re-write per preferred pattern and import asserts from unit test version
     def test_create_album_dir(self):
         '''
         @brief Tests creating an album sub-directory in an artist directory.
 
         @details Simulates user interaction to add the album sub-directory should be created for each album within the artist directory.<br>
-        Expects source audio with metadata to be organized into artist folders which do NOT contain the album folders matching the metadata.
+
+        @note Source audio with metadata must be organized into artist folders which do NOT contain the album folders matching the metadata.
 
         @test Happy path.
 
@@ -251,6 +278,7 @@ class TestGuiNameManagement(TestCase):
 
         # set the path control value to the prepped directory and simulate clicking the add button
         path_control.SetValue(self.prepped)
+
         wx.PostEvent(add_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
         # wait until the log indicates that album directories have been created
@@ -259,6 +287,7 @@ class TestGuiNameManagement(TestCase):
         # @todo Consider using constants for artist, album, and filename values to avoid hardcoding them in multiple places
         # also GUI test, only need 1 test fixture
 
+        # @todo only need 1 test fixture for gui testing
         # define the expected moves for verification
         # Album directory names are created from metadata, so they may contain spaces around dashes
         expected_moves = [
@@ -329,7 +358,7 @@ class TestGuiNameManagement(TestCase):
         self.assertFalse(os.path.exists(wrong_dir))
         self.assertTrue(os.path.isfile(os.path.join(correct_dir, os.path.basename(TEST_MP3_GENESIS))))
 
-
+    # @todo rewrite test to preferred pattern, use unit test test_normalize_filename_walk when it is edited
     def test_rename_files_walk(self):
         '''
         @brief Tests normalizing filenames during a directory walk.
@@ -404,7 +433,7 @@ class TestGuiNameManagement(TestCase):
         report_path = os.path.join(self.generated_files, CSV_DIR, "normalize_filename" + CSV_EXT)
         self.assertTrue(os.path.isfile(report_path))
 
-
+    # @todo rewrite test to preferred setUp pattern; import from unit test test_normalize_filename when it has been edited
     def test_rename_file(self):
         '''
         @brief Tests renaming an audio file using its album artist and title metadata.
