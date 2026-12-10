@@ -35,10 +35,10 @@ from src.core.constants import MUSIC_TLD                    # for the default mu
 from src.core.constants import RESULT_DIR                   # for result text directory
 from src.core.constants import RESULT_EXT                   # for result text extension
 
-from tests import TEST_DIAMOND_RIO                          # for no-headroom clip-check input
-from tests import TEST_LENNOX                               # for at-target-peak clip-check input
+from tests import TEST_MP3_DIAMOND_RIO                      # for no-headroom clip-check input
+from tests import TEST_MP3_LENNOX                           # for at-target-peak clip-check input
 from tests import TEST_MP3_10CC                             # for EBU dynamic leveling test input
-from tests import TEST_MP3_SMEAGOL                          # for RMS leveling test input
+from tests import TEST_MP3_SHORE                            # for RMS leveling test input
 from tests import TESTS_TLD                                 # for audio utility fixture paths
 
 # Local Module Classes
@@ -151,7 +151,7 @@ class TestGuiClipCheck(TestCase):
 
         # test fixtures, must be MP3 files, set must include MP3 files that give full range of results for clip check tests
         # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
-        cls.converted_src_file_paths = [TEST_DIAMOND_RIO]
+        cls.converted_src_file_paths = [TEST_MP3_DIAMOND_RIO]
 
 
     def setUp(self):

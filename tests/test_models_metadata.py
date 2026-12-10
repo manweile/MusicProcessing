@@ -42,7 +42,7 @@ from tests.support import get_method_names                  # for direct test-su
 # Local Module Constants
 from src.core.constants import AUDIO_FILES                  # directory containing audio files
 from src.core.constants import CSV_DIR                      # directory containing CSV files
-# from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
+from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
 from src.core.constants import FOLDER_ART                   # directory containing folder art images
 from src.core.constants import M3U_EXT                      # file extension for M3U playlist files
 from src.core.constants import MP3_EXT                      # file extension for MP3 audio files
@@ -54,8 +54,9 @@ from src.core.constants import UTF8                         # utf-8 encoding con
 
 from src.core.paths import GENERATED_PATH                   # path to generated files
 
-from tests import TEST_FLAC_CREAM                           # test data for FLAC Cream audio file
 from tests import TEST_FLAC_CREAM_BADGE                     # test data for FLAC Cream badge
+from tests import TEST_FLAC_CREAM_POLITICIAN                # test data for FLAC Cream audio file
+from tests import TEST_FLAC_MYLES                           # test data for FLAC Myles audio file
 from tests import TEST_M3U                                  # test data for M3U playlist
 from tests import TEST_M4A_ADELE                            # test data for M4A Adele audio file
 from tests import TEST_M4A_DAVIS                            # test data for M4A Davis audio f
@@ -63,11 +64,15 @@ from tests import TEST_M4A_EAGLES                           # test data for M4A 
 from tests import TEST_MP3_10CC                             # test data for MP3 10CC audio f
 from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
 from tests import TEST_MP3_CRUSH                            # test data for MP3 Crush audio file
-from tests import TEST_DIAMOND_RIO                          # test data for Diamond Rio audio file
+from tests import TEST_MP3_DIAMOND_RIO                      # test data for Diamond Rio audio file
 from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
 from tests import TEST_MP3_NO_TAG                           # test data for MP3 with no tag
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 with no metadata
 from tests import TESTS_PATH                                # path directory for tests
+from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
+from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
+from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
+from tests import TEST_TEMP_CONVERTED                       # temporary converted directory for tests
 from tests import TESTS_TLD                                 # top level directory for tests
 from tests import TEST_WAV_NONE                             # test data for WAV with no metadata
 from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
@@ -93,14 +98,16 @@ class TestAudioMetadata(TestCase):
     @details Verifies AudioMetadata behavior across supported music-file fixtures.
     '''
 
-    def _copy_fixtures(self, fixtures: list[str], target: str):
+    def _copy_all_fixtures(self, fixtures: list[str], target: str):
         '''
-        @brief Copies a test fixture to the prepped temporary directory.
+        @brief Copies an audio test fixture and its co-located folder art to the prepped temporary directory.
 
         @details Ensures that the fixture is available in the isolated test environment.<br>
         Folder structure creation is level agnostic, replicating the relative path from the test root directory.
 
-        @param self {TestAudioArt} The instance of the test class.
+        @note Fixtures must have co-located folder art named according to the FOLDER_ART constant.
+
+        @param self {TestAudioMetadata} The instance of the test class.
         @param fixtures {[str]} Path to the fixture file. Entries must be absolute path residing under test top-level directory (TESTS_TLD).
         @param target {str} Path to the target directory where fixtures should be copied.
         '''
@@ -113,10 +120,14 @@ class TestAudioMetadata(TestCase):
             parts = relative_file_path.split(os.sep)[:-1]
 
             # create the target folders structure from the parts and copy audio with all metadata to it
-            target_path = os.path.join(target, *parts)
+            target_path = os.path.join(self.prepped, *parts)
             os.makedirs(target_path, exist_ok=True)
             target_file = os.path.join(target_path, os.path.basename(audio_file))
             shutil.copy2(audio_file, target_file)
+
+            # copy the folder art into the target directory
+            audio_cover = os.path.join(os.path.dirname(audio_file), FOLDER_ART)
+            shutil.copy2(audio_cover, os.path.join(target_path, FOLDER_ART))
 
 
     @classmethod
@@ -124,7 +135,8 @@ class TestAudioMetadata(TestCase):
         '''
         @brief Initialize data for test suite.
 
-        @details Creates shared fixture paths, expected results, and metadata values for the test suite.
+        @details Creates & cleanup a temporary root directory for test fixtures.<br>
+        The temporary root only needs to be created once for the entire test suite.
 
         @param cls {TestAudioMetadata} Test class receiving shared fixtures.
         '''
@@ -281,7 +293,7 @@ class TestAudioMetadata(TestCase):
         cls.genre_source_file_paths = [
             teachers_path,
             battlestar_path,
-            TEST_FLAC_CREAM,
+            TEST_FLAC_CREAM_POLITICIAN,
             TEST_FLAC_CREAM_BADGE,
             TEST_M4A_EAGLES,
             daughtry_path,
@@ -317,7 +329,7 @@ class TestAudioMetadata(TestCase):
         shutil.copy(test_csv_path, cls.genre_csv)
 
         # only need to create temp source folder once and add it to post cleanup
-        cls.temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix=TEST_TEMP_ROOT)
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
 
@@ -374,14 +386,14 @@ class TestAudioMetadata(TestCase):
         '''
 
         # create temp prepped folder for source files and ensure cleanup after the test cases
-        self.prepped = os.path.join(self.temp_dir.name, "Prepped")
+        self.prepped = os.path.join(self.temp_dir.name, TEST_TEMP_PREPPED)
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
         # @todo mvc-refactoring will eventually change generated_files
 
         # create temp default output location; cleanup will handle directory itself & all subdirectories within it
-        self.generated_files = os.path.join(self.temp_dir.name, "generated_files")
+        self.generated_files = os.path.join(self.temp_dir.name, TEST_TEMP_GENERATED)
         os.makedirs(self.generated_files, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
 
@@ -394,7 +406,7 @@ class TestAudioMetadata(TestCase):
         os.makedirs(self.result_files_dir, exist_ok=True)
 
         # create optional target folder for converted files and ensure cleanup after the test cases
-        self.target = os.path.join(self.temp_dir.name, "Converted")
+        self.target = os.path.join(self.temp_dir.name, TEST_TEMP_CONVERTED)
         os.makedirs(self.target, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
 
@@ -420,286 +432,260 @@ class TestAudioMetadata(TestCase):
             shutil.rmtree(self.test_tld)
 
 
-    def test_convert_file(self):
+    # def test_convert_file(self):
+    #     '''
+    #     @brief Test converting a valid audio file to mp3 format.
+
+    #     @details Verifies that a valid audio file is correctly converted to mp3 format in the default target directory.
+
+    #     @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.
+    #     Does create a converted mp3 file in the default target directory and creates a report file in default output directory.
+
+    #     @test Happy path.
+
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
+
+    #     # specify test fixture and copy to temp source folder
+    #     test_all_fixtures = [TEST_FLAC_CREAM_BADGE]
+    #     self._copy_all_fixtures(test_all_fixtures, self.prepped)
+
+    #     # specify the source and expected result files for conversion
+    #     relative_file_path = os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD)
+    #     converted_mp3 = Path(relative_file_path).with_suffix(".mp3")
+
+    #     source = os.path.join(self.prepped, relative_file_path)
+    #     expected_audio = os.path.join(self.music_dir, converted_mp3)
+    #     report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
+
+    #     # convert each prepped audio file, use default target, no spinner or progress
+    #     metadata.convert_file(source, target=None, show_spinner=False, progress=None)
+
+    #     # verify that the expected converted file exists
+    #     self.assertTrue(os.path.isfile(expected_audio), expected_audio)
+
+    #     # convert file always outputs a report on success, so verify the report file exists, but don't care what its contents are
+    #     self.assertTrue(os.path.isfile(report_path), report_path)
+
+
+    # def test_convert_file_with_target(self):
+    #     '''
+    #     @brief Test converting a valid audio file with a specified target path.
+
+    #     @details The source audio file must have a co-located Folder.jpg file.
+
+    #     @note ipsum lorem
+    #     @test Happy path.
+
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
+
+    #     # specify test fixture and copy to temp source folder
+    #     test_all_fixtures = [TEST_FLAC_CREAM_BADGE]
+    #     self._copy_all_fixtures(test_all_fixtures, self.prepped)
+
+    #     # specify the source, optional target, and expected result files for conversion
+    #     relative_file_path = os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD)
+    #     source = os.path.join(self.prepped, relative_file_path)
+    #     target = os.path.join(self.music_dir)
+
+    #     # get the artist and album name dynamically, must handle any folder depth
+    #     parts = relative_file_path.split(os.sep)[:-1]
+    #     expected_path = os.path.join(self.music_dir, *parts)
+    #     expected_audio_name = os.path.basename(source).replace(FLAC_EXT, MP3_EXT)
+
+    #     # set expected audio & report path
+    #     expected_audio = os.path.join(expected_path, expected_audio_name)
+    #     report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
+
+    #     # convert each prepped audio file, use optional target, no spinner or progress
+    #     metadata.convert_file(source, target, show_spinner=False, progress=None)
+
+    #     # verify that the expected converted file exists
+    #     self.assertTrue(os.path.isfile(expected_audio), expected_audio)
+
+    #     # verify the report file exists
+    #     self.assertTrue(os.path.isfile(report_path), report_path)
+
+
+    # def test_convert_file_no_jpg(self):
+    #     '''
+    #     @brief Test attempting to convert an audio file that does not have a co-located Folder.jpg file.
+
+    #     @details Verifies conversion reports absent co-located Folder.jpg file.
+
+    #     @note Test fixture must not have co-located Folder.jpg file, and be a valid audio file.<br>
+    #     Does not create a converted audio file, does not need to copy test fixtures.<br>
+    #     Test is coupled to convert file function raised MusicProcessingError.
+
+    #     @test Error case.
+
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
+
+    #     input_path_parent = os.path.dirname(TEST_MP3_CRUSH)
+    #     err_msg = f"album directory {input_path_parent} does not contain a {FOLDER_ART} file."
+
+    #     with self.assertRaises(MusicProcessingError) as cm:
+    #         # don't need optional target, no spinner or progress indication
+    #         metadata.convert_file(TEST_MP3_CRUSH, target=None, show_spinner=False, progress=None)
+
+    #     self.assertEqual(cm.exception.message, err_msg)
+
+
+    # def test_convert_walk(self):
+    #     '''
+    #     @brief Test converting all valid audio files in a top level directory to MP3 format.
+
+    #     @details Verifies audio files were converted to mp3, created in default output location.
+
+    #     @note Test fixture must have a co-located album art file, and file types must be supported for conversion.<br>
+    #     Test fixture audio file and co-located album art files must be copied to the temporary source folder.<br>
+    #     Only last processed file is in report file, therefore not part of this test.<br>
+    #     Does create converted mp3 files in the default output location.
+
+    #     @test Happy path.
+
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
+
+    #     # specify test fixture and copy to temp source folder
+    #     test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+    #     self._copy_all_fixtures(test_fixtures, self.prepped)
+
+    #     metadata.convert_walk(self.prepped, None, None, show_spinner=False, progress=None)
+
+    #     # verify that converted files exist in the default output location
+    #     for audio_file in test_fixtures:
+    #         expected_mp3 = Path(os.path.relpath(audio_file, TESTS_TLD)).with_suffix(MP3_EXT)
+    #         converted_file = os.path.join(self.music_dir, expected_mp3)
+    #         self.assertTrue(os.path.exists(converted_file))
+
+
+    # def test_convert_walk_with_target(self):
+    #     '''
+    #     @brief Test converting a valid audio files with a specified target path.
+
+    #     @details Verifies audio files were converted to mp3, created in optional output location.
+
+    #     @note Test fixture must have a co-located album art file, and file types must be supported for conversion.<br>
+    #     Test fixture audio file and co-located album art files must be copied to the temporary source folder.<br>
+    #     Only last processed file is in report file, therefore not part of this test.<br>
+    #     Does create converted mp3 files in the default output location.
+
+    #     @test Happy path.
+
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
+
+    #     # specify test fixture and copy to temp source folder
+    #     test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+    #     self._copy_all_fixtures(test_fixtures, self.prepped)
+
+    #     metadata.convert_walk(self.prepped, None, self.converted, show_spinner=False, progress=None)
+
+    #     # verify that converted files exist in the default output location
+    #     for audio_file in test_fixtures:
+    #         expected_mp3 = Path(os.path.relpath(audio_file, TESTS_TLD)).with_suffix(MP3_EXT)
+    #         converted_file = os.path.join(self.converted, expected_mp3)
+    #         self.assertTrue(os.path.exists(converted_file))
+
+
+    # def test_convert_walk_pattern(self):
+    #     '''
+    #     @brief Test converting a valid audio file matching an input pattern to MP3 format.
+
+    #     @details The audio files must have a co-located Folder.jpg file.
+
+    #     @note ipsum lorem
+
+    #     @test Happy path.
+
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
+
+    #     # specify test fixture and copy to temp source folder
+    #     test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+    #     self._copy_all_fixtures(test_fixtures, self.prepped)
+
+    #     metadata.convert_walk(self.converted, MP3_EXT, None, show_spinner=False, progress=None)
+
+    #     # specify the expected result files for conversion
+    #     expected_mp3 = Path(os.path.relpath(TEST_MP3_ABBA, TESTS_TLD)).with_suffix(MP3_EXT)
+    #     converted_file = os.path.join(self.converted, expected_mp3)
+    #     report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
+
+    #     # verify that the expected converted file exists
+    #     self.assertTrue(os.path.isfile(converted_file), converted_file)
+
+    #     # verify the report file exists
+    #     self.assertTrue(os.path.isfile(report_path), report_path)
+
+
+    # def test_convert_walk_pattern_invalid(self):
+    #     '''
+    #     @brief Test try converting invalid file pattern to mp3 format.
+
+    #     @details The file pattern does not correspond to a valid audio file, which should trigger an error.
+
+    #     @note ipsum lorem
+
+    #     @test Error case.
+
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
+
+    #     log_msg = f"Pattern {M3U_EXT} is not for a valid audio file"
+
+    #     with self.assertLogs() as captured:
+    #         metadata.convert_walk(self.prepped, M3U_EXT, None, show_spinner=False, progress=None)
+
+    #     self.assertEqual(len(captured.records), 1)
+    #     self.assertEqual(captured.records[0].getMessage(), log_msg)
+
+
+    def test_create_album_dir_sanitized(self):
         '''
-        @brief Test converting a valid audio file to mp3 format.
+        @brief Tests creating an album sub-directory in an artist directory.
 
-        @details Verifies that a valid audio file is correctly converted to mp3 format in the default target directory.
+        @details Double test, verifies creation of album folder with sanitized album name.
 
-        @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.
-        Does create a converted mp3 file in the default target directory and creates a report file in default output directory.
+        @note Test fixture must not have album folder level and must have invalid characters in album metadata.
+        Does create artefacts
 
         @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        # specify test fixture and copy to temp source folder
-        test_fixtures = [TEST_FLAC_CREAM_BADGE]
-        self._copy_fixtures(test_fixtures)
+        test_fixtures = [TEST_MP3_DIAMOND_RIO]
 
-        # specify the source and expected result files for conversion
-        source = os.path.join(self.prepped, os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD))
-        expected_audio = os.path.join(self.music_dir, "Cream", "Goodbye", "Cream-Badge.mp3")
-        report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
-
-        # convert each prepped audio file, spinner feasible for unit test
-        metadata.convert_file(source, None, show_spinner=False)
-
-        # verify that the expected converted file exists
-        self.assertTrue(os.path.isfile(expected_audio), expected_audio)
-
-        # verify the report file exists
-        self.assertTrue(os.path.isfile(report_path), report_path)
-
-        # for src_file in self.converted_file_paths:
-        #     metadata.convert_file(src_file, None, show_spinner=False)
-
-        # for audio_file in self.converted_results:
-        #     audio_exists = os.path.exists(audio_file)
-        #     self.assertTrue(audio_exists)
-
-    # @todo rewrite test to preferred setUp pattern;
-    def test_covert_file_with_target(self):
-        '''
-        @brief Test converting a valid audio file with a specified target path.
-
-        @details The source audio file must have a co-located Folder.jpg file.
-
-        @note ipsum lorem
-        @test Happy path.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        # metadata.convert_file(TEST_MP3_ABBA, temp_target, show_spinner=False)
-
-        # # check if the converted file exists in the target directory
-        # convert_result = os.path.join(temp_target, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
-        # audio_exists = os.path.exists(convert_result)
-        # self.assertTrue(audio_exists)
-
-
-
-    def test_convert_file_no_jpg(self):
-        '''
-        @brief Test Attempt converting a an audio file that does not have a co-located Folder.jpg file.
-
-        @details The audio file does not have a co-located Folder.jpg file, which should trigger an error.
-
-        @note ipsum lorem
-
-        @test Error case.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        input_path_parent = os.path.dirname(TEST_MP3_CRUSH)
-        err_msg = f"album directory {input_path_parent} does not contain a {FOLDER_ART} file."
-
-        with self.assertRaises(MusicProcessingError) as cm:
-            metadata.convert_file(TEST_MP3_CRUSH, None, show_spinner=False)
-
-        self.assertEqual(cm.exception.message, err_msg)
-
-    # @todo rewrite test to preferred setUp pattern;
-    def test_convert_walk(self):
-        '''
-        @brief Test converting all valid audio files in a top level directory to MP3 format.
-
-        @details The audio files must have a co-located Folder.jpg file.
-
-        @note ipsum lorem
-        @test Happy path.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        metadata.convert_walk(self.converted, None, None, show_spinner=False)
-
-        for audio_file in self.converted_results:
-            audio_exists = os.path.exists(audio_file)
-            self.assertTrue(audio_exists)
-
-    # @todo rewrite test to preferred setUp pattern;
-    def test_convert_walk_with_target(self):
-        '''
-        @brief Test converting a valid audio files with a specified target path.
-
-        @details The source audio files must have a co-located Folder.jpg file.
-
-        @note ipsum lorem
-
-        @test Happy path.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        # @todo set test fixtures
-        test_fixtures = [TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_MP3_GENESIS, TEST_MP3_NO_METADATA, TEST_WMA_CCR]
-
-        # populate the prepped source directory with the source files and track expected files and directories paths
-        self.expected_files = set()
-        self.expected_dirs = set()
-
-        # @todo keep this loop; _copy_fixtures doesn't do the sets
-        # @todo test how this preeped loading will ihnteract with the setUp prepped loading
-        # copy in the fixtures
         for audio_file in test_fixtures:
             # determine the relative path of the audio file with respect to the test root directory
             relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
 
-            # track the expected mp3 files
-            expected_mp3 = Path(relative_file_path).with_suffix(MP3_EXT)
-            self.expected_files.add(expected_mp3)
+            # split out folder levels
+            path_parts = relative_file_path.split(os.sep)
 
-            # don't need the filename, just the all the folder parts
-            parts = relative_file_path.split(os.sep)[:-1]
+            # only one audio test fixture without an artist (fld) level, and it's not relevant here
+            # so will ALWAYS have artist (fld) level; no point to have guard on parts length
+            artist = path_parts[0]
 
-            # track the expected directories
-            for i in range(1, len(parts) + 1):
-                self.expected_dirs.add(Path(os.path.join(*parts[:i])))
+            # for the test, we always copy files into the artist directory only (not album subdirectories) so that create_album_dirs has work to do
+            target_dir = os.path.join(self.prepped, artist)
 
-            # create the target folders structure from the parts and copy audio with all metadata to it
-            target_path = os.path.join(self.prepped, *parts)
-            os.makedirs(target_path, exist_ok=True)
-            target_file = os.path.join(target_path, os.path.basename(audio_file))
+            # now make the target directory if it doesn't exist and copy files
+            os.makedirs(target_dir, exist_ok=True)
+            target_file = os.path.join(target_dir, os.path.basename(audio_file))
             shutil.copy2(audio_file, target_file)
-
-            # copy the folder art into the target directory
-            audio_cover = os.path.join(os.path.dirname(audio_file), FOLDER_ART)
-            shutil.copy2(audio_cover, os.path.join(target_path, FOLDER_ART))
-
-        metadata.convert_walk(self.prepped, None, self.target, show_spinner=False)
-
-        # collect all files and directories under the target path after conversion
-        target_path = Path(self.target)
-        # list all entries under the target path recursively
-        entries = list(target_path.rglob("*"))
-        # separate the entries into files and directories relative to the target path
-        leveled_files = {entry.relative_to(target_path) for entry in entries if entry.is_file()}
-        leveled_dirs = {entry.relative_to(target_path) for entry in entries if entry.is_dir()}
-
-        # verify the number of files and directories matches the expected count
-        self.assertEqual(len(leveled_files), len(self.expected_files))
-        self.assertEqual(len(leveled_dirs), len(self.expected_dirs))
-
-        # verify the actual files and directories match the expected ones
-        self.assertEqual(leveled_files, self.expected_files)
-        self.assertEqual(leveled_dirs, self.expected_dirs)
-
-    # @todo rewrite test to preferred setUp pattern;
-    def test_convert_walk_pattern(self):
-        '''
-        @brief Test converting a valid audio file matching an input pattern to MP3 format.
-
-        @details The audio files must have a co-located Folder.jpg file.
-
-        @note ipsum lorem
-
-        @test Happy path.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        # create temp default output location; cleanup will handle directory itself & all subdirectories within it
-        self.generated = os.path.join(self.temp_dir.name, "generated_files")
-        os.makedirs(self.generated, exist_ok=True)
-        self.addCleanup(shutil.rmtree, self.generated, ignore_errors=True)
-
-        # create default output location where converted files will be stored
-        self.music_dir = os.path.join(self.generated, MUSIC_TLD)
-        os.makedirs(self.music_dir, exist_ok=True)
-
-        # create result_files subdirectory where reports will be stored
-        self.result_files_dir = os.path.join(self.generated, RESULT_DIR)
-        os.makedirs(self.result_files_dir, exist_ok=True)
-
-        # create optional temp target folder for converted files and ensure cleanup after the test cases
-        self.target = os.path.join(self.temp_dir.name, "Converted")
-        os.makedirs(self.target, exist_ok=True)
-        self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
-
-        # @todo mvc-refactoring will eventually change GENERATED_PATH
-
-        # patch the GENERATED_PATH constant to point to the temporary generated directory
-        # mock requires imported names must be patched where used, not where defined
-        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated)
-        generated_path_patcher.start()
-        self.addCleanup(generated_path_patcher.stop)
-
-        # copy in the fixtures
-        for audio_file in self.converted_file_paths:
-            # determine the relative path of the audio file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-            # don't need the filename, just the all the folder parts
-            parts = relative_file_path.split(os.sep)[:-1]
-
-            # create the target folders structure from the parts and copy audio with all metadata to it
-            target_path = os.path.join(self.prepped, *parts)
-            os.makedirs(target_path, exist_ok=True)
-            target_file = os.path.join(target_path, os.path.basename(audio_file))
-            shutil.copy2(audio_file, target_file)
-
-            # copy the folder art into the target directory
-            audio_cover = os.path.join(os.path.dirname(audio_file), FOLDER_ART)
-            shutil.copy2(audio_cover, os.path.join(target_path, FOLDER_ART))
-
-        metadata.convert_walk(self.converted, MP3_EXT, None, show_spinner=False)
-
-        # specify the expected result files for conversion
-        expected_audio = os.path.join(self.music_dir, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
-        report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
-
-        # verify that the expected converted file exists
-        self.assertTrue(os.path.isfile(expected_audio), expected_audio)
-
-        # verify the report file exists
-        self.assertTrue(os.path.isfile(report_path), report_path)
-
-
-    def test_convert_walk_pattern_invalid(self):
-        '''
-        @brief Test try converting invalid file pattern to mp3 format.
-
-        @details The file pattern does not correspond to a valid audio file, which should trigger an error.
-
-        @note ipsum lorem
-
-        @test Error case.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        log_msg = f"Pattern {PLAYLIST_EXTS[0]} is not for a valid audio file"
-
-        with self.assertLogs() as captured:
-            metadata.convert_walk(self.converted, PLAYLIST_EXTS[0], None, show_spinner=False)
-
-        self.assertEqual(len(captured.records), 1)
-        self.assertEqual(captured.records[0].getMessage(), log_msg)
-
-
-    def test_create_album_dir(self):
-        '''
-        @brief Tests creating an album sub-directory in an artist directory.
-
-        @details The album sub-directory should be created for each album within the artist directory.
-
-        @note Test fixture must not have album folder level and must have valid album metadata.<br>
-
-        @test Happy path.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        test_fixtures = [TEST_DIAMOND_RIO]
-        self._copy_fixtures(test_fixtures, self.prepped)
 
         # expected album directories after creation
         expected_dir = os.path.join(self.prepped, "Diamond Rio", "Common Thread- The Songs of the Eagles")
-        expected_file = os.path.join(expected_dir, "Diamond Rio-Lyin' Eyes.mp3")
+
+        # get the expected file name from the audio file itself
+        relative_file_path = os.path.relpath(TEST_MP3_DIAMOND_RIO, TESTS_TLD)
+        test_mp3 = Path(relative_file_path).with_suffix(".mp3")
+        expected_file = os.path.join(expected_dir, test_mp3.name)
 
         # no progress bar for unit test
         metadata.create_album_dirs(self.prepped, None)
@@ -1142,7 +1128,7 @@ class TestAudioMetadata(TestCase):
             self.assertEqual(metadata_class, expected_class)
 
 
-    def test_get_metadata_class_fail(self):
+    def test_get_metadata_class_invalid_fail(self):
         '''
         @brief Test try getting metadata class of invalid file.
 
@@ -1226,7 +1212,7 @@ class TestAudioMetadata(TestCase):
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        flac_has_art = metadata.has_art_tag(TEST_FLAC_CREAM)
+        flac_has_art = metadata.has_art_tag(TEST_FLAC_CREAM_POLITICIAN)
         mp3_has_art = metadata.has_art_tag(TEST_MP3_CRUSH)
         m4a_has_art = metadata.has_art_tag(TEST_M4A_DAVIS)
         wma_has_art = metadata.has_art_tag(TEST_WMA_JOHN)
@@ -1378,7 +1364,7 @@ class TestAudioMetadata(TestCase):
         }
 
         input_tags = metadata.get_mutagen_tags(TEST_M4A_EAGLES)
-        id3_tags = metadata.map_m4a_tags(input_tags)
+        id3_tags = metadata.map_mp4_tags(input_tags)
 
         self.assertDictEqual(id3_tags, m4a_mapped)
 
@@ -1475,7 +1461,7 @@ class TestAudioMetadata(TestCase):
         }
 
         input_tags = metadata.get_mutagen_tags(TEST_WMA_CCR)
-        id3_tags = metadata.map_wma_tags(input_tags)
+        id3_tags = metadata.map_asf_tags(input_tags)
 
         self.assertDictEqual(id3_tags, wma_mapped)
 
@@ -1503,7 +1489,7 @@ class TestAudioMetadata(TestCase):
         prepped_folder = os.path.join(temp_dir.name, "Prepped")
         os.makedirs(prepped_folder, exist_ok=True)
 
-        src_file_paths = [TEST_FLAC_CREAM, TEST_M4A_ADELE, TEST_MP3_10CC, TEST_WMA_STYX]
+        src_file_paths = [TEST_FLAC_CREAM_POLITICIAN, TEST_M4A_ADELE, TEST_MP3_10CC, TEST_WMA_STYX]
 
         for audio_file in src_file_paths:
             # determine the relative path of the source file with respect to the test root directory

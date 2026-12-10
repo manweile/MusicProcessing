@@ -43,6 +43,32 @@ TESTS_TLD = os.path.join(TESTS_PATH, MUSIC_TLD)
 # @details Provides an input playlist fixture for audio playlist tests.
 TEST_M3U = os.path.join(TESTS_TLD, "test.m3u")
 
+## @var TEST_TEMP_ROOT
+# @brief Temporary root directory for tests.
+# @details Provides a shared temporary directory for test modules to use.
+TEST_TEMP_ROOT = "MusicProcessing--"
+
+## @var TEST_TEMP_PREPPED
+# @brief Temporary prepped directory for tests.
+# @details Provides a shared temporary directory for prepped source files in test modules.
+TEST_TEMP_PREPPED = "Prepped"
+
+# @todo mvc-refactoring will eventually remove generated_files
+## @var TEST_TEMP_GENERATED
+# @brief Temporary generated directory for tests.
+# @details Provides a shared temporary directory for generated output files in test modules.
+TEST_TEMP_GENERATED = "generated_files"
+
+## @var TEST_TEMP_CONVERTED
+# @brief Temporary converted directory for tests.
+# @details Provides a shared temporary directory for converted output files in test modules.
+TEST_TEMP_CONVERTED = "Converted"
+
+## @var TEST_TEMP_LEVELED
+# @brief Temporary leveled directory for tests.
+# @details Provides a shared temporary directory for leveled output files in test modules.
+TEST_TEMP_LEVELED = "Leveled"
+
 ## @var TEST_M4A_ADELE
 # @brief Path to m4a audio file for tests.
 # @details Use this when needing a m4a audio file for audio art tests.
@@ -87,10 +113,10 @@ TEST_M4A_EAGLES_TITLE = "Desperado"
 # @details Use this when needing a FLAC file with embedded album art for audio art tests.
 TEST_FLAC_MYLES = os.path.join(TESTS_TLD, "Alannah Myles", "A-Lan-Nah", "Alannah Myles-Do You Really Wanna Know Me.flac")
 
-## @var TEST_FLAC_CREAM
+## @var TEST_FLAC_CREAM_POLITICIAN
 # @brief Path to FLAC file for tests.
 # @details Use this when needing a FLAC file with embedded album art for audio art tests.
-TEST_FLAC_CREAM = os.path.join(TESTS_TLD, "Cream", "Goodbye", "02. Politician.flac")
+TEST_FLAC_CREAM_POLITICIAN = os.path.join(TESTS_TLD, "Cream", "Goodbye", "02. Politician.flac")
 
 ## @var TEST_FLAC_CREAM_BADGE
 # @brief Path to Cream-Badge FLAC file for audio metadata tests.
@@ -148,15 +174,15 @@ TEST_MP3_COLLINS = os.path.join(TESTS_TLD, "Albert Collins", "Best Of The Blues,
 # @details This mp3 has a video stream and an ID3 APIC album art tag.
 TEST_MP3_CRUSH = os.path.join(TESTS_TLD, "Crush", "Here", "Crush-Live.mp3")
 
-## @var TEST_DIAMOND_RIO
+## @var TEST_MP3_DIAMOND_RIO
 # @brief Path to Diamond Rio MP3 file for audio utility tests.
 # @details Use this when needing an MP3 with no headroom for clip-check tests.
-TEST_DIAMOND_RIO = os.path.join(TESTS_TLD, "Diamond Rio", "Diamond Rio-Lyin' Eyes.mp3")
+TEST_MP3_DIAMOND_RIO = os.path.join(TESTS_TLD, "Diamond Rio", "Diamond Rio-Lyin' Eyes.mp3")
 
-## @var TEST_LENNOX
+## @var TEST_MP3_LENNOX
 # @brief Path to Annie Lennox MP3 file for audio utility tests.
 # @details Use this when needing an MP3 already at target peak for clip-check tests.
-TEST_LENNOX = os.path.join(TESTS_TLD, "The Lord of the Rings", "The Return of the King", "Annie Lennox - Into the West.mp3")
+TEST_MP3_LENNOX = os.path.join(TESTS_TLD, "The Lord of the Rings", "The Return of the King", "Annie Lennox - Into the West.mp3")
 
 ## @var TEST_MP3_GENESIS
 # @brief Path to mp3 audio file for tests.
@@ -174,10 +200,10 @@ TEST_MP3_NO_METADATA = os.path.join(TESTS_TLD, "NoMetadata", "Here", "No_tag_Cru
 # @details Use this when needing a mp3 audio file with no metadata for audio metadata tests.
 TEST_MP3_NO_TAG = os.path.join(TESTS_TLD, "Crush", "Here", "No_tag_Crush-Live.mp3")
 
-## @var TEST_MP3_SMEAGOL
+## @var TEST_MP3_SHORE
 # @brief Path to mp3 audio file for tests.
 # @details Use this when needing a mp3 audio file for audio normalization tests.
-TEST_MP3_SMEAGOL = os.path.join(TESTS_TLD, "The Lord of the Rings", "The Two Towers", "Howard Shore-The Taming Of Smeagol.mp3")
+TEST_MP3_SHORE = os.path.join(TESTS_TLD, "The Lord of the Rings", "The Two Towers", "Howard Shore-The Taming Of Smeagol.mp3")
 
 ## @var TEST_MP3_X
 # @brief Path to mp3 audio file for tests.
@@ -188,7 +214,7 @@ TEST_MP3_X = os.path.join(TESTS_TLD, "X Ambassadors", "VHS", "X Ambassadors-Rene
 # @brief Path to wav audio file for tests.
 # @details Use this when needing a nonextant wav audio file for audio metadata tests.
 # @details Use this when needing a nonextant wav audio file for subprocess utilities tests.
-TEST_WAV_NONE = os.path.join(TESTS_TLD, "nonextant.wav")
+TEST_WAV_NONE = os.path.join(TESTS_TLD, "No Artist", "No Album", "No Artist-No file.wav")
 
 ## @var TEST_WMA_CCR
 # @brief Path to wma audio file for tests.
@@ -229,15 +255,12 @@ TEST_WMA_STYX = os.path.join(TESTS_TLD, "Styx", "Greatest Hits", "Lorelei-Styx.w
 # @brief Exposes test fixtures for importing by test modules.
 # @details In modules needing the constant, add `from tests import <CONSTANT_NAME>`.
 __all__ = [
-    "TEST_DIAMOND_RIO",
-    "TEST_FLAC_MYLES",
-    "TEST_FLAC_CREAM",
     "TEST_FLAC_CREAM_ALBUM_ARTIST",
     "TEST_FLAC_CREAM_BADGE",
     "TEST_FLAC_CREAM_INVALID_TITLE",
+    "TEST_FLAC_CREAM_POLITICIAN",
     "TEST_FLAC_CREAM_TITLE",
-    "TEST_LENNOX",
-    "TEST_M3U",
+    "TEST_FLAC_MYLES",
     "TEST_M4A_ADELE",
     "TEST_M4A_DAVIS",
     "TEST_M4A_DAVIS_ALBUM_ARTIST",
@@ -251,18 +274,26 @@ __all__ = [
     "TEST_MP3_ABBA",
     "TEST_MP3_COLLINS",
     "TEST_MP3_CRUSH",
+    "TEST_MP3_DIAMOND_RIO",
     "TEST_MP3_GENESIS",
+    "TEST_MP3_LENNOX",
     "TEST_MP3_NO_METADATA",
     "TEST_MP3_NO_TAG",
-    "TEST_MP3_SMEAGOL",
+    "TEST_MP3_SHORE",
     "TEST_MP3_X",
-    "TESTS_PATH",
-    "TESTS_TLD",
     "TEST_WAV_NONE",
     "TEST_WMA_CCR",
     "TEST_WMA_HOLIDAY",
     "TEST_WMA_JOHN",
     "TEST_WMA_JOHN_ALBUM_ARTIST",
     "TEST_WMA_JOHN_TITLE",
-    "TEST_WMA_STYX"
+    "TEST_WMA_STYX",
+    "TEST_M3U",
+    "TESTS_PATH",
+    "TESTS_TLD",
+    "TEST_TEMP_ROOT",
+    "TEST_TEMP_PREPPED",
+    "TEST_TEMP_GENERATED",
+    "TEST_TEMP_CONVERTED",
+    "TEST_TEMP_LEVELED"
 ]

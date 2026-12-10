@@ -44,7 +44,7 @@ from src.core.paths import GENERATED_PATH                   # for generated outp
 from tests import TEST_M3U                                  # for invalid audio input tests
 from tests import TEST_MP3_ABBA                             # for dynamic normalization tests
 from tests import TEST_MP3_CRUSH                            # for linear normalization tests
-from tests import TEST_MP3_SMEAGOL                          # for RMS normalization tests
+from tests import TEST_MP3_SHORE                            # for RMS normalization tests
 from tests import TEST_MP3_X                                # for max-volume tests
 from tests import TESTS_PATH                                # for normalized test-fixture paths
 from tests import TESTS_TLD                                 # test music directory
@@ -95,7 +95,7 @@ class TestAudioNormalization(TestCase):
         cls.norm_path = os.path.join(GENERATED_PATH, MUSIC_TLD)
 
         # audio source files for walk tests; MUST have artist (fld) level in their directory structure; album (sld) is optional
-        cls.src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SMEAGOL]
+        cls.src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
 
         #  for ebu normalization walk top level directory test
         cls.normalized_results = []
@@ -165,7 +165,7 @@ class TestAudioNormalization(TestCase):
         rms_clipping_path = os.path.join(cls.norm_path, "Crush", "Here", "Crush-Live.mp3")
         cls.rms_clipping_res = f"clips by 11.00 dB in {rms_clipping_path}"
 
-        cls.rms_src = TEST_MP3_SMEAGOL
+        cls.rms_src = TEST_MP3_SHORE
         cls.rms_res = os.path.join(cls.norm_path, "The Lord of the Rings", "The Two Towers", "Howard Shore-The Taming Of Smeagol.mp3")
 
         cls.sample_rate_src = TEST_MP3_ABBA

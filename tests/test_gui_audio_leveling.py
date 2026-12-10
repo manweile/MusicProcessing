@@ -37,7 +37,7 @@ from src.core.constants import RESULT_DIR                   # for result text di
 
 from tests import TEST_MP3_ABBA                             # for dynamic normalization tests
 from tests import TEST_MP3_CRUSH                            # for linear normalization tests
-from tests import TEST_MP3_SMEAGOL                          # for RMS leveling test input
+from tests import TEST_MP3_SHORE                            # for RMS leveling test input
 from tests import TESTS_TLD                                 # for audio utility fixture paths
 
 # Local Module Classes
@@ -150,7 +150,7 @@ class TestGuiAudioLeveling(TestCase):
 
         # test fixtures, must be MP3 files, set must include a variety of MP3 files for clip check tests
         # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
-        cls.converted_src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SMEAGOL]
+        cls.converted_src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
 
 
     def setUp(self):

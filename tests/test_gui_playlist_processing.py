@@ -30,7 +30,7 @@ from tests.support import get_method_names                  # for direct test-su
 from tests.support import get_wx_app                        # for shared wx application instance
 
 # Local Module Constants
-from tests import TEST_FLAC_CREAM                           # test data for Cream FLAC audio file
+from tests import TEST_FLAC_CREAM_POLITICIAN                # test data for Cream FLAC audio file
 from tests import TEST_M4A_DAVIS                            # test data for M4A Joshua Davis audio file
 from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
 from tests import TEST_MP3_10CC                             # test data for MP3 10cc audio file

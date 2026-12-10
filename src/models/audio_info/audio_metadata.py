@@ -612,7 +612,8 @@ class AudioMetadata():
 
         @param self {AudioMetadata} The instance of the class.
         @param file_path {str} The full path to audio file.
-        @return tags {object} Tag object holding audio file tags, or None when the file has no tags.
+
+        @retval tags {object} Tag object holding audio file tags, or None when the file has no tags.
 
         @exception ValueError A function or operation received an argument of correct type but inappropriate value.
         @exception Exception A common baseclass exception to handle unforeseen errors.
@@ -640,7 +641,7 @@ class AudioMetadata():
 
         @note This function *infers* the metadata encoding format by returning the Mutagen library *class* type.<br>
         This approach is far less code than explicitly checking the file's internal structure.<br>
-        This approach may not fully represent all metadata blocks present in the file.<br>
+        This approach may not fully represent all metadata blocks present in the file.
 
         @param self {AudioMetadata} The instance of the class.
         @param file_path {str} The full path to audio file.
@@ -722,7 +723,7 @@ class AudioMetadata():
         '''
         @brief Loads any valid Mutagen audio file type.
 
-        @details Expects a valid filepath to an acceptable audio file.<br>
+        @details Expects a valid filepath to an acceptable audio file.
 
         @param self {AudioMetadata} The instance of the class.
         @param file_path {str} The full file path for audio file.
@@ -753,6 +754,62 @@ class AudioMetadata():
             raise e_error
         else:
             return audio_file
+
+
+    def map_asf_tags(self, input_tags: ASFTags) -> dict:
+        '''
+        @brief Converts wma (ASF) metadata to preferred ID3v2.3 metadata
+
+        @details Converts subset of tags (the ones that Window will display) from wma to id3.
+
+        @note WMA time-related tags are expected to be in the format "YYYY-MM-DD HH:MM:SS" or some partial form (YYYY-MM-DD HH, YYYY, etc.).<br>
+        Only the year will be extracted and used.<br>
+        Preferred tag is 'WM/Year'.<br>
+        Alternative tag is 'WM/OriginalReleaseYear'.<br>
+        Only unique dates will be considered when updating the ID3 tags.
+
+        @param self {AudioMetadata} The instance of the class.
+        @param input_tags {ASFTags} The wma tags source.
+        @return tags {dict} The tags converted from wma tags.
+
+        @exception Exception A common baseclass exception to handle unforeseen errors.
+        '''
+
+        try:
+            id3_tags = {}
+            date_values = set()
+
+            for metadata_field, wma_value in WMA_KEYS.items():
+                wma_tag = input_tags.get(wma_value)
+
+                if wma_tag:
+                    mp3_key = MP3_KEYS[metadata_field]
+                    metadata_value = input_tags[wma_value][0].value
+
+                    # need to get all possible date years into set, but not add to output dict just yet
+                    if isinstance(metadata_value, str) and (wma_value in WMA_TIME_KEYS):
+                        # just in case string is "YYYY-MM-DD", and if its "YYYY" only, no harm, no foul
+                        date_value = metadata_value[0:4]
+                        date_values.add(date_value)
+                        continue
+
+                    # most tags are strings except for track num, which is int
+                    if isinstance(metadata_value, int):
+                        tag_value = metadata_value
+
+                    #  rest of the ASF/WMA metadata I care about is string
+                    if isinstance(metadata_value, str):
+                        tag_value = metadata_value
+
+                    id3_tags[mp3_key] = tag_value
+
+            id3_tags = self.__update_id3(date_values, id3_tags)
+
+        except Exception as e_error:
+            logger.exception(f"Exception {type(e_error).__name__} converting wma tags to id3 tags", stack_info=True)
+            raise e_error
+        else:
+            return id3_tags
 
 
     def map_flac_tags(self, input_tags: VCFLACDict) -> dict:
@@ -804,7 +861,64 @@ class AudioMetadata():
             return id3_tags
 
 
-    def map_m4a_tags(self, input_tags: MP4Tags) -> dict:
+    def map_mp3_tags(self, input_tags: ID3) -> dict:
+        '''
+        @brief Converts mp3 metadata to preferred ID3v2.3 metadata
+
+        @details Converts subset of tags (the ones that Window will display) from mp3 to id3.
+
+        @note ID3 tags are the most problematic due to number of tags used to convey date/year information.<br>
+        All of them will be in ID3TimeStamp format, which is a restricted restricted form of the ISO 8601 standard;<br>
+        time stamps take the form of: YYYY-MM-DD HH:MM:SS or some partial form (YYYY-MM-DD HH, YYYY, etc.).<br>
+        Whatever the form, just the year will be extracted.<br>
+        The preferred tag is 'TYER', alternative tags are 'TORY', 'TDRC', 'TDOR' or 'TXXX=originalyear'.<br>
+        Only unique dates will be considered when updating the ID3 tags.<br>
+        <br>
+        The set of MP3 metadata keys considered for conversion includes those that are relevant for Windows display and date handling.<br>
+        This set is backwards compatible with older MP3 metadata conventions.<br>
+        Therefore, ID3v1 tags are mapped properly.
+
+        @param self {AudioMetadata} The instance of the class.
+        @param input_tags {ID3} The mp3 tags source.
+        @return id3_tags {dict} The tags converted from mp3 tags.
+
+        @exception Exception A common baseclass exception to handle unforeseen errors.
+        '''
+
+        try:
+            id3_tags = {}
+            date_values = set()
+
+            for metadata_field, mp3_value in MP3_KEYS.items():
+                mp3_tag = input_tags.get(mp3_value)
+
+                if mp3_tag:
+                    mp3_key = MP3_KEYS[metadata_field]
+                    metadata_value = input_tags[mp3_value].text[0]
+
+                    # need to get all possible date years into set, but not add to output dict just yet
+                    if isinstance(metadata_value, ID3TimeStamp) and (mp3_value in MP3_TIME_KEYS):
+                        # just in case string is "YYYY-MM-DD", and if its "YYYY" only, no harm, no foul
+                        date_value = metadata_value.text[0:4]
+                        date_values.add(date_value)
+                        continue
+
+                    # ID3v2.3 tag metadata values are strings
+                    if isinstance(metadata_value, str):
+                        tag_value = metadata_value
+
+                    id3_tags[mp3_key] = tag_value
+
+            id3_tags = self.__update_id3(date_values, id3_tags)
+
+        except Exception as e_error:
+            logger.exception(f"Exception {type(e_error).__name__} converting mp3 tags to id3 tags", stack_info=True)
+            raise e_error
+        else:
+            return id3_tags
+
+
+    def map_mp4_tags(self, input_tags: MP4Tags) -> dict:
         '''
         @brief Converts m4a (MP4) metadata to preferred ID3v2.3 metadata
 
@@ -881,120 +995,7 @@ class AudioMetadata():
             return id3_tags
 
 
-    def map_mp3_tags(self, input_tags: ID3) -> dict:
-        '''
-        @brief Converts mp3 metadata to preferred ID3v2.3 metadata
-
-        @details Converts subset of tags (the ones that Window will display) from mp3 to id3.
-
-        @note ID3 tags are the most problematic due to number of tags used to convey date/year information.<br>
-        All of them will be in ID3TimeStamp format, which is a restricted restricted form of the ISO 8601 standard;<br>
-        time stamps take the form of: YYYY-MM-DD HH:MM:SS or some partial form (YYYY-MM-DD HH, YYYY, etc.).<br>
-        Whatever the form, just the year will be extracted.<br>
-        The preferred tag is 'TYER', alternative tags are 'TORY', 'TDRC', 'TDOR' or 'TXXX=originalyear'.<br>
-        Only unique dates will be considered when updating the ID3 tags.<br>
-        <br>
-        The set of MP3 metadata keys considered for conversion includes those that are relevant for Windows display and date handling.<br>
-        This set is backwards compatible with older MP3 metadata conventions.<br>
-        Therefore, ID3v1 tags are mapped properly.
-
-        @param self {AudioMetadata} The instance of the class.
-        @param input_tags {ID3} The mp3 tags source.
-        @return id3_tags {dict} The tags converted from mp3 tags.
-
-        @exception Exception A common baseclass exception to handle unforeseen errors.
-        '''
-
-        try:
-            id3_tags = {}
-            date_values = set()
-
-            for metadata_field, mp3_value in MP3_KEYS.items():
-                mp3_tag = input_tags.get(mp3_value)
-
-                if mp3_tag:
-                    mp3_key = MP3_KEYS[metadata_field]
-                    metadata_value = input_tags[mp3_value].text[0]
-
-                    # need to get all possible date years into set, but not add to output dict just yet
-                    if isinstance(metadata_value, ID3TimeStamp) and (mp3_value in MP3_TIME_KEYS):
-                        # just in case string is "YYYY-MM-DD", and if its "YYYY" only, no harm, no foul
-                        date_value = metadata_value.text[0:4]
-                        date_values.add(date_value)
-                        continue
-
-                    # ID3v2.3 tag metadata values are strings
-                    if isinstance(metadata_value, str):
-                        tag_value = metadata_value
-
-                    id3_tags[mp3_key] = tag_value
-
-            id3_tags = self.__update_id3(date_values, id3_tags)
-
-        except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} converting mp3 tags to id3 tags", stack_info=True)
-            raise e_error
-        else:
-            return id3_tags
-
-
-    def map_wma_tags(self, input_tags: ASFTags) -> dict:
-        '''
-        @brief Converts wma (ASF) metadata to preferred ID3v2.3 metadata
-
-        @details Converts subset of tags (the ones that Window will display) from wma to id3.
-
-        @note WMA time-related tags are expected to be in the format "YYYY-MM-DD HH:MM:SS" or some partial form (YYYY-MM-DD HH, YYYY, etc.).<br>
-        Only the year will be extracted and used.<br>
-        Preferred tag is 'WM/Year'.<br>
-        Alternative tag is 'WM/OriginalReleaseYear'.<br>
-        Only unique dates will be considered when updating the ID3 tags.
-
-        @param self {AudioMetadata} The instance of the class.
-        @param input_tags {ASFTags} The wma tags source.
-        @return tags {dict} The tags converted from wma tags.
-
-        @exception Exception A common baseclass exception to handle unforeseen errors.
-        '''
-
-        try:
-            id3_tags = {}
-            date_values = set()
-
-            for metadata_field, wma_value in WMA_KEYS.items():
-                wma_tag = input_tags.get(wma_value)
-
-                if wma_tag:
-                    mp3_key = MP3_KEYS[metadata_field]
-                    metadata_value = input_tags[wma_value][0].value
-
-                    # need to get all possible date years into set, but not add to output dict just yet
-                    if isinstance(metadata_value, str) and (wma_value in WMA_TIME_KEYS):
-                        # just in case string is "YYYY-MM-DD", and if its "YYYY" only, no harm, no foul
-                        date_value = metadata_value[0:4]
-                        date_values.add(date_value)
-                        continue
-
-                    # most tags are strings except for track num, which is int
-                    if isinstance(metadata_value, int):
-                        tag_value = metadata_value
-
-                    #  rest of the ASF/WMA metadata I care about is string
-                    if isinstance(metadata_value, str):
-                        tag_value = metadata_value
-
-                    id3_tags[mp3_key] = tag_value
-
-            id3_tags = self.__update_id3(date_values, id3_tags)
-
-        except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} converting wma tags to id3 tags", stack_info=True)
-            raise e_error
-        else:
-            return id3_tags
-
-
-    def convert_file(self, file_path: str = None, target: str = None, show_spinner: bool = True, progress: ProgressReporter | None = None):
+    def convert_file(self, file_path: str, target: str = None, show_spinner: bool = True, progress: ProgressReporter | None = None):
         '''
         @brief Converts an acceptable audio file to mp3 audio file, using ffmpeg directly.
 
@@ -1063,23 +1064,14 @@ class AudioMetadata():
             data.append(f"Beginning conversion on {input_path_stem} from {input_format} to {export_format}")
             data.append(f"Source directory path: {input_path_parent}")
 
+            # determine the metadata class and input tags for the audio file so they can be mapped correctly for export
             metadata_class = self.get_metadata_class(file_path)
-
-            if metadata_class is None:
-                logger.error(f"MetadataTypeError with file: {os.path.basename(file_path)} returned None", exc_info=True)
-                raise MetadataTypeError(f"MetadataTypeError with file: {os.path.basename(file_path)} returned None")
-
             input_tags = self.get_mutagen_tags(file_path)
 
-            if input_tags:
-                if metadata_class == FLAC_TYPE:
-                    tags = self.map_flac_tags(input_tags)
-                elif metadata_class == MP3_TYPE:
-                    tags = self.map_mp3_tags(input_tags)
-                elif metadata_class == MP4_TYPE:
-                    tags = self.map_m4a_tags(input_tags)
-                elif metadata_class == ASF_TYPE:
-                    tags = self.map_wma_tags(input_tags)
+            if input_tags and metadata_class in AUDIO_FILES:
+                mapper_method_name = f"map_{metadata_class.lower()}_tags"
+                mapper = getattr(self, mapper_method_name)
+                tags = mapper(input_tags)
             else:
                 tags = None
 
@@ -1507,9 +1499,7 @@ class AudioMetadata():
 
                 # since we skip tld items that are files, now we need to check tld items that are directories
                 artist_content = os.listdir(tld_item_path)
-                # want to know if we have any empty artist directories so we can deal with them later
                 if os.path.isdir(tld_item_path) and not artist_content:
-                    logger.info(f"{tld_item_path} is an empty artist directory")
                     if progress is not None:
                         progress.advance(1)
                     continue
@@ -1589,6 +1579,89 @@ class AudioMetadata():
                 progress.finish()
 
 
+    # def rename_album_directories(self, start_path: str):
+    #     r'''
+    #     @brief Renames second level (sld) album directories in first level (fld) artist directories.
+
+    #     @details Renames the album sub directory for the artist from album metadata.<br>
+    #     Calling functions MUST verify valid start path.
+
+    #     @note Using the Windows invalid character set because it is more restrictive (therefore OS universal).<br>
+    #     The characters `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|` will be replaced by `-`.<br>
+    #     Refer to https://pathvalidate.readthedocs.io/en/latest/pages/reference/function.html#pathvalidate.sanitize_filename<br>
+
+    #     @param self {AudioMetadata} The instance of the class.
+    #     @param start_path {str} The top-level directory containing artist folders.<br>
+    #     The start path must be a valid top-level directory containing artist folders, and only a tld.
+
+    #     @exception ValidationError Raised when the start path is invalid or does not meet the required criteria.
+    #     @exception Exception A common baseclass exception to handle unforeseen errors.
+    #     '''
+
+    #     try:
+    #         for artist_name in os.listdir(start_path):
+    #             artist_path = os.path.join(start_path, artist_name)
+
+    #             if not os.path.isdir(artist_path):
+    #                 continue
+
+    #             for album_dir_name in os.listdir(artist_path):
+    #                 album_path = os.path.join(artist_path, album_dir_name)
+
+    #                 if not os.path.isdir(album_path):
+    #                     continue
+
+    #                 value_album = None
+    #                 for song_file in os.listdir(album_path):
+    #                     song_path = os.path.join(album_path, song_file)
+    #                     _, file_ext = os.path.splitext(song_file)
+
+    #                     if not os.path.isfile(song_path) or file_ext.lower() not in AUDIO_EXTS:
+    #                         continue
+
+    #                     file_media_tags = self.get_ffprobe_tags(song_path)
+    #                     if not file_media_tags:
+    #                         continue
+
+    #                     for key, value in file_media_tags.items():
+    #                         if key.lower() == "album" and value:
+    #                             value_album = value
+    #                             break
+
+    #                     if value_album:
+    #                         break
+
+    #                 # @todo maybe write to a report for missing album metadata
+    #                 if not value_album:
+    #                     logger.info(f"{album_path} is missing album metadata")
+    #                     continue
+
+    #                 album = str(value_album).replace("/", "-")
+    #                 sanitized_album_name = pathvalidate.sanitize_filepath(
+    #                     album, replacement_text="-", platform="Windows", validate_after_sanitize=True)
+
+    #                 if album_dir_name == sanitized_album_name:
+    #                     continue
+
+    #                 destination_path = os.path.join(artist_path, sanitized_album_name)
+    #                 original_destination_path = destination_path
+    #                 counter = 1
+    #                 while os.path.exists(destination_path):
+    #                     destination_path = f"{original_destination_path} ({counter})"
+    #                     counter += 1
+
+    #                 # @todo write to a report for renamed album directories
+    #                 os.rename(album_path, destination_path)
+    #                 logger.info(f"Renamed {album_path} to {destination_path}")
+
+    #     except ValidationError as v_error:
+    #         logger.exception(f"ValidationError sanitizing album metadata {album}", stack_info=True)
+    #         raise v_error
+    #     except Exception as e_error:
+    #         logger.exception(f"Exception {type(e_error).__name__} renaming album directories for {start_path}", stack_info=True)
+    #         raise e_error
+
+
     def rename_album_directories(self, start_path: str):
         r'''
         @brief Renames second level (sld) album directories in first level (fld) artist directories.
@@ -1602,72 +1675,89 @@ class AudioMetadata():
 
         @param self {AudioMetadata} The instance of the class.
         @param start_path {str} The top-level directory containing artist folders.<br>
-        The start path must be a valid top-level directory containing artist folders, and only a tld.
+        The start path must be a valid top-level directory containing fld and sld folders with song files, and only a tld.
 
         @exception ValidationError Raised when the start path is invalid or does not meet the required criteria.
         @exception Exception A common baseclass exception to handle unforeseen errors.
         '''
 
         try:
-            for artist_name in os.listdir(start_path):
-                artist_path = os.path.join(start_path, artist_name)
+            # keep track of processed albums to avoid reprocessing and prevent name collisions
+            processed_albums = set()
 
-                if not os.path.isdir(artist_path):
+            # glob */*/* ignores any files that are not in proper tld/fld/sld order
+            # ie an playlist file (which must always be in tld only) is ignored
+            # so is an audio file in a artist folder instead of being in an album folder
+            tld_path = Path(start_path)
+            for song_path in tld_path.glob("*/*/*"):
+                if not os.path.isfile(song_path):
                     continue
 
-                for album_dir_name in os.listdir(artist_path):
-                    album_path = os.path.join(artist_path, album_dir_name)
+                _, file_ext = os.path.splitext(song_path)
+                if file_ext.lower() not in AUDIO_EXTS:
+                    continue
 
-                    if not os.path.isdir(album_path):
-                        continue
+                # glob */*/* guarantees we have tld/fld/sld/file parts
+                parts = str(song_path).split(os.sep)
+                artist_folder = parts[-3]
+                album_folder = parts[-2]
+                artist_path = os.path.join(start_path, artist_folder)
+                album_path = os.path.join(start_path, artist_folder, album_folder)
 
-                    value_album = None
-                    for song_file in os.listdir(album_path):
-                        song_path = os.path.join(album_path, song_file)
-                        _, file_ext = os.path.splitext(song_file)
+                # skip if artist & album combination has already been processed
+                album_key = (artist_path, album_folder)
+                if album_key in processed_albums:
+                    continue
+                else:
+                    processed_albums.add(album_key)
 
-                        if not os.path.isfile(song_path) or file_ext.lower() not in AUDIO_EXTS:
-                            continue
+                # get agnostic media tags for the song file
+                file_media_tags = self.get_ffprobe_tags(song_path)
+                if not file_media_tags:
+                    # @todo write to a report file instead?
+                    logger.warning(f"{song_path} is missing metadata")
+                    continue
 
-                        file_media_tags = self.get_ffprobe_tags(song_path)
-                        if not file_media_tags:
-                            continue
+                # try to find album value, accounting for ffprobe returns uppercase on flac files only
+                if "ALBUM" in file_media_tags and file_media_tags["ALBUM"]:
+                    value_album = file_media_tags["ALBUM"]
+                elif "album" in file_media_tags and file_media_tags["album"]:
+                    value_album = file_media_tags["album"]
+                else:
+                    # @todo write to a report file instead?
+                    logger.warning(f"{song_path} is missing album metadata")
+                    continue
 
-                        for key, value in file_media_tags.items():
-                            if key.lower() == "album" and value:
-                                value_album = value
-                                break
+                album = str(value_album).replace("/", "-")
+                sanitized_album_name = pathvalidate.sanitize_filepath(
+                    album, replacement_text="-", platform="Windows", validate_after_sanitize=True)
 
-                        if value_album:
-                            break
+                if album_folder == sanitized_album_name:
+                    processed_albums.add(album_key)
+                    continue
 
-                    if not value_album:
-                        logger.info(f"{album_path} is missing album metadata")
-                        continue
+                # append a counter when we have a naming collision on an existing album folder that wasn't created by this process run
+                destination_path = os.path.join(artist_path, sanitized_album_name)
+                original_destination_path = destination_path
+                counter = 1
+                while os.path.exists(destination_path):
+                    destination_path = f"{original_destination_path} ({counter})"
+                    counter += 1
 
-                    album = str(value_album).replace("/", "-")
-                    sanitized_album_name = pathvalidate.sanitize_filepath(
-                        album, replacement_text="-", platform="Windows", validate_after_sanitize=True)
+                os.rename(album_path, destination_path)
+                logger.info(f"Renamed {album_path} to {destination_path}")
+                processed_albums.add(album_key)
 
-                    if album_dir_name == sanitized_album_name:
-                        continue
-
-                    destination_path = os.path.join(artist_path, sanitized_album_name)
-                    original_destination_path = destination_path
-                    counter = 1
-                    while os.path.exists(destination_path):
-                        destination_path = f"{original_destination_path} ({counter})"
-                        counter += 1
-
-                    os.rename(album_path, destination_path)
-                    logger.info(f"Renamed {album_path} to {destination_path}")
-
+        except OSError as os_error:
+            logger.exception(f"OSError renaming {album_path} to {destination_path}", stack_info=True)
+            raise os_error
         except ValidationError as v_error:
             logger.exception(f"ValidationError sanitizing album metadata {album}", stack_info=True)
             raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} renaming album directories for {start_path}", stack_info=True)
             raise e_error
+
 
 
     def update_genres(self, start_path: str, csv_path: str):

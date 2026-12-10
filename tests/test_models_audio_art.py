@@ -43,6 +43,8 @@ from tests import TEST_MP3_COLLINS                          # for MP3 album-art 
 from tests import TEST_MP3_CRUSH                            # for MP3 album-art extraction tests
 from tests import TEST_MP3_NO_TAG                           # for absent album-art tests
 from tests import TEST_WMA_JOHN                             # for WMA stream album-art tests
+from tests import TEST_TEMP_ROOT                            # for temporary root directory for isolated test fixtures
+from tests import TEST_TEMPT_PREPPED                        # for temporary prepped directory for isolated test fixtures
 from tests import TESTS_TLD                                 # for test music fixture paths
 
 # Local Module Classes
@@ -98,7 +100,7 @@ class TestAudioArt(TestCase):
         @param cls {type[TestAudioArt]} Test class receiving shared fixtures.
         '''
 
-        cls.temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix=TEST_TEMP_ROOT)
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
 
@@ -115,7 +117,7 @@ class TestAudioArt(TestCase):
         @param self {TestGuiArtProcessing} Test instance receiving the setup environment.
         '''
 
-        self.prepped = os.path.join(self.temp_dir.name, "Prepped")
+        self.prepped = os.path.join(self.temp_dir.name, TEST_TEMPT_PREPPED)
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
@@ -183,7 +185,7 @@ class TestAudioArt(TestCase):
 
         @note Test fixture must be one of either a non-audio file or an unsupported audio file type.<br>
         Does not create or modify any album art files, does not need to copy test fixture.<br>
-        Test is coupled to extraction function log output for verification.<br>
+        Test is coupled to extraction function log output for verification.
 
         @test Error case.
 
@@ -421,7 +423,7 @@ class TestAudioArt(TestCase):
         self.assertEqual(len(captured.records), 1)
         self.assertEqual(captured.records[0].getMessage(), log_msg)
 
-
+    # @todo rewrite test to preferred setUp pattern;
     def test_set_album_art(self):
         '''
         @brief Test setting album-art files in an audio directory.

@@ -30,10 +30,10 @@ from src.core.constants import RESULT_EXT                   # for result text ex
 
 from src.core.paths import GENERATED_PATH                   # for generated output paths
 
-from tests import TEST_DIAMOND_RIO                          # for no-headroom clip-check input
-from tests import TEST_LENNOX                                # for at-target-peak clip-check input
+from tests import TEST_MP3_DIAMOND_RIO                      # for no-headroom clip-check input
+from tests import TEST_MP3_LENNOX                           # for at-target-peak clip-check input
 from tests import TEST_MP3_10CC                             # for EBU dynamic leveling test input
-from tests import TEST_MP3_SMEAGOL                          # for RMS leveling test input
+from tests import TEST_MP3_SHORE                            # for RMS leveling test input
 from tests import TESTS_PATH                                # for test fixture directories
 from tests import TESTS_TLD                                 # for audio utility fixture paths
 
@@ -66,7 +66,7 @@ class TestAudioUtilities(TestCase):
         '''
 
         cls.converted = os.path.join(TESTS_PATH, "ConvertedClipCheckMusic")
-        cls.clip_check_source_paths = [TEST_MP3_10CC, TEST_DIAMOND_RIO, TEST_LENNOX, TEST_MP3_SMEAGOL]
+        cls.clip_check_source_paths = [TEST_MP3_10CC, TEST_MP3_DIAMOND_RIO, TEST_MP3_LENNOX, TEST_MP3_SHORE]
 
         if os.path.exists(cls.converted):
             shutil.rmtree(cls.converted)
