@@ -277,7 +277,7 @@ class TestModelsNameManagement(TestCase):
 
         @test Happy path
 
-        @param self {TestGuiNameManagement} The instance of the test class.
+        @param self {TestModelNameManagement} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
