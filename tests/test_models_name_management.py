@@ -39,6 +39,7 @@ from tests import TEST_M4A_EAGLES                           # test data for M4A 
 from tests import TEST_MP3_10CC                             # test data for MP3 10cc audio file
 from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
 from tests import TEST_MP3_COLLINS                          # test data for MP3 Collins audio file
+from tests import TEST_MP3_DAUGHTRY                         # test data for MP3 Daughtry audio file
 from tests import TEST_MP3_DIAMOND_RIO                      # test data for Diamond Rio audio file
 from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 file without metadata
@@ -282,14 +283,14 @@ class TestModelsNameManagement(TestCase):
         '''
 
         # specify test fixture and copy to temp source folder
-        test_fixtures = [TEST_FLAC_CREAM_POLITICIAN, TEST_MP3_COLLINS]
+        test_fixtures = [TEST_FLAC_CREAM_POLITICIAN, TEST_MP3_DAUGHTRY]
         self._copy_fixtures(test_fixtures, self.prepped)
 
         # rename the album directories based on metadata
         metadata.rename_album_directories(self.prepped)
 
         # confirm the expected album paths exist
-        expected_albums = {"Cream": "The Best of Cream", "Albert Collins": "Best Of The Blues Vol. 1"}
+        expected_albums = {"Cream": "The Best of Cream", "Daughtry": "Leave This Town (Bonus Track Version)"}
         for audio_file in test_fixtures:
             relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
             artist = relative_file_path.split(os.sep)[0]

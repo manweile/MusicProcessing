@@ -8,7 +8,12 @@
 @details Exposes shared fixture paths and metadata constants for project test modules.
 
 @note The audio file path constants are coupled to the exact folder & file names of the test fixtures.<br>
-Changes to the fixtures require updates to the path constants to maintain test integrity.
+Changes to the fixtures require updates to the path constants to maintain test integrity.<br>
+<br>
+Song constants are named per this format: <TEST_<EXT>_<ARTIST>[_<SONG>].<br>
+<EXT> is the audio file extension.<br>
+<ARTIST> is the artist name, use single unique name.<br>
+<SONG> is optional, used when there are multiple songs in final folder, use single unique name.
 
 @version 1.0.0
 @date 2024-06-05
@@ -20,13 +25,14 @@ Changes to the fixtures require updates to the path constants to maintain test i
 import os                                                   # for operating-system path operations
 
 # Local Module Methods
+# @todo is this even needed here?
 from src.core.logging_config import bootstrap_logging       # for test logging startup
 
 # Local Module Constants
 from src.core.constants import MUSIC_TLD                    # for the test music top level directory
 
-# Configure package logging before test modules import application modules
-bootstrap_logging()
+# @todo is this even needed here?
+bootstrap_logging()                                         # Configure package logging before test modules import application modules
 
 ## @var TESTS_PATH
 # @brief Test-fixture directory path.
@@ -69,92 +75,101 @@ TEST_TEMP_CONVERTED = "Converted"
 # @details Provides a shared temporary directory for leveled output files in test modules.
 TEST_TEMP_LEVELED = "Leveled"
 
-## @var TEST_M4A_ADELE
-# @brief Path to m4a audio file for tests.
-# @details Use this when needing a m4a audio file for audio art tests.
-# @details This m4a has a MP4 covr album art tag.
-TEST_M4A_ADELE = os.path.join(TESTS_TLD, "Adele", "Skyfall", "01.m4a")
-
-## @var TEST_M4A_DAVIS
-# @brief Path to m4a audio file for tests.
-# @details Use this when needing a m4a audio file for audio art tests.
-# @details Use this when needing a valid audio file for directory processing tests.
-# @details This m4a has a MP4 covr album art tag.
-TEST_M4A_DAVIS = os.path.join(TESTS_TLD, "Joshua Davis", "The Voice Performance", "Joshua Davis-The Workingman's Hymn.m4a")
-
-## @var TEST_M4A_DAVIS_ALBUM_ARTIST
-# @brief Album artist metadata in the Joshua Davis M4A fixture.
-# @details Provides the expected album artist for metadata assertions.
-TEST_M4A_DAVIS_ALBUM_ARTIST = "Joshua Davis"
-
-## @var TEST_M4A_DAVIS_TITLE
-# @brief Title metadata in the Joshua Davis M4A fixture.
-# @details Provides the expected title for metadata assertions.
-TEST_M4A_DAVIS_TITLE = "The Workingman’s Hymn"
-
-## @var TEST_M4A_EAGLES
-# @brief Path to m4a audio file for tests.
-# @details Use this when needing a m4a audio file for audio metadata tests.
-# @details This mp3 has a co-located Folder.jpg file.
-TEST_M4A_EAGLES = os.path.join(TESTS_TLD, "The Eagles", "Desperado", "The Eagles-Desperado.m4a")
-
-## @var TEST_M4A_EAGLES_ALBUM_ARTIST
-# @brief Album artist metadata in the Eagles M4A fixture.
-# @details Provides the expected album artist for metadata assertions.
-TEST_M4A_EAGLES_ALBUM_ARTIST = "The Eagles"
-
-## @var TEST_M4A_EAGLES_TITLE
-# @brief Title metadata in the Eagles M4A fixture.
-# @details Provides the expected title for metadata assertions.
-TEST_M4A_EAGLES_TITLE = "Desperado"
-
 ## @var TEST_FLAC_MYLES
 # @brief Path to Alannah Myles FLAC file for tests.
 # @details Use this when needing a FLAC file with embedded album art for audio art tests.
 TEST_FLAC_MYLES = os.path.join(TESTS_TLD, "Alannah Myles", "A-Lan-Nah", "Alannah Myles-Do You Really Wanna Know Me.flac")
 
 ## @var TEST_FLAC_CREAM_POLITICIAN
-# @brief Path to FLAC file for tests.
+# @brief Path to Cream Politician FLAC file for tests.
 # @details Use this when needing a FLAC file with embedded album art for audio art tests.
 TEST_FLAC_CREAM_POLITICIAN = os.path.join(TESTS_TLD, "Cream", "Goodbye", "02. Politician.flac")
 
 ## @var TEST_FLAC_CREAM_BADGE
-# @brief Path to Cream-Badge FLAC file for audio metadata tests.
+# @brief Path to Cream Badge FLAC file for audio metadata tests.
 # @details This FLAC has a co-located Folder.jpg file.
 TEST_FLAC_CREAM_BADGE = os.path.join(TESTS_TLD, "Cream", "Goodbye", "Cream-Badge.flac")
 
+# @todo check if actually used, rewrite code so not needed and remove
 ## @var TEST_FLAC_CREAM_ALBUM_ARTIST
 # @brief Album artist metadata in the Cream FLAC fixture.
 # @details Provides the expected album artist for metadata assertions.
 TEST_FLAC_CREAM_ALBUM_ARTIST = "Cream"
 
+# @todo check if actually used, rewrite code so not needed and remove
 ## @var TEST_FLAC_CREAM_TITLE
 # @brief Title metadata in the Cream FLAC fixture.
 # @details Provides the expected title for metadata assertions.
 TEST_FLAC_CREAM_TITLE = "Politician (Live)"
 
+# @todo check if actually used, rewrite code so not needed and remove
 ## @var TEST_FLAC_CREAM_INVALID_TITLE
 # @brief Title metadata containing a Windows-invalid filename character.
 # @details Provides an invalid filename value for directory-name sanitization tests.
 TEST_FLAC_CREAM_INVALID_TITLE = "Politician (Live?)"
 
+## @var TEST_M4A_ADELE
+# @brief Path to Adele M4A audio file for tests.
+# @details Use this when needing a m4a audio file for audio art tests.
+# @details This m4a has a MP4 covr album art tag.
+TEST_M4A_ADELE = os.path.join(TESTS_TLD, "Adele", "Skyfall", "01.m4a")
+
+## @var TEST_M4A_DAVIS
+# @brief Path to Joshua Davis M4A audio file for tests.
+# @details Use this when needing a m4a audio file for audio art tests.
+# @details Use this when needing a valid audio file for directory processing tests.
+# @details This m4a has a MP4 covr album art tag.
+TEST_M4A_DAVIS = os.path.join(TESTS_TLD, "Joshua Davis", "The Voice Performance", "Joshua Davis-The Workingman's Hymn.m4a")
+
+# @todo check if actually used, rewrite code so not needed and remove
+## @var TEST_M4A_DAVIS_ALBUM_ARTIST
+# @brief Album artist metadata in the Joshua Davis M4A fixture.
+# @details Provides the expected album artist for metadata assertions.
+TEST_M4A_DAVIS_ALBUM_ARTIST = "Joshua Davis"
+
+# @todo check if actually used, rewrite code so not needed and remove
+## @var TEST_M4A_DAVIS_TITLE
+# @brief Title metadata in the Joshua Davis M4A fixture.
+# @details Provides the expected title for metadata assertions.
+TEST_M4A_DAVIS_TITLE = "The Workingman’s Hymn"
+
+## @var TEST_M4A_EAGLES
+# @brief Path to The Eagles M4A audio file for tests.
+# @details Use this when needing a m4a audio file for audio metadata tests.
+# @details This mp3 has a co-located Folder.jpg file.
+TEST_M4A_EAGLES = os.path.join(TESTS_TLD, "The Eagles", "Desperado", "The Eagles-Desperado.m4a")
+
+# @todo check if actually used, rewrite code so not needed and remove
+## @var TEST_M4A_EAGLES_ALBUM_ARTIST
+# @brief Album artist metadata in the Eagles M4A fixture.
+# @details Provides the expected album artist for metadata assertions.
+TEST_M4A_EAGLES_ALBUM_ARTIST = "The Eagles"
+
+# @todo check if actually used, rewrite code so not needed and remove
+## @var TEST_M4A_EAGLES_TITLE
+# @brief Title metadata in the Eagles M4A fixture.
+# @details Provides the expected title for metadata assertions.
+TEST_M4A_EAGLES_TITLE = "Desperado"
+
 ## @var TEST_MP3_10CC
-# @brief Path to mp3 audio file for tests.
+# @brief Path to 10cc MP3 audio file for tests.
 # @details Use this when needing a mp3 audio file for audio metadata tests.
 TEST_MP3_10CC = os.path.join(TESTS_TLD, "10cc", "10cc", "04 - Donna.mp3")
 
+# @todo check if actually used, rewrite code so not needed and remove
 ## @var TEST_MP3_10CC_ALBUM_ARTIST
 # @brief Album artist metadata in the 10cc MP3 fixture.
 # @details Provides the expected album artist for metadata assertions.
 TEST_MP3_10CC_ALBUM_ARTIST = "10cc"
 
+# @todo check if actually used, rewrite code so not needed and remove
 ## @var TEST_MP3_10CC_TITLE
 # @brief Title metadata in the 10cc MP3 fixture.
 # @details Provides the expected title for metadata assertions.
 TEST_MP3_10CC_TITLE = "Donna"
 
 ## @var TEST_MP3_ABBA
-# @brief Path to mp3 audio file for tests.
+# @brief Path to Abba MP3 audio file for tests.
 # @details Use this when needing a mp3 audio file for audio art tests.
 # @details Use this when needing a mp3 audio file for audio metadata tests.
 # @details Use this when needing a mp3 audio file for audio normalization tests.
@@ -162,17 +177,22 @@ TEST_MP3_10CC_TITLE = "Donna"
 TEST_MP3_ABBA = os.path.join(TESTS_TLD, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
 
 ## @var TEST_MP3_COLLINS
-# @brief Path to mp3 audio file for tests.
+# @brief Path to Collins MP3 audio file for tests.
 # @details Use this when needing a mp3 audio file for audio art tests.
 TEST_MP3_COLLINS = os.path.join(TESTS_TLD, "Albert Collins", "Best Of The Blues, Vol. 1", "Albert Collins - Trash Talkin'.mp3")
 
 ## @var TEST_MP3_CRUSH
-# @brief Path to mp3 audio file for tests.
+# @brief Path to Crush MP3 audio file for tests.
 # @details Use this when needing a mp3 audio file for audio art tests.
 # @details Use this when needing a mp3 audio file for audio metadata tests.
 # @details Use this when needing a mp3 audio file for audio normalization tests.
 # @details This mp3 has a video stream and an ID3 APIC album art tag.
 TEST_MP3_CRUSH = os.path.join(TESTS_TLD, "Crush", "Here", "Crush-Live.mp3")
+
+## @var TEST_MP3_DAUGHTRY
+# @brief Path to Daughtry MP3 file for tests.
+# @details Use this when needing an MP3 for audio art tests.
+TEST_MP3_DAUGHTRY = os.path.join(TESTS_TLD, "Daughtry", "Leave This Town", "Daughtry-No Surprise.mp3")
 
 ## @var TEST_MP3_DIAMOND_RIO
 # @brief Path to Diamond Rio MP3 file for audio utility tests.
@@ -184,6 +204,7 @@ TEST_MP3_DIAMOND_RIO = os.path.join(TESTS_TLD, "Diamond Rio", "Diamond Rio-Lyin'
 # @details Use this when needing an MP3 already at target peak for clip-check tests.
 TEST_MP3_LENNOX = os.path.join(TESTS_TLD, "The Lord of the Rings", "The Return of the King", "Annie Lennox - Into the West.mp3")
 
+# @todo change the apostrophe and verify check will work
 ## @var TEST_MP3_GENESIS
 # @brief Path to mp3 audio file for tests.
 # @details Use this when needing a mp3 audio file for audio metadata tests.
@@ -234,11 +255,13 @@ TEST_WMA_HOLIDAY = os.path.join(TESTS_TLD, "Billie Holiday", "Georgia On My Mind
 # @details This wma has a video stream and a WM/Picture album art tag.
 TEST_WMA_JOHN = os.path.join(TESTS_TLD, "Elton John", "Goodbye Yellow Brick Road", "Elton John-Saturday Night's Alright for Fighting.wma")
 
+# @todo check if actually used, rewrite code so not needed and remove
 ## @var TEST_WMA_JOHN_ALBUM_ARTIST
 # @brief Album artist metadata in the Elton John WMA fixture.
 # @details Provides the expected album artist for metadata assertions.
 TEST_WMA_JOHN_ALBUM_ARTIST = "Elton John"
 
+# @todo check if actually used, rewrite code so not needed and remove
 ## @var TEST_WMA_JOHN_TITLE
 # @brief Title metadata in the Elton John WMA fixture.
 # @details Provides the expected title for metadata assertions.
@@ -249,7 +272,6 @@ TEST_WMA_JOHN_TITLE = "Saturday Night’s Alright (for Fighting)"
 # @details Use this when needing a wma audio file for audio art tests.
 # @details This wma has a video stream and a WM/Picture album art tag.
 TEST_WMA_STYX = os.path.join(TESTS_TLD, "Styx", "Greatest Hits", "Lorelei-Styx.wma")
-
 
 ## @var __all__
 # @brief Exposes test fixtures for importing by test modules.
@@ -274,6 +296,7 @@ __all__ = [
     "TEST_MP3_ABBA",
     "TEST_MP3_COLLINS",
     "TEST_MP3_CRUSH",
+    "TEST_MP3_DAUGHTRY",
     "TEST_MP3_DIAMOND_RIO",
     "TEST_MP3_GENESIS",
     "TEST_MP3_LENNOX",

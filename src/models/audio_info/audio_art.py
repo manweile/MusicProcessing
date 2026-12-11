@@ -499,6 +499,7 @@ class AudioArt():
         '''
 
         try:
+            # @todo glob possibility here?
             for dir_path, dir_names, file_names in os.walk(input_path):
                 # the tld Music does contain files, but not audio files w/jpg's
                 if dir_path == input_path:
