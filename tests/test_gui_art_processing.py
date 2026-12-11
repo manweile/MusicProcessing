@@ -19,6 +19,7 @@ import shutil                                               # for high-level fil
 import tempfile                                             # for creating temporary directories
 import time                                                 # for time-related functions
 import unittest                                             # for direct test-suite execution
+from pathlib import Path                                    # for test-fixture path manipulation
 from unittest import TestCase                               # for creating test cases
 from unittest.mock import patch                             # for mocking objects in tests
 
@@ -33,30 +34,33 @@ from tests.support import get_wx_app                        # for shared wx appl
 from src.core.constants import ALBUM_ART                    # for album art directory
 from src.core.constants import FOLDER_ART                   # for album-art fixture filenames
 from src.core.constants import MP3_EXT                      # for MP3 file-pattern extraction tests
+from src.core.constants import MUSIC_TLD                    # top level directory for music files
+from src.core.constants import RESULT_DIR                   # directory for storing test results
+from src.core.constants import RESULT_EXT                   # file extension for result files
 
 from src.core.paths import RESOURCES_PATH                   # path to static resource files
 
 from tests import TEST_FLAC_MYLES                           # for FLAC album-art extraction tests
 from tests import TEST_M4A_DAVIS                            # for M4A album-art extraction tests
+from tests import TEST_MP3_ABBA                             # for MP3 album-art extraction tests
 from tests import TEST_MP3_COLLINS                          # for MP3 album-art extraction tests
 from tests import TEST_MP3_CRUSH                            # for MP3 album-art extraction tests
 from tests import TEST_WMA_JOHN                             # for WMA stream album-art tests
+from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
+from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
+from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
+from tests import TEST_TEMP_CONVERTED                       # temporary converted directory for tests
 from tests import TESTS_TLD                                 # for test music fixture paths
 
 # Local Module Classes
 from src.gui.wx_app import MainFrame                        # for the main GUI frame class
 
-from src.models.audio_info.audio_art import AudioArt        # for handling audio artwork
-# for handling audio metadata
-from src.models.audio_info.audio_metadata import AudioMetadata
-# for handling audio playlists
-from src.models.audio_info.audio_playlist import AudioPlaylist
-# for audio utility functions
-from src.models.audio_info.audio_utilities import AudioUtilities
-# for audio normalization
-from src.models.audio_normalize.audio_normalization import AudioNormalization
-# for directory processing
-from src.models.dir_processing.directory_processing import DirectoryProcessing
+from src.models.audio_info import AudioArt                  # for handling audio artwork
+from src.models.audio_info import AudioMetadata             # for handling audio metadata
+from src.models.audio_info import AudioPlaylist             # for handling audio playlists
+from src.models.audio_info import AudioUtilities            # for audio utility functions
+from src.models.audio_normalize import AudioNormalization   # for audio normalization
+from src.models.dir_processing import DirectoryProcessing   # for directory processing
 
 ## @var art
 # @brief AudioArt instance under test.
@@ -174,7 +178,7 @@ class TestGuiArtProcessing(TestCase):
         cls.app = get_wx_app()
 
         # only need to create temp source folder once and add it to post cleanup
-        cls.temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix=TEST_TEMP_ROOT)
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
 
@@ -182,14 +186,50 @@ class TestGuiArtProcessing(TestCase):
         '''
         @brief Sets up the test environment for each test method.
 
-        @details Creates temporary directories for prepped and generated files, patches the GENERATED_PATH, and initializes the MainFrame instance.
+        @details Creates & cleanups temporary top level directories for test fixtures and outputs.<br>
+        Individual test cases will use temporary top level directories to isolate their artifacts.<br>
+
+        @note Not all test cases actually need all of the temporary top level directories.<br>
+        It's just easier to do it for all test cases, the execution hit for test cases not requiring is minimal.
 
         @param self {TestGuiArtProcessing} Test instance receiving the setup environment.
         '''
 
-        self.prepped = os.path.join(self.temp_dir.name, "Prepped")
+        # create temp prepped folder for source files and ensure cleanup after the test cases
+        self.prepped = os.path.join(self.temp_dir.name, TEST_TEMP_PREPPED)
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
+
+        # @todo mvc-refactoring will eventually change generated_files
+
+        # create temp default output location; cleanup will handle directory itself & all subdirectories within it
+        self.generated_files = os.path.join(self.temp_dir.name, TEST_TEMP_GENERATED)
+        os.makedirs(self.generated_files, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
+
+        # create default output music location where converted audio will be stored
+        self.music = os.path.join(self.generated_files, MUSIC_TLD)
+        os.makedirs(self.music, exist_ok=True)
+
+        # create default output result location where reports will be stored
+        self.result_files_dir = os.path.join(self.generated_files, RESULT_DIR)
+        os.makedirs(self.result_files_dir, exist_ok=True)
+
+        # create optional target folder for converted files and ensure cleanup after the test cases
+        self.converted = os.path.join(self.temp_dir.name, TEST_TEMP_CONVERTED)
+        os.makedirs(self.converted, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.converted, ignore_errors=True)
+
+        # @todo mvc-refactoring will eventually change GENERATED_PATH
+
+        # patch the GENERATED_PATH constant to point to the temporary generated directory
+        # mock requires imported names must be patched where used, not where defined
+        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated_files)
+        generated_path_patcher.start()
+        self.addCleanup(generated_path_patcher.stop)
+
+        # get the function names for reporting purposes
+        self.extract_album_art_name = art.extract_album_art.__name__
 
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(
@@ -222,7 +262,7 @@ class TestGuiArtProcessing(TestCase):
         @param self {TestGuiArtProcessing} The instance of the test class.
         '''
 
-        test_fixtures = [TEST_MP3_CRUSH]
+        test_fixtures = [TEST_WMA_JOHN]
         self._copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control and extract button for album-art extraction
@@ -233,18 +273,59 @@ class TestGuiArtProcessing(TestCase):
         self.assertIsNotNone(extract_button)
 
         # set the source audio file for extraction and the expected album-art path
-        source = os.path.join(self.prepped, os.path.relpath(TEST_MP3_CRUSH, TESTS_TLD))
-        expected_art = os.path.join(os.path.dirname(source), FOLDER_ART)
+        relative_file_path = os.path.relpath(TEST_WMA_JOHN, TESTS_TLD)
+        source = os.path.join(self.prepped, relative_file_path)
+
+        expected_path = os.path.dirname(source)
+        expected_art = os.path.join(expected_path, FOLDER_ART)
 
         # set the path control value to the source audio file and simulate clicking the extract button
         path_control.SetValue(source)
         wx.PostEvent(extract_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
         # wait until the log indicates that album-art extraction has completed
-        self._wait_until(lambda: "extract_album_art completed." in self.frame.mainLog.GetValue())
+        self._wait_until(lambda: f"{self.extract_album_art_name} completed." in self.frame.mainLog.GetValue())
 
         # verify that the expected album-art file exists
         self.assertTrue(os.path.isfile(expected_art), expected_art)
+
+
+    def test_extract_album_art_exists(self):
+        '''
+        @brief Test album art extraction when album art already exists.
+
+        @details Verifies extraction logs that the co-located Folder.jpg already exists.
+
+        @note Test fixture must have a co-located art file, and preferably not have embedded art metadata.<br>
+        Does not create or modify any album art files, does not need to copy test fixture.<br>
+        Test is coupled to extraction function log output for verification.
+
+        @test Edge case.
+
+        @param self {TestAudioArt} The instance of the test class.
+        '''
+
+        input_audio = TEST_MP3_ABBA
+
+        album_path = Path(input_audio).parent
+        log_msg = f"{album_path} has a {FOLDER_ART}"
+
+        # find the path control and extract button for album-art extraction
+        path_control = self.frame.FindWindowByName("extractArtFilePath")
+        extract_button = self.frame.FindWindowByName("extractArtFile")
+
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(extract_button)
+
+        # set the path control value to the source audio file and simulate clicking the extract button
+        path_control.SetValue(input_audio)
+
+        with self.assertLogs("src.models.audio_info.audio_art", level="INFO") as captured:
+            wx.PostEvent(extract_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+            self._wait_until(lambda: f"{self.extract_album_art_name} completed." in self.frame.mainLog.GetValue())
+
+        self.assertEqual(len(captured.records), 1)
+        self.assertEqual(captured.records[0].getMessage(), log_msg)
 
 
     def test_extract_walk(self):
@@ -275,6 +356,7 @@ class TestGuiArtProcessing(TestCase):
         path_control.SetValue(self.prepped)
         wx.PostEvent(extract_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
+        # @todo get the func name instead
         # wait until the log indicates that walk extraction has completed
         self._wait_until(lambda: "extract_walk completed." in self.frame.mainLog.GetValue())
 
@@ -316,6 +398,7 @@ class TestGuiArtProcessing(TestCase):
         pattern_choice.SetStringSelection(MP3_EXT)
         wx.PostEvent(extract_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
+        # @todo get the func name instead
         # wait until the log indicates that walk extraction has completed
         self._wait_until(lambda: "extract_walk completed." in self.frame.mainLog.GetValue())
 
@@ -356,6 +439,7 @@ class TestGuiArtProcessing(TestCase):
         os.makedirs(album_art, exist_ok=True)
         self.addCleanup(shutil.rmtree, generated_files, ignore_errors=True)
 
+        # @todo get the album name from test fixture
         # copy in album art file fixture from repository resources
         album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Best Of The Blues, Vol. 1.jpg")
         shutil.copy(album_art_fixture, album_art)
@@ -380,6 +464,7 @@ class TestGuiArtProcessing(TestCase):
         path_control.SetValue(self.prepped)
         wx.PostEvent(set_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
+        # @todo get the func name instead
         # wait until the set_album_art process completes as indicated in the main log
         self._wait_until(lambda: "set_album_art completed." in self.frame.mainLog.GetValue())
 

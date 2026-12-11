@@ -275,6 +275,10 @@ MODELS:
     a) required by cli todo "adding a get_tags_info ie for just 1 file"
     b) also requires get_tags_walk rebuild
   TODO
+
+  7) get copilot to do analysis of functions using os.walk, os.listdir and glob
+    a) i want to know what is fastest and cheapest in resources, especially whn I am get nested 2 or 3 levels
+  TODO
 TODO
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------

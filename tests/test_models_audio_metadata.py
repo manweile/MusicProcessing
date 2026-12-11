@@ -5,7 +5,7 @@
 
 @brief Defines the test audio metadata class.
 
-@details Tests AudioMetadata reading, conversion, mapping, and file-name normalization behavior.
+@details Tests AudioMetadata helper functions behaviors.
 
 @version 1.0.0
 @date 2026-09-22
@@ -27,7 +27,7 @@ from json import JSONDecodeError                            # for handling JSON 
 from pathlib import Path                                    # for object-oriented filesystem paths
 from subprocess import CompletedProcess                     # for handling completed subprocesses
 from unittest import TestCase                               # for creating test cases
-# from unittest.mock import Mock                              # for mock test doubles
+from unittest.mock import Mock                              # for mock test doubles
 from unittest.mock import patch                             # for patching objects in tests
 
 # Third Party Modules
@@ -35,9 +35,9 @@ import mutagen                                              # for handling vario
 from mutagen._util import MutagenError                      # for handling mutagen-specific errors
 
 # Local Module Methods
-# from src.cli import progress
+from src.cli import progress
 from tests.support import get_method_names                  # for direct test-suite construction
-# from tests.support import FakeProgress                      # recording progress reporter
+from tests.support import FakeProgress                      # recording progress reporter
 
 # Local Module Constants
 from src.core.constants import AUDIO_FILES                  # directory containing audio files
@@ -95,7 +95,8 @@ class TestAudioMetadata(TestCase):
     '''
     @brief Test suite for AudioMetadata class.
 
-    @details Verifies AudioMetadata behavior across supported music-file fixtures.
+    @details Verifies AudioMetadata model helper functions behavior.<br>
+    CLI and GUI interactions are tested separately in their respective test suites.
     '''
 
     def _copy_all_fixtures(self, fixtures: list[str], target: str):
@@ -105,10 +106,11 @@ class TestAudioMetadata(TestCase):
         @details Ensures that the fixture is available in the isolated test environment.<br>
         Folder structure creation is level agnostic, replicating the relative path from the test root directory.
 
-        @note Fixtures must have co-located folder art named according to the FOLDER_ART constant.
+        @note Fixtures must have co-located folder art.<br>
+        Function is coupled to temporary folder structures established in setUp method of the test class.
 
-        @param self {TestAudioMetadata} The instance of the test class.
-        @param fixtures {[str]} Path to the fixture file. Entries must be absolute path residing under test top-level directory (TESTS_TLD).
+        @param self {TestCliAudioConversion} The instance of the test class.
+        @param fixtures {[str]} Path to the fixture files residing under test top-level directory.
         @param target {str} Path to the target directory where fixtures should be copied.
         '''
 

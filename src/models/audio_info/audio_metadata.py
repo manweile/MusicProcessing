@@ -53,13 +53,13 @@ from src.core.logging_config import add_module_handler      # for adding module-
 # Local Module Constants
 from src.core.constants import AUDIO_EXTS                   # for audio file extensions
 from src.core.constants import AUDIO_FILES                  # for audio file paths
-from src.core.constants import ASF_TYPE                     # for ASF audio file type
-from src.core.constants import FLAC_TYPE                    # for FLAC audio file type
+# from src.core.constants import ASF_TYPE                     # for ASF audio file type
+# from src.core.constants import FLAC_TYPE                    # for FLAC audio file type
 from src.core.constants import FOLDER_ART                   # for folder artwork paths
 from src.core.constants import FLAC_EXT                     # for FLAC file extension
 from src.core.constants import MP3_EXT                      # for MP3 file extension
-from src.core.constants import MP3_TYPE                     # for MP3 audio file type
-from src.core.constants import MP4_TYPE                     # for MP4 audio file type
+# from src.core.constants import MP3_TYPE                     # for MP3 audio file type
+# from src.core.constants import MP4_TYPE                     # for MP4 audio file type
 
 # Local Module Errors
 from src.core.errors import MetadataTypeError               # for handling metadata type errors
@@ -1176,6 +1176,7 @@ class AudioMetadata():
 
             input_path = Path(start_path)
 
+            # @todo glob possibility here?
             for dir_path, _, file_names in os.walk(input_path):
                 for file in file_names:
                     _, input_file_ext = os.path.splitext(file)
@@ -1220,6 +1221,7 @@ class AudioMetadata():
         txt_filename = inspect.currentframe().f_code.co_name
 
         try:
+            # @todo glob possibility here?
             for dir_path, _, file_names in os.walk(start_path):
                 # the tld Music does contain files, but not audio files
                 if dir_path == start_path:
@@ -1279,6 +1281,7 @@ class AudioMetadata():
 
         try:
             input_tags = None
+            # @todo glob possibility here?
             for dir_path, _, file_names in os.walk(file_path):
                 # the tld Music does contain files, but not audio files
                 if dir_path == file_path:
@@ -1433,6 +1436,7 @@ class AudioMetadata():
             input_path = Path(start_path)
 
             # need to go down to audio files, and we don't care about artist folder names
+            # @todo glob possibility here?
             for dir_path, _, file_names in os.walk(input_path):
                 for file in file_names:
                     _, input_file_ext = os.path.splitext(file)
@@ -1677,6 +1681,7 @@ class AudioMetadata():
         @param start_path {str} The top-level directory containing artist folders.<br>
         The start path must be a valid top-level directory containing fld and sld folders with song files, and only a tld.
 
+        @exception OSError Raised when there is an issue accessing the file system, such as permission errors or missing directories.
         @exception ValidationError Raised when the start path is invalid or does not meet the required criteria.
         @exception Exception A common baseclass exception to handle unforeseen errors.
         '''
@@ -1745,6 +1750,7 @@ class AudioMetadata():
                     counter += 1
 
                 os.rename(album_path, destination_path)
+                # @todo write to a report file instead?
                 logger.info(f"Renamed {album_path} to {destination_path}")
                 processed_albums.add(album_key)
 
@@ -1757,7 +1763,6 @@ class AudioMetadata():
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} renaming album directories for {start_path}", stack_info=True)
             raise e_error
-
 
 
     def update_genres(self, start_path: str, csv_path: str):

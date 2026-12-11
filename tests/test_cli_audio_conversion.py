@@ -1,11 +1,11 @@
 '''
-@class TestModelsConversion
-@file test_models_conversion.py
+@class TestCliAudioConversion
+@file test_cli_audio_conversion.py
 @author Gerald Manweiler
 
-@brief Defines the test audio metadata conversion class.
+@brief Defines the test CLI audio metadata conversion class.
 
-@details Tests model conversion behavior. Equivalent of gui conversion unittests.
+@details Verifies the behavior of the CLI for audio conversion. Equivalent of gui conversion unittests.
 
 @version 1.0.0
 @date 2026-09-22
@@ -57,11 +57,13 @@ from src.models.audio_info import AudioMetadata             # class for accessin
 metadata = AudioMetadata()
 
 
-class TestModelsConversion(TestCase):
+class TestCliAudioConversion(TestCase):
     '''
-    @brief Test suite for AudioMetadata class.
+    @brief Test suite for CLI facing AudioMetadata class.
 
-    @details Verifies AudioMetadata conversion operations across supported music files.
+    @details Verifies the CLI correctly handles audio conversion operations.<br>
+    These tests use extensive test fixtures to handle test cases occurring in cli mode.<br>
+    The underlying model helper functions are tested in the AudioMetadata model test suite.<br>
     '''
 
     def _copy_all_fixtures(self, fixtures: list[str], target: str):
@@ -74,7 +76,7 @@ class TestModelsConversion(TestCase):
         @note Fixtures must have co-located folder art.<br>
         Function is coupled to temporary folder structures established in setUp method of the test class.
 
-        @param self {TestModelsConversion} The instance of the test class.
+        @param self {TestCliAudioConversion} The instance of the test class.
         @param fixtures {[str]} Path to the fixture files residing under test top-level directory.
         @param target {str} Path to the target directory where fixtures should be copied.
         '''
@@ -100,12 +102,12 @@ class TestModelsConversion(TestCase):
     @classmethod
     def setUpClass(cls):
         '''
-        @brief Initialize data for test suite.
+        @brief Initialize data for CLI audio conversion tests.
 
-        @details Creates & cleanup a temporary root directory for test fixtures.<br>
+        @details Creates & cleanups a temporary root directory for test fixtures.<br>
         The temporary root only needs to be created once for the entire test suite.
 
-        @param cls {TestModelsConversion} Test class receiving shared fixtures.
+        @param cls {TestCliAudioConversion} Test class receiving shared fixtures.
         '''
 
         # only need to create temp source folder once and add it to post cleanup
@@ -123,7 +125,7 @@ class TestModelsConversion(TestCase):
         @note Not all test cases actually need all of the temporary top level directories.<br>
         It's just easier to do it for all test cases, the execution hit for test cases not requiring is minimal.
 
-        @param self {TestModelsConversion} Test instance receiving the setup environment.
+        @param self {TestCliAudioConversion} Test instance receiving the setup environment.
         '''
 
         # create temp prepped folder for source files and ensure cleanup after the test cases
@@ -159,19 +161,22 @@ class TestModelsConversion(TestCase):
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 
+        # get the function names for reporting purposes
+        self.convert_file_name = metadata.convert_file.__name__
+
 
     def test_convert_file(self):
         '''
         @brief Test converting a valid audio file to mp3 format.
 
-        @details Verifies that a valid audio file is correctly converted to mp3 format in the default target directory.
+        @details Verifies audio file was converted to mp3, created in default output location, and report file was generated.
 
         @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.
         Does create a converted mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
 
-        @param self {TestModelsConversion} The instance of the test class.
+        @param self {TestCliAudioConversion} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
@@ -184,7 +189,7 @@ class TestModelsConversion(TestCase):
 
         source = os.path.join(self.prepped, relative_file_path)
         expected_audio = os.path.join(self.music, converted_mp3)
-        report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
+        report_path = os.path.join(self.result_files_dir, self.convert_file_name + RESULT_EXT)
 
         # convert each prepped audio file, use default target, no spinner or progress
         metadata.convert_file(source, target=None, show_spinner=False, progress=None)
@@ -207,7 +212,7 @@ class TestModelsConversion(TestCase):
 
         @test Happy path.
 
-        @param self {TestModelsConversion} The instance of the test class.
+        @param self {TestCliAudioConversion} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
@@ -226,7 +231,7 @@ class TestModelsConversion(TestCase):
 
         # set expected audio & report path
         expected_audio = os.path.join(expected_path, expected_audio_name)
-        report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
+        report_path = os.path.join(self.result_files_dir, self.convert_file_name + RESULT_EXT)
 
         # convert each prepped audio file, use optional target, no spinner or progress
         metadata.convert_file(source, target, show_spinner=False, progress=None)
@@ -250,7 +255,7 @@ class TestModelsConversion(TestCase):
 
         @test Error case.
 
-        @param self {TestModelsConversion} The instance of the test class.
+        @param self {TestCliAudioConversion} The instance of the test class.
         '''
 
         input_path_parent = os.path.dirname(TEST_MP3_CRUSH)
@@ -276,7 +281,7 @@ class TestModelsConversion(TestCase):
 
         @test Happy path.
 
-        @param self {TestModelsConversion} The instance of the test class.
+        @param self {TestCliAudioConversion} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
@@ -305,7 +310,7 @@ class TestModelsConversion(TestCase):
 
         @test Happy path.
 
-        @param self {TestModelsConversion} The instance of the test class.
+        @param self {TestCliAudioConversion} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
@@ -334,7 +339,7 @@ class TestModelsConversion(TestCase):
 
         @test Happy path.
 
-        @param self {TestModelsConversion} The instance of the test class.
+        @param self {TestCliAudioConversion} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
@@ -362,7 +367,7 @@ class TestModelsConversion(TestCase):
 
         @test Error case.
 
-        @param self {TestModelsConversion} The instance of the test class.
+        @param self {TestCliAudioConversion} The instance of the test class.
         '''
 
         log_msg = f"Pattern {M3U_EXT} is not for a valid audio file"
@@ -376,7 +381,7 @@ class TestModelsConversion(TestCase):
 
 if __name__ == "__main__":
     '''
-    @brief Run the AudioMetadataConversion test suite directly.
+    @brief Run the TestCliAudioConversion test suite directly.
 
     @details Collects test methods, adds them to a suite, and executes the suite with a text runner.
 
@@ -385,11 +390,11 @@ if __name__ == "__main__":
     @test Execution of the test suite.
     '''
 
-    methods = get_method_names(TestModelsConversion)
+    methods = get_method_names(TestCliAudioConversion)
 
     suite = unittest.TestSuite()
     for name in methods:
-        suite.addTest(TestModelsConversion(name))
+        suite.addTest(TestCliAudioConversion(name))
 
     runner = unittest.TextTestRunner(verbosity=2)
     runner.run(suite)

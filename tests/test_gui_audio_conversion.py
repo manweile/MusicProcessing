@@ -1,11 +1,11 @@
 '''
-@class TestGuiConversion
-@file test_gui_conversion.py
+@class TestGuiAudioConversion
+@file test_gui_audio_conversion.py
 @author Gerald Manweiler
 
-@brief Defines the GUI tests for audio conversion.
+@brief Defines the test GUI audio metadata conversion class.
 
-@details Verifies the behavior of the GUI for audio conversion. Equivalent of model conversion unittests.
+@details Verifies the behavior of the GUI for audio conversion. Equivalent of cli conversion unittests.
 
 @version 1.0.0
 @date 2026-11-09
@@ -48,17 +48,12 @@ from tests import TESTS_TLD                                 # test music directo
 # Local Module Classes
 from src.gui.wx_app import MainFrame                        # for the main GUI frame class
 
-from src.models.audio_info.audio_art import AudioArt        # for handling audio artwork
-# for handling audio metadata
-from src.models.audio_info.audio_metadata import AudioMetadata
-# for handling audio playlists
-from src.models.audio_info.audio_playlist import AudioPlaylist
-# for audio utility functions
-from src.models.audio_info.audio_utilities import AudioUtilities
-# for audio normalization
-from src.models.audio_normalize.audio_normalization import AudioNormalization
-# for directory processing
-from src.models.dir_processing.directory_processing import DirectoryProcessing
+from src.models.audio_info import AudioArt                  # for handling audio artwork
+from src.models.audio_info import AudioMetadata             # for handling audio metadata
+from src.models.audio_info import AudioPlaylist             # for handling audio playlists
+from src.models.audio_info import AudioUtilities            # for audio utility functions
+from src.models.audio_normalize import AudioNormalization   # for audio normalization
+from src.models.dir_processing import DirectoryProcessing   # for directory processing
 
 ## @var art
 # @brief AudioArt instance under test.
@@ -91,13 +86,13 @@ utilities = AudioUtilities()
 directory = DirectoryProcessing()
 
 
-class TestGuiConversion(TestCase):
+class TestGuiAudioConversion(TestCase):
     ''''
     @brief Tests for the GUI audio conversion functionality.
 
     @details Verifies the GUI correctly handles audio conversion operations.<br>
-    The conversion process itself is handled in the corresponding model tests.<br>
-    Consequently, these tests only need minimal test fixtures to verify GUI behavior.
+    Consequently, these tests only need minimal test fixtures to verify GUI behavior.<br>
+    The conversion process testing is handled in the corresponding model cli and model helper tests.<br>
     '''
 
     def _copy_all_fixtures(self, fixtures: list[str], target: str):
@@ -110,7 +105,7 @@ class TestGuiConversion(TestCase):
         @note Fixtures must have co-located folder art.<br>
         Function is coupled to temporary folder structures established in setUp method of the test class.
 
-        @param self {TestGuiConversion} The instance of the test class.
+        @param self {TestGuiAudioConversion} The instance of the test class.
         @param fixtures {[str]} Path to the fixture files residing under test top-level directory.
         @param target {str} Path to the target directory where fixtures should be copied.
         '''
@@ -139,7 +134,7 @@ class TestGuiConversion(TestCase):
 
         @details Ensures proper cleanup of the GUI frame to prevent resource leaks.
 
-        @param self {TestGuiConversion} Test instance containing the frame to destroy.
+        @param self {TestGuiAudioConversion} Test instance containing the frame to destroy.
         '''
 
         if self.frame:
@@ -154,7 +149,7 @@ class TestGuiConversion(TestCase):
         @details Continuously checks the provided predicate function until it returns True or the timeout is reached.<br>
         Yields to the GUI event loop to keep the interface responsive.
 
-        @param self {TestGuiConversion} Test instance invoking the wait.
+        @param self {TestGuiAudioConversion} Test instance invoking the wait.
         @param predicate {Callable} Function that returns a boolean indicating if the condition is met.
         @param timeout {int} Maximum time to wait in seconds (default is 10).
         '''
@@ -176,9 +171,10 @@ class TestGuiConversion(TestCase):
         '''
         @brief Initializes data for for the GUI audio conversion tests.
 
-        @details Initializes the wx.App instance and sets up the temporary root directory for test files.
+        @details Initializes the wx.App instance, creates & cleanups a temporary root directory for test fixtures.<br>
+        The temporary root only needs to be created once for the entire test suite.
 
-        @param cls {TestGuiConversion} Test class receiving shared fixtures.
+        @param cls {TestGuiAudioConversion} Test class receiving shared fixtures.
         '''
 
         # reuse the wx.App instance for the GUI tests, else could get a segmentation fault due to multiple wx.App instances
@@ -200,7 +196,7 @@ class TestGuiConversion(TestCase):
         @note Not all test cases actually need all of the temporary top level directories.<br>
         It's just easier to do it for all test cases, the execution hit for test cases not requiring is minimal.
 
-        @param self {TestGuiConversion} Test instance receiving the setup environment.
+        @param self {TestGuiAudioConversion} Test instance receiving the setup environment.
         '''
 
         # create temp prepped folder for source files and ensure cleanup after the test cases
@@ -236,6 +232,10 @@ class TestGuiConversion(TestCase):
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 
+        # get the function names for reporting purposes
+        self.convert_file_name = metadata.convert_file.__name__
+        self.convert_walk_name = metadata.convert_walk.__name__
+
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(
             None,
@@ -264,7 +264,7 @@ class TestGuiConversion(TestCase):
 
         @test Happy path.
 
-        @param self {TestGuiConversion} The instance of the test class.
+        @param self {TestGuiAudioConversion} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
@@ -277,7 +277,8 @@ class TestGuiConversion(TestCase):
 
         source = os.path.join(self.prepped, relative_file_path)
         expected_audio = os.path.join(self.music, converted_mp3)
-        report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
+
+        report_path = os.path.join(self.result_files_dir, self.convert_file_name + RESULT_EXT)
 
         # find the source file path for the test
         path_control = self.frame.FindWindowByName("convertAudioFileSrcPath")
@@ -290,8 +291,10 @@ class TestGuiConversion(TestCase):
         path_control.SetValue(source)
         # trigger the conversion by simulating a button click
         wx.PostEvent(convert_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
+        # @todo get the func name instead
         # wait until the log indicates that conversion has completed
-        self._wait_until(lambda: "convert_file completed." in self.frame.mainLog.GetValue(), timeout=30)
+        self._wait_until(lambda: f"{self.convert_file_name} completed." in self.frame.mainLog.GetValue(), timeout=30)
 
         # verify that the expected converted file exists
         self.assertTrue(os.path.isfile(expected_audio), expected_audio)
@@ -311,7 +314,7 @@ class TestGuiConversion(TestCase):
 
         @test Happy path.
 
-        @param self {TestGuiConversion} The instance of the test class.
+        @param self {TestGuiAudioConversion} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
@@ -330,7 +333,7 @@ class TestGuiConversion(TestCase):
 
         # set expected audio & report path
         expected_audio = os.path.join(expected_path, expected_audio_name)
-        report_path = os.path.join(self.result_files_dir, "convert_file" + RESULT_EXT)
+        report_path = os.path.join(self.result_files_dir, self.convert_file_name + RESULT_EXT)
 
         # find the source & target path controls for the test
         path_control = self.frame.FindWindowByName("convertAudioFileSrcPath")
@@ -346,8 +349,9 @@ class TestGuiConversion(TestCase):
         target_control.SetValue(target)
         # trigger the conversion by simulating a button click
         wx.PostEvent(convert_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
         # wait until the log indicates that conversion has completed
-        self._wait_until(lambda: "convert_file completed." in self.frame.mainLog.GetValue(), timeout=30)
+        self._wait_until(lambda: f"{self.convert_file_name} completed." in self.frame.mainLog.GetValue(), timeout=30)
 
         # verify that the expected converted file exists
         self.assertTrue(os.path.isfile(expected_audio), expected_audio)
@@ -367,7 +371,7 @@ class TestGuiConversion(TestCase):
 
         @test Happy path.
 
-        @param self {TestGuiConversion} The instance of the test class.
+        @param self {TestGuiAudioConversion} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
@@ -385,8 +389,10 @@ class TestGuiConversion(TestCase):
         path_control.SetValue(self.prepped)
         # trigger the conversion by simulating a button click
         wx.PostEvent(convert_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
+        # @todo get the func name instead
         # wait until the log indicates that conversion has completed
-        self._wait_until(lambda: "convert_walk completed." in self.frame.mainLog.GetValue(), timeout=30)
+        self._wait_until(lambda: f"{self.convert_walk_name} completed." in self.frame.mainLog.GetValue(), timeout=30)
 
         # verify that converted files exist in the default output location
         for audio_file in test_fixtures:
@@ -406,7 +412,7 @@ class TestGuiConversion(TestCase):
 
         @test Happy path.
 
-        @param self {TestGuiConversion} The instance of the test class.
+        @param self {TestGuiAudioConversion} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
@@ -427,8 +433,9 @@ class TestGuiConversion(TestCase):
         target_control.SetValue(self.converted)
         # trigger the conversion by simulating a button click
         wx.PostEvent(convert_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
         # wait until the log indicates that conversion has completed
-        self._wait_until(lambda: "convert_walk completed." in self.frame.mainLog.GetValue(), timeout=30)
+        self._wait_until(lambda: f"{self.convert_walk_name} completed." in self.frame.mainLog.GetValue(), timeout=30)
 
         # verify that converted files exist in the default output location
         for audio_file in test_fixtures:
@@ -448,7 +455,7 @@ class TestGuiConversion(TestCase):
 
         @test Happy path.
 
-        @param self {TestGuiConversion} The instance of the test class.
+        @param self {TestGuiAudioConversion} The instance of the test class.
         '''
 
         # specify test fixture and copy to temp source folder
@@ -470,8 +477,9 @@ class TestGuiConversion(TestCase):
         choice_control.SetStringSelection(FLAC_EXT)
         # trigger the conversion by simulating a button click
         wx.PostEvent(convert_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
         # wait until the log indicates that conversion has completed
-        self._wait_until(lambda: "convert_walk completed." in self.frame.mainLog.GetValue(), timeout=30)
+        self._wait_until(lambda: f"{self.convert_walk_name} completed." in self.frame.mainLog.GetValue(), timeout=30)
 
         # verify that converted files exist in the default output location
         for audio_file in test_fixtures:
@@ -491,11 +499,11 @@ if __name__ == "__main__":
     @test Execution of the test suite.
     '''
 
-    methods = get_method_names(TestGuiConversion)
+    methods = get_method_names(TestGuiAudioConversion)
 
     suite = unittest.TestSuite()
     for name in methods:
-        suite.addTest(TestGuiConversion(name))
+        suite.addTest(TestGuiAudioConversion(name))
 
     runner = unittest.TextTestRunner(verbosity=2)
     runner.run(suite)

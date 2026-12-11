@@ -41,6 +41,7 @@ from tests import TEST_M4A_DAVIS                            # test data for M4A 
 from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
 from tests import TEST_MP3_10CC                             # test data for MP3 10cc audio file
 from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
+from tests import TEST_MP3_COLLINS                          # test data for MP3 Collins audio file
 from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 file without metadata
 from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
@@ -215,10 +216,6 @@ class TestGuiNameManagement(TestCase):
         cls.temp_dir = tempfile.TemporaryDirectory(prefix=TEST_TEMP_ROOT)
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
-        # prepare the list of source file paths for the tests
-        # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
-        # cls.prepped_src_file_paths = [TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_MP3_GENESIS, TEST_MP3_NO_METADATA, TEST_WMA_CCR]
-
 
     def setUp(self):
         '''
@@ -274,14 +271,16 @@ class TestGuiNameManagement(TestCase):
         self.addCleanup(self._destroy_frame)
 
 
-    def test_create_album_dir(self):
+    def test_create_album_dirs(self):
         '''
         @brief Tests creating an album sub-directory in an artist directory.
 
         @details Verifies creation of album folders and transfer of audio files into the album folders.
 
         @note Test fixtures must be in artist (fld) level folders.<br>
-        Test fixtures must have album metadata without invalid characters.<br>
+        Test fixtures must have album metadata with only valid characters.<br>
+        Test fixtures album metadata must match the test fixtures album folder name.<br>
+        Only the last processed file is in report file, therefore not part of this test.
 
         @test Happy path.
 
@@ -308,7 +307,8 @@ class TestGuiNameManagement(TestCase):
         func_name = metadata.create_album_dirs.__name__
         self._wait_until(lambda: f"{func_name} completed." in self.frame.mainLog.GetValue())
 
-        # expected album directories after creation
+        # expected album directories after creation, lazy method so don't have to hard code the expected paths manually
+        # derived from the relative path of each test fixture, album metadata must match album folder name of test fixture
         for audio_file in test_fixtures:
             # determine the relative path of the audio file with respect to the test root directory
             relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
@@ -340,18 +340,9 @@ class TestGuiNameManagement(TestCase):
         @param self {TestGuiNameManagement} The instance of the test class.
         '''
 
-        # create the artist directory and the correct/incorrect album folder names
-        # @todo consider grabbing artist name from constant - even thought this requires test fixture to match the constant
-        artist_dir = os.path.join(self.prepped, "Genesis")
-        wrong_dir = os.path.join(artist_dir, "In Too Deep-Id Rather Be You")
-        # @todo TEST_MP3_GENESIS = os.path.join(TESTS_TLD, "Genesis", "In Too Deep-I’d Rather Be You", "Genesis-In Too Deep.mp3")
-        # notice the apostrophe difference in the album name between the constant and this hand bombed version
-        correct_dir = os.path.join(artist_dir, "In Too Deep - I'd Rather Be You")
-
-        # create the incorrectly named album directory and move the Genesis file into it
-        os.makedirs(wrong_dir)
-        genesis_file = os.path.join(artist_dir, os.path.basename(TEST_MP3_GENESIS))
-        shutil.move(genesis_file, os.path.join(wrong_dir, os.path.basename(TEST_MP3_GENESIS)))
+        # specify test fixture and copy to temp source folder
+        test_fixtures = [TEST_FLAC_CREAM_POLITICIAN, TEST_MP3_COLLINS]
+        self._copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control and button for renaming album folders
         path_control = self.frame.FindWindowByName("renameAlbumsPath")
@@ -368,8 +359,20 @@ class TestGuiNameManagement(TestCase):
         func_name = metadata.rename_album_directories.__name__
         self._wait_until(lambda: f"{func_name} completed." in self.frame.mainLog.GetValue())
 
-        self.assertFalse(os.path.exists(wrong_dir))
-        self.assertTrue(os.path.isfile(os.path.join(correct_dir, os.path.basename(TEST_MP3_GENESIS))))
+        # confirm the expected album paths exist
+        expected_albums = {"Cream": "The Best of Cream", "Albert Collins": "Best Of The Blues Vol. 1"}
+        for audio_file in test_fixtures:
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+            artist = relative_file_path.split(os.sep)[0]
+            renamed_album = os.path.join(self.prepped, artist, expected_albums[artist])
+            self.assertTrue(os.path.isdir(renamed_album), renamed_album)
+
+        # confirm the originals does not exist anymore
+        for audio_file in test_fixtures:
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+            parts = relative_file_path.split(os.sep)[:-1]
+            original_artist_album = os.path.join(self.prepped, *parts)
+            self.assertFalse(os.path.exists(original_artist_album))
 
     # @todo rewrite test to preferred pattern, use unit test test_normalize_filename_walk when it is edited
     def test_rename_files_walk(self):

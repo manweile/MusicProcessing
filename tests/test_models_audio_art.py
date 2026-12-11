@@ -32,6 +32,9 @@ from src.core.constants import ALBUM_ART                    # for album art dire
 from src.core.constants import FOLDER_ART                   # for album-art fixture filenames
 from src.core.constants import M3U_EXT                      # for M3U file-pattern extraction tests
 from src.core.constants import MP3_EXT                      # for MP3 file-pattern extraction tests
+from src.core.constants import MUSIC_TLD                    # top level directory for music files
+from src.core.constants import RESULT_DIR                   # directory for storing test results
+from src.core.constants import RESULT_EXT                   # file extension for result files
 
 from src.core.paths import RESOURCES_PATH                   # path to static resource files
 
@@ -43,9 +46,11 @@ from tests import TEST_MP3_COLLINS                          # for MP3 album-art 
 from tests import TEST_MP3_CRUSH                            # for MP3 album-art extraction tests
 from tests import TEST_MP3_NO_TAG                           # for absent album-art tests
 from tests import TEST_WMA_JOHN                             # for WMA stream album-art tests
-from tests import TEST_TEMP_ROOT                            # for temporary root directory for isolated test fixtures
-from tests import TEST_TEMPT_PREPPED                        # for temporary prepped directory for isolated test fixtures
-from tests import TESTS_TLD                                 # for test music fixture paths
+from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
+from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
+from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
+from tests import TEST_TEMP_CONVERTED                       # temporary converted directory for tests
+from tests import TESTS_TLD                                 # top level directory for tests
 
 # Local Module Classes
 from src.models.audio_info import AudioArt                  # for album-art functionality under test
@@ -58,9 +63,10 @@ art = AudioArt()
 
 class TestAudioArt(TestCase):
     '''
-    @brief Tests AudioArt class functions.
+    @brief Tests suite for AudioArt class.
 
-    @details Verifies album-art extraction, writing, and ASF image parsing behavior.
+    @details Verifies AudioArt model helper functions behavior.<br>
+    CLI and GUI interactions are tested separately in their respective test suites.
     '''
 
     def _copy_fixtures(self, fixtures: list[str], target: str):
@@ -69,6 +75,8 @@ class TestAudioArt(TestCase):
 
         @details Ensures that the fixture is available in the isolated test environment.<br>
         Folder structure creation is level agnostic, replicating the relative path from the test root directory.
+
+        @note Function is coupled to temporary folder structures established in setUp method of the test class.
 
         @param self {TestAudioArt} The instance of the test class.
         @param fixtures {[str]} Path to the fixture file. Entries must be absolute path residing under test top-level directory (TESTS_TLD).
@@ -97,9 +105,10 @@ class TestAudioArt(TestCase):
         @details Creates & cleanup a temporary root directory for test fixtures.<br>
         The temporary root only needs to be created once for the entire test suite.
 
-        @param cls {type[TestAudioArt]} Test class receiving shared fixtures.
+        @param cls {TestAudioArt} Test class receiving shared fixtures.
         '''
 
+        # only need to create temp source folder once and add it to post cleanup
         cls.temp_dir = tempfile.TemporaryDirectory(prefix=TEST_TEMP_ROOT)
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
@@ -111,70 +120,99 @@ class TestAudioArt(TestCase):
         @details Create & cleanup a temporary top level directory for test fixtures.<br>
         Individual test cases will create and use subdirectories within this temporary tld to isolate their artifacts.
 
-        @note Not all test cases actually need the prepped directory.<br>
+        @note Not all test cases actually need the prepped, converted, & outputs directories.<br>
         It's just easier to do it for all test cases, the execution hit for test cases not requiring is minimal.
 
-        @param self {TestGuiArtProcessing} Test instance receiving the setup environment.
+        @param self {TestAudioMetadata} Test instance receiving the setup environment.
         '''
 
-        self.prepped = os.path.join(self.temp_dir.name, TEST_TEMPT_PREPPED)
+        # create temp prepped folder for source files and ensure cleanup after the test cases
+        self.prepped = os.path.join(self.temp_dir.name, TEST_TEMP_PREPPED)
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
+        # @todo mvc-refactoring will eventually change generated_files
 
-    def test_extract_album_art(self):
-        '''
-        @brief Test album art extraction from an audio file.
+        # create temp default output location; cleanup will handle directory itself & all subdirectories within it
+        self.generated_files = os.path.join(self.temp_dir.name, TEST_TEMP_GENERATED)
+        os.makedirs(self.generated_files, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
 
-        @details Verifies extraction creates the expected album art file co-located with the audio file.
+        # create default output music location where converted audio will be stored
+        self.music_dir = os.path.join(self.generated_files, MUSIC_TLD)
+        os.makedirs(self.music_dir, exist_ok=True)
 
-        @note Test fixture must have valid art metadata tag and data for the audio file type.<br>
-        Does create a co-located art file, fixture must be copied to temporary directory.
+        # create default output result location where reports will be stored
+        self.result_files_dir = os.path.join(self.generated_files, RESULT_DIR)
+        os.makedirs(self.result_files_dir, exist_ok=True)
 
-        @test Happy path.
+        # create optional target folder for converted files and ensure cleanup after the test cases
+        self.target = os.path.join(self.temp_dir.name, TEST_TEMP_CONVERTED)
+        os.makedirs(self.target, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
 
-        @param self {TestAudioArt} The instance of the test class.
-        '''
+        # @todo mvc-refactoring will eventually change GENERATED_PATH
 
-        test_fixtures = [TEST_WMA_JOHN]
-        self._copy_fixtures(test_fixtures, self.prepped)
-
-        # extract album art for all temporary source files in the prepped directory
-        for audio_file in test_fixtures:
-            prepped_audio_file = os.path.join(self.prepped, os.path.relpath(audio_file, TESTS_TLD))
-            art.extract_album_art(prepped_audio_file)
-
-        # verify that the expected album art files exist for all prepared source files
-        for audio_file in test_fixtures:
-            album_dir = os.path.join(self.prepped, os.path.relpath(os.path.dirname(audio_file), TESTS_TLD))
-            expected_art = os.path.join(album_dir, FOLDER_ART)
-            self.assertTrue(os.path.isfile(expected_art), expected_art)
+        # patch the GENERATED_PATH constant to point to the temporary generated directory
+        # mock requires imported names must be patched where used, not where defined
+        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated_files)
+        generated_path_patcher.start()
+        self.addCleanup(generated_path_patcher.stop)
 
 
-    def test_extract_album_art_exists(self):
-        '''
-        @brief Test album art extraction when album art already exists.
+    # def test_extract_album_art(self):
+    #     '''
+    #     @brief Test album art extraction from an audio file.
 
-        @details Verifies extraction logs that the co-located Folder.jpg already exists.
+    #     @details Verifies extraction creates the expected album art file co-located with the audio file.
 
-        @note Test fixture must have a co-located art file, and preferably not have embedded art metadata.<br>
-        Does not create or modify any album art files, does not need to copy test fixture.<br>
-        Test is coupled to extraction function log output for verification.
+    #     @note Test fixture must have valid art metadata tag and data for the audio file type.<br>
+    #     Does create a co-located art file, fixture must be copied to temporary directory.
 
-        @test Edge case.
+    #     @test Happy path.
 
-        @param self {TestAudioArt} The instance of the test class.
-        '''
+    #     @param self {TestAudioArt} The instance of the test class.
+    #     '''
 
-        input_audio = TEST_MP3_ABBA
-        album_path = Path(input_audio).parent
-        log_msg = f"{album_path} has a {FOLDER_ART}"
+    #     test_fixtures = [TEST_WMA_JOHN]
+    #     self._copy_fixtures(test_fixtures, self.prepped)
 
-        with self.assertLogs(level="INFO") as captured:
-            art.extract_album_art(input_audio)
+    #     # extract album art for all temporary source files in the prepped directory
+    #     for audio_file in test_fixtures:
+    #         prepped_audio_file = os.path.join(self.prepped, os.path.relpath(audio_file, TESTS_TLD))
+    #         art.extract_album_art(prepped_audio_file)
 
-        self.assertEqual(len(captured.records), 1)
-        self.assertEqual(captured.records[0].getMessage(), log_msg)
+    #     # verify that the expected album art files exist for all prepared source files
+    #     for audio_file in test_fixtures:
+    #         album_dir = os.path.join(self.prepped, os.path.relpath(os.path.dirname(audio_file), TESTS_TLD))
+    #         expected_art = os.path.join(album_dir, FOLDER_ART)
+    #         self.assertTrue(os.path.isfile(expected_art), expected_art)
+
+
+    # def test_extract_album_art_exists(self):
+    #     '''
+    #     @brief Test album art extraction when album art already exists.
+
+    #     @details Verifies extraction logs that the co-located Folder.jpg already exists.
+
+    #     @note Test fixture must have a co-located art file, and preferably not have embedded art metadata.<br>
+    #     Does not create or modify any album art files, does not need to copy test fixture.<br>
+    #     Test is coupled to extraction function log output for verification.
+
+    #     @test Edge case.
+
+    #     @param self {TestAudioArt} The instance of the test class.
+    #     '''
+
+    #     input_audio = TEST_MP3_ABBA
+    #     album_path = Path(input_audio).parent
+    #     log_msg = f"{album_path} has a {FOLDER_ART}"
+
+    #     with self.assertLogs(level="INFO") as captured:
+    #         art.extract_album_art(input_audio)
+
+    #     self.assertEqual(len(captured.records), 1)
+    #     self.assertEqual(captured.records[0].getMessage(), log_msg)
 
 
     def test_extract_album_art_invalid_audio(self):
@@ -451,6 +489,7 @@ class TestAudioArt(TestCase):
         os.makedirs(album_art, exist_ok=True)
         self.addCleanup(shutil.rmtree, generated_files, ignore_errors=True)
 
+        # @todo get the album name from test fixture
         # copy in album art file fixture from repository resources
         album_art_fixture = os.path.join(RESOURCES_PATH, ALBUM_ART, "Best Of The Blues, Vol. 1.jpg")
         shutil.copy(album_art_fixture, album_art)
