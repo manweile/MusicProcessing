@@ -59,7 +59,10 @@ class TestCliArtProcessing(TestCase):
     '''
     @brief Tests for the CLI art processing functionality.
 
-    @details Verifies that the CLI correctly handle art processing operations, including art extraction and setting.
+    @details Verifies the CLI correctly handles audio art processing operations.<br>
+    Consequently, suite needs extensive test cases & fixtures to verify CLI behavior.<br>
+    The underlying audio art processing model helper functions are tested in the AudioArt model test suite.
+
     '''
 
     def _copy_fixtures(self, fixtures: list[str], target: str):
@@ -95,7 +98,6 @@ class TestCliArtProcessing(TestCase):
 
         @details Creates & cleanups a temporary root directory for test fixtures.<br>
         The temporary root only needs to be created once for the entire test suite.
-
 
         @param cls {TestCliArtProcessing} Test class receiving shared fixtures.
         '''

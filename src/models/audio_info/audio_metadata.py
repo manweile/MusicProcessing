@@ -270,7 +270,7 @@ class AudioMetadata():
 
         pass
 
-
+    # @todo dumping update genre functionality
     def __read_artist_genres(self, csv_path: str) -> dict[str, str]:
         '''
         @brief Reads artist genre mappings from a CSV file.
@@ -335,7 +335,7 @@ class AudioMetadata():
         else:
             return artist_genres
 
-
+    # @todo dumping update genre functionality
     def __set_genre(self, file_path: str, artist_genre: str):
         '''
         @brief Replaces an audio file genre tag.
@@ -1583,89 +1583,6 @@ class AudioMetadata():
                 progress.finish()
 
 
-    # def rename_album_directories(self, start_path: str):
-    #     r'''
-    #     @brief Renames second level (sld) album directories in first level (fld) artist directories.
-
-    #     @details Renames the album sub directory for the artist from album metadata.<br>
-    #     Calling functions MUST verify valid start path.
-
-    #     @note Using the Windows invalid character set because it is more restrictive (therefore OS universal).<br>
-    #     The characters `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|` will be replaced by `-`.<br>
-    #     Refer to https://pathvalidate.readthedocs.io/en/latest/pages/reference/function.html#pathvalidate.sanitize_filename<br>
-
-    #     @param self {AudioMetadata} The instance of the class.
-    #     @param start_path {str} The top-level directory containing artist folders.<br>
-    #     The start path must be a valid top-level directory containing artist folders, and only a tld.
-
-    #     @exception ValidationError Raised when the start path is invalid or does not meet the required criteria.
-    #     @exception Exception A common baseclass exception to handle unforeseen errors.
-    #     '''
-
-    #     try:
-    #         for artist_name in os.listdir(start_path):
-    #             artist_path = os.path.join(start_path, artist_name)
-
-    #             if not os.path.isdir(artist_path):
-    #                 continue
-
-    #             for album_dir_name in os.listdir(artist_path):
-    #                 album_path = os.path.join(artist_path, album_dir_name)
-
-    #                 if not os.path.isdir(album_path):
-    #                     continue
-
-    #                 value_album = None
-    #                 for song_file in os.listdir(album_path):
-    #                     song_path = os.path.join(album_path, song_file)
-    #                     _, file_ext = os.path.splitext(song_file)
-
-    #                     if not os.path.isfile(song_path) or file_ext.lower() not in AUDIO_EXTS:
-    #                         continue
-
-    #                     file_media_tags = self.get_ffprobe_tags(song_path)
-    #                     if not file_media_tags:
-    #                         continue
-
-    #                     for key, value in file_media_tags.items():
-    #                         if key.lower() == "album" and value:
-    #                             value_album = value
-    #                             break
-
-    #                     if value_album:
-    #                         break
-
-    #                 # @todo maybe write to a report for missing album metadata
-    #                 if not value_album:
-    #                     logger.info(f"{album_path} is missing album metadata")
-    #                     continue
-
-    #                 album = str(value_album).replace("/", "-")
-    #                 sanitized_album_name = pathvalidate.sanitize_filepath(
-    #                     album, replacement_text="-", platform="Windows", validate_after_sanitize=True)
-
-    #                 if album_dir_name == sanitized_album_name:
-    #                     continue
-
-    #                 destination_path = os.path.join(artist_path, sanitized_album_name)
-    #                 original_destination_path = destination_path
-    #                 counter = 1
-    #                 while os.path.exists(destination_path):
-    #                     destination_path = f"{original_destination_path} ({counter})"
-    #                     counter += 1
-
-    #                 # @todo write to a report for renamed album directories
-    #                 os.rename(album_path, destination_path)
-    #                 logger.info(f"Renamed {album_path} to {destination_path}")
-
-    #     except ValidationError as v_error:
-    #         logger.exception(f"ValidationError sanitizing album metadata {album}", stack_info=True)
-    #         raise v_error
-    #     except Exception as e_error:
-    #         logger.exception(f"Exception {type(e_error).__name__} renaming album directories for {start_path}", stack_info=True)
-    #         raise e_error
-
-
     def rename_album_directories(self, start_path: str):
         r'''
         @brief Renames second level (sld) album directories in first level (fld) artist directories.
@@ -1764,7 +1681,7 @@ class AudioMetadata():
             logger.exception(f"Exception {type(e_error).__name__} renaming album directories for {start_path}", stack_info=True)
             raise e_error
 
-
+    # @todo dumping update genre functionality
     def update_genres(self, start_path: str, csv_path: str):
         '''
         @brief Updates supported audio genre metadata using artist directory mappings from a CSV file.

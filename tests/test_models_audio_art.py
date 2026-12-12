@@ -50,8 +50,8 @@ class TestAudioArt(TestCase):
     '''
     @brief Tests suite for AudioArt class.
 
-    @details Verifies AudioArt model helper functions behavior.<br>
-    CLI and GUI interactions are tested separately in their respective test suites.
+    @details Verifies AudioArt underlying helper functions behavior.<br>
+    User facing CLI and GUI interactions are tested separately in their respective test suites.
     '''
 
     def _copy_fixtures(self, fixtures: list[str], target: str):

@@ -91,17 +91,19 @@ class TestGuiArtProcessing(TestCase):
     '''
     @brief Tests for the GUI art processing functionality.
 
-    @details Verifies that the GUI correctly handle art processing operations, including art extraction and setting.
+    @details Verifies the GUI correctly handles audio art processing operations.<br>
+    Consequently, suite only needs minimal test cases & fixtures to verify GUI behavior.<br>
+    The audio art processing model testing is handled in the corresponding cli and model helper tests.
     '''
 
     def _copy_fixtures(self, fixtures: list[str], target: str):
         '''
         @brief Copies a test fixture to the prepped temporary directory.
 
-        @details Ensures that the fixture is available in the isolated test environment.<br>
+        @details Ensures that the fixtures are available in the isolated test environment.<br>
         Folder structure creation is level agnostic, replicating the relative path from the test root directory.
 
-        @param self {TestAudioArt} The instance of the test class.
+        @param self {TestGuiArtProcessing} The instance of the test class.
         @param fixtures {[str]} Path to the fixture file. Entries must be absolute path residing under test top-level directory (TESTS_TLD).
         @param target {str} Path to the target directory where fixtures should be copied.
         '''

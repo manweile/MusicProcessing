@@ -3,9 +3,9 @@
 @file test_gui_audio_conversion.py
 @author Gerald Manweiler
 
-@brief Defines the test GUI audio metadata conversion class.
+@brief Defines the GUI tests audio conversion processing.
 
-@details Verifies the behavior of the GUI for audio conversion. Equivalent of cli conversion unittests.
+@details Verifies the behavior of the GUI for audio conversion processing.
 
 @version 1.0.0
 @date 2026-11-09
@@ -91,15 +91,15 @@ class TestGuiAudioConversion(TestCase):
     @brief Tests for the GUI audio conversion functionality.
 
     @details Verifies the GUI correctly handles audio conversion operations.<br>
-    Consequently, these tests only need minimal test fixtures to verify GUI behavior.<br>
-    The conversion process testing is handled in the corresponding model cli and model helper tests.<br>
+    Consequently, suite only needs minimal test cases & fixtures to verify GUI behavior.<br>
+    The audio conversion processing model testing is handled in the corresponding cli and model helper tests.
     '''
 
     def _copy_all_fixtures(self, fixtures: list[str], target: str):
         '''
         @brief Copies an audio test fixture and its co-located folder art to the prepped temporary directory.
 
-        @details Ensures that the fixture is available in the isolated test environment.<br>
+        @details Ensures that the fixtures are available in the isolated test environment.<br>
         Folder structure creation is level agnostic, replicating the relative path from the test root directory.
 
         @note Fixtures must have co-located folder art.<br>
@@ -204,6 +204,11 @@ class TestGuiAudioConversion(TestCase):
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
+        # create optional temp target folder for converted files and ensure cleanup after the test cases
+        self.converted = os.path.join(self.temp_dir.name, TEST_TEMP_CONVERTED)
+        os.makedirs(self.converted, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.converted, ignore_errors=True)
+
         # @todo mvc-refactoring will eventually change generated_files
 
         # create temp default output location; cleanup will handle directory itself & all subdirectories within it
@@ -218,11 +223,6 @@ class TestGuiAudioConversion(TestCase):
         # create result_files subdirectory where reports will be stored
         self.result_files_dir = os.path.join(self.generated_files, RESULT_DIR)
         os.makedirs(self.result_files_dir, exist_ok=True)
-
-        # create optional temp target folder for converted files and ensure cleanup after the test cases
-        self.converted = os.path.join(self.temp_dir.name, TEST_TEMP_CONVERTED)
-        os.makedirs(self.converted, exist_ok=True)
-        self.addCleanup(shutil.rmtree, self.converted, ignore_errors=True)
 
         # @todo mvc-refactoring will eventually change GENERATED_PATH
 
@@ -259,7 +259,9 @@ class TestGuiAudioConversion(TestCase):
 
         @details Verifies audio file was converted to mp3, created in default output location, and report file was generated.
 
-        @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.<br>
+        @note Test fixture must have a co-located album art file.<br>
+        Test fixture audio file type must be supported for conversion.<br>
+        Test fixture album folder name must match test fixture album metadata value.<br>
         Does create a converted mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
@@ -273,9 +275,9 @@ class TestGuiAudioConversion(TestCase):
 
         # specify the source and expected result files for conversion
         relative_file_path = os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD)
-        converted_mp3 = Path(relative_file_path).with_suffix(MP3_EXT)
-
         source = os.path.join(self.prepped, relative_file_path)
+
+        converted_mp3 = Path(relative_file_path).with_suffix(MP3_EXT)
         expected_audio = os.path.join(self.music, converted_mp3)
 
         report_path = os.path.join(self.result_files_dir, self.convert_file_name + RESULT_EXT)
@@ -309,7 +311,9 @@ class TestGuiAudioConversion(TestCase):
 
         @details Verifies audio file was converted to mp3, created in optional output location, and report file was generated.
 
-        @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.<br>
+        @note Test fixture must have a co-located album art file.<br>
+        Test fixture audio file type must be supported for conversion.<br>
+        Test fixture album folder name must match test fixture album metadata value.<br>
         Does create a converted mp3 file in the optional target directory and creates a report file in default output directory.
 
         @test Happy path.
@@ -366,8 +370,10 @@ class TestGuiAudioConversion(TestCase):
 
         @details Verifies audio files were converted to mp3, created in default output location, and folder/files counts are correct.
 
-        @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.<br>
-        Does create a converted mp3 file in the default target directory and creates a report file in default output directory.
+        @note Test fixture must have a co-located album art file, and file types must be supported for conversion.<br>
+        Test fixture audio file and co-located album art files must be copied to the temporary source folder.<br>
+        Only last processed file is in report file, therefore not part of this test.<br>
+        Does create converted mp3 files in the default output location.
 
         @test Happy path.
 
@@ -407,8 +413,10 @@ class TestGuiAudioConversion(TestCase):
 
         @details Verifies audio files were converted to mp3, created in optional output location, and folder/files counts are correct.
 
-        @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.<br>
-        Does create a converted mp3 file in the default target directory and creates a report file in default output directory.
+        @note Test fixture must have a co-located album art file, and file types must be supported for conversion.<br>
+        Test fixture audio file and co-located album art files must be copied to the temporary source folder.<br>
+        Only last processed file is in report file, therefore not part of this test.<br>
+        Does create converted mp3 files in the optional output location.
 
         @test Happy path.
 
@@ -450,8 +458,10 @@ class TestGuiAudioConversion(TestCase):
 
         @details Verifies specified audio files were converted to mp3, created in default output location, and folder/files counts are correct.
 
-        @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.<br>
-        Does create a converted mp3 file in the default target directory and creates a report file in default output directory.
+        @note Test fixture must have a co-located album art file, and file types must be supported for conversion.<br>
+        Test fixture audio file and co-located album art files must be copied to the temporary source folder.<br>
+        Only last processed file is in report file, therefore not part of this test.<br>
+        Does create converted mp3 file in the optional output location.
 
         @test Happy path.
 

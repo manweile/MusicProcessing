@@ -63,7 +63,7 @@ class TestCliAudioConversion(TestCase):
 
     @details Verifies the CLI correctly handles audio conversion operations.<br>
     These tests use extensive test fixtures to handle test cases occurring in cli mode.<br>
-    The underlying model helper functions are tested in the AudioMetadata model test suite.<br>
+    The underlying audio conversion model helper functions are tested in the AudioMetadata model test suite.
     '''
 
     def _copy_all_fixtures(self, fixtures: list[str], target: str):
@@ -133,6 +133,11 @@ class TestCliAudioConversion(TestCase):
         os.makedirs(self.prepped, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
 
+        # create optional target folder for converted files and ensure cleanup after the test cases
+        self.converted = os.path.join(self.temp_dir.name, TEST_TEMP_CONVERTED)
+        os.makedirs(self.converted, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.converted, ignore_errors=True)
+
         # @todo mvc-refactoring will eventually change generated_files
 
         # create temp default output location; cleanup will handle directory itself & all subdirectories within it
@@ -147,11 +152,6 @@ class TestCliAudioConversion(TestCase):
         # create default output result location where reports will be stored
         self.result_files_dir = os.path.join(self.generated_files, RESULT_DIR)
         os.makedirs(self.result_files_dir, exist_ok=True)
-
-        # create optional target folder for converted files and ensure cleanup after the test cases
-        self.converted = os.path.join(self.temp_dir.name, TEST_TEMP_CONVERTED)
-        os.makedirs(self.converted, exist_ok=True)
-        self.addCleanup(shutil.rmtree, self.converted, ignore_errors=True)
 
         # @todo mvc-refactoring will eventually change GENERATED_PATH
 
@@ -171,7 +171,9 @@ class TestCliAudioConversion(TestCase):
 
         @details Verifies audio file was converted to mp3, created in default output location, and report file was generated.
 
-        @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.
+        @note Test fixture must have a co-located album art file.<br>
+        Test fixture audio file type must be supported for conversion.<br>
+        Test fixture album folder name must match test fixture album metadata value.<br>
         Does create a converted mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
@@ -185,10 +187,11 @@ class TestCliAudioConversion(TestCase):
 
         # specify the source and expected result files for conversion
         relative_file_path = os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD)
-        converted_mp3 = Path(relative_file_path).with_suffix(".mp3")
-
         source = os.path.join(self.prepped, relative_file_path)
+
+        converted_mp3 = Path(relative_file_path).with_suffix(".mp3")
         expected_audio = os.path.join(self.music, converted_mp3)
+
         report_path = os.path.join(self.result_files_dir, self.convert_file_name + RESULT_EXT)
 
         # convert each prepped audio file, use default target, no spinner or progress
@@ -207,7 +210,9 @@ class TestCliAudioConversion(TestCase):
 
         @details The source audio file must have a co-located Folder.jpg file.
 
-        @note Test fixture must have a co-located album art file. Audio file type must be supported for conversion.
+        @note Test fixture must have a co-located album art file.<br>
+        Test fixture audio file type must be supported for conversion.<br>
+        Test fixture album folder name must match test fixture album metadata value.<br>
         Does create a converted mp3 file in the optional target directory and creates a report file in default output directory.
 
         @test Happy path.
