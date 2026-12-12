@@ -73,11 +73,6 @@ ARG_HELP_OPT_TARGET = "optional target path"
 # @details use when needing mandatory file path input
 ARG_HELP_AUDIO = "mandatory audio file path"
 
-## @var ARG_HELP_GENRE
-# @brief add argument help
-# @details use when needing mandatory genre input
-ARG_HELP_GENRE = "mandatory genre csv file path"
-
 ## @var ARG_HELP_LEVEL
 # @brief add argument help
 # @details use when needing mandatory normalization type

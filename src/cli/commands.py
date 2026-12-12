@@ -97,7 +97,6 @@ _COMMAND_ARGUMENTS = {
     "rename-album-directories": ("tld",),
     "rms-file": ("file", "target"),
     "set-album-art": ("tld",),
-    "update-genres": ("tld", "csv"),
     "update-playlist": ("m3u"),
     "update-walk": ("tld",)
 }
@@ -391,19 +390,6 @@ def set_album_art(tld_path: str):
     '''
 
     art.set_album_art(tld_path)
-
-
-def update_genres(tld_path: str, csv_path: str):
-    '''
-    @brief Updates genre metadata from a CSV file.
-
-    @details Applies artist genre mappings to supported descendant audio files.
-
-    @param tld_path {str} The top-level directory containing audio files.
-    @param csv_path {str} The path to the artist genre CSV file.
-    '''
-
-    metadata.update_genres(tld_path, csv_path)
 
 
 def update_playlist(input_m3u: str, target: str = None):

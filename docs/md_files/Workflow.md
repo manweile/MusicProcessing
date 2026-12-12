@@ -524,36 +524,6 @@ From File Explorer, or MP3Tag, highlight the directory(s) with the songs you wan
 Can be tld, fld, or sld; what level you use determines how many songs you want to deal with.<br>
 Select the songs you want to set genre for, open the the tag view side bar, put the genre in the input field, click save icon.<br>
 
-### update-genres-from-csv
-
-Updates genre metadata from artist & genre CSV mappings, one artist to one genre mapping.<br>
-The artist name and genre datums can be a compound term where the constituent values are space separated.<br>
-This function *requires an ascending sorted by artist name csv file in the tld*; the function uses relative pathing.<br>
-It's a top level directory only function, so you **must** supply the tld, and **only** the tld. Does not work with fld & sld.
-
-Example artist_genre.csv:
-
-artist name,artist genre<br>
-Bachman-Turner Overdrive,Classic Rock<br>
-Bad Company,Classic Rock<br>
-Barenaked Ladies,Alternative Rock<br>
-Beach Boys,Pop Rock<br>
-Bee Gees, Pop Rock<br>
-Beth Hart and Joe Bonamassa,Blues<br>
-Blondie,New Wave<br>
-Blu Cantrell,Pop<br>
-Blue Rodeo,Folk Rock<br>
-Bonnie Raitt,Blues Rock<br>
-Bonnie Tyler,Pop Rock<br>
-Boston,Rock<br>
-Brad Paisley,Country<br>
-Brandi Carlile,Indie<br>
-Bruce Springsteen,Rock<br>
-Huey Lewis & The News,Movie Soundtrack<br>
-Stephen Page,Alternative Rock
-
-command line: `python main.py update-genres "Drive:/path/to/tld" "Drive:/path/to/artist_genre.csv"`
-
 ## Extraneous File & Directory Cleanup
 
 Windows File Explorer and Windows Media Player are sloppy actors.<br>
@@ -645,6 +615,22 @@ If you use the default target, it's up to you to move the leveled files if you a
 You may want to run the `clip-check-file` or `clip-check-walk` functions *before* running any leveling.<br>
 The functions output a list, `clip-check-file.txt` in `/MusicProcessing/src/generated_files/result_files/`.
 
+#### clip-check-file
+
+`clip-check-file` analyzes the specified MP3 file and returns volume normalization information in a file.<br>
+The file, `clip-check-file.txt`, will be *overwritten* by subsequent executions.
+
+command line: `python main.py clip-check-file "Drive:/path/to/audio file"`
+
+#### clip-check-walk
+
+`clip-check-walk` is the directory walking wrapper around `clip-check-file`.<br>
+The file, `clip-check-file.txt`, will be be *appended* to by subsequent executions.
+
+Works with tld (top) and fld (artist), but not sld (album) path input.
+
+command line: `python main.py clip-check-walk "Drive:/path/to/tld/or fld"`<br>
+
 ### EBU R128
 
 I am using the the ffmpeg loudnorm filter, which is the EBU R128 international broadcast audio standard
@@ -726,22 +712,6 @@ command line: `python main.py update-walk "Drive:/path/to/tld"`
 These information functions generate a file (csv and/or txt).<br>
 The files are in the special `/MusicProcessing/src/generated_files/` directory, under `csv_file/`s and/or `result_files/`.<br>
 Any previous output files *may* be overwritten, so save previous versions if you want to preserve history *before* running an information function.
-
-#### clip-check-file
-
-`clip-check-file` analyzes the specified MP3 file and returns volume normalization information in a file.<br>
-The file, `clip-check-file.txt`, will be *overwritten* by subsequent executions.
-
-command line: `python main.py clip-check-file "Drive:/path/to/audio file"`
-
-#### clip-check-walk
-
-`clip-check-walk` is the directory walking wrapper around `clip-check-file`.<br>
-The file, `clip-check-file.txt`, will be be *appended* to by subsequent executions.
-
-Works with tld (top) and fld (artist), but not sld (album) path input.
-
-command line: `python main.py clip-check-walk "Drive:/path/to/tld/or fld"`<br>
 
 #### get-audio-file-list
 

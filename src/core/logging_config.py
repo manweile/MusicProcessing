@@ -30,6 +30,7 @@ from src.core.constants import LOG_DIR                      # for the log files 
 from src.core.constants import LOG_EXT                      # for the log file extension
 from src.core.constants import RESULT_DIR                   # for the result files directory
 from src.core.constants import UTF8                         # for the text encoding
+
 from src.core.paths import GENERATED_PATH                   # for the base generated files path
 
 # Local Module Classes

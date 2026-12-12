@@ -42,6 +42,7 @@ from tests.support import FakeProgress                      # recording progress
 # Local Module Constants
 from src.core.constants import AUDIO_FILES                  # directory containing audio files
 from src.core.constants import CSV_DIR                      # directory containing CSV files
+from src.core.constants import CSV_EXT                      # file extension for CSV files
 from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
 from src.core.constants import FOLDER_ART                   # directory containing folder art images
 from src.core.constants import M3U_EXT                      # file extension for M3U playlist files
@@ -335,45 +336,6 @@ class TestAudioMetadata(TestCase):
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
 
-    # @classmethod
-    # def tearDownClass(cls):
-    #     '''
-    #     @brief Clean up walk-test source files and directories.
-
-    #     @details Removes converted, prepared, and genre-update fixture directories after the test suite completes.
-
-    #     @param cls {type[TestAudioMetadata]} Test class containing shared fixture paths.
-    #     '''
-
-    #     def remove_readonly(function, path, exception):
-    #         '''
-    #         @brief Helper function to remove read-only files and directories.
-
-    #         @details Changes the file permissions to writable before attempting to delete the file or directory.<br>
-    #         Nested because it is only used within the context of the tearDownClass method and is not needed elsewhere.
-
-    #         @param function {function} The function to call for removing the file or directory.
-    #         @param path {str} The path to the file or directory to remove.
-
-    #         @param exception {Exception} The exception raised during the removal attempt.
-    #         '''
-
-    #         os.chmod(path, stat.S_IWRITE)
-    #         function(path)
-
-    #     # Force garbage collection to clean up any lingering file handles or references before removing directories
-    #     gc.collect()
-
-    #     if os.path.exists(cls.converted):
-    #         shutil.rmtree(cls.converted, onexc=remove_readonly)
-
-    #     if os.path.exists(cls.prepped):
-    #         shutil.rmtree(cls.prepped, onexc=remove_readonly)
-
-    #     if os.path.exists(cls.genre):
-    #         shutil.rmtree(cls.genre, onexc=remove_readonly)
-
-
     def setUp(self):
         '''
         @brief Sets up the test environment for each test method.
@@ -408,7 +370,11 @@ class TestAudioMetadata(TestCase):
         self.music_dir = os.path.join(self.generated_files, MUSIC_TLD)
         os.makedirs(self.music_dir, exist_ok=True)
 
-        # create default output result location where reports will be stored
+        # create default output result location where csv reports will be stored
+        self.csv_files_dir = os.path.join(self.generated_files, CSV_DIR)
+        os.makedirs(self.csv_files_dir, exist_ok=True)
+
+        # create default output result location where text reports will be stored
         self.result_files_dir = os.path.join(self.generated_files, RESULT_DIR)
         os.makedirs(self.result_files_dir, exist_ok=True)
 
@@ -421,76 +387,64 @@ class TestAudioMetadata(TestCase):
         self.addCleanup(generated_path_patcher.stop)
 
 
-    # def tearDown(self):
-    #     '''
-    #     @brief Clean up generated audio files and directories.
-
-    #     @details Removes generated normalization files after each test case.
-
-    #     @param self {TestAudioMetadata} Test instance containing generated output paths.
-    #     '''
-
-    #     if os.path.exists(self.test_tld):
-    #         shutil.rmtree(self.test_tld)
-
-
     # @todo fix errors
     # @todo move to cli name management
     # def test_create_album_dir_sanitized(self):
-        # '''
-        # @brief Tests creating an album sub-directory in an artist directory.
+    #     '''
+    #     @brief Tests creating an album sub-directory in an artist directory.
 
-        # @details Double test, verifies creation of album folder with sanitized album name.
+    #     @details Verifies creation of album folder with sanitized album name.
 
-        # @note Test fixture must not have album folder level and must have invalid characters in album metadata.
-        # Does create artefacts
+    #     @note Test fixture must not have album folder level and must have invalid characters in album metadata.
+    #     Does create artefacts
 
-        # @test Happy path.
+    #     @test Happy path.
 
-        # @param self {TestAudioMetadata} The instance of the test class.
-        # '''
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
 
-        # test_fixtures = [TEST_MP3_DIAMOND_RIO]
+    #     test_fixtures = [TEST_MP3_DIAMOND_RIO]
 
-        # for audio_file in test_fixtures:
-        #     # determine the relative path of the audio file with respect to the test root directory
-        #     relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+    #     for audio_file in test_fixtures:
+    #         # determine the relative path of the audio file with respect to the test root directory
+    #         relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
 
-        #     # split out folder levels
-        #     path_parts = relative_file_path.split(os.sep)
+    #         # split out folder levels
+    #         path_parts = relative_file_path.split(os.sep)
 
-        #     # only one audio test fixture without an artist (fld) level, and it's not relevant here
-        #     # so will ALWAYS have artist (fld) level; no point to have guard on parts length
-        #     artist = path_parts[0]
+    #         # only one audio test fixture without an artist (fld) level, and it's not relevant here
+    #         # so will ALWAYS have artist (fld) level; no point to have guard on parts length
+    #         artist = path_parts[0]
 
-        #     # for the test, we always copy files into the artist directory only (not album subdirectories) so that create_album_dirs has work to do
-        #     target_dir = os.path.join(self.prepped, artist)
+    #         # for the test, we always copy files into the artist directory only (not album subdirectories) so that create_album_dirs has work to do
+    #         target_dir = os.path.join(self.prepped, artist)
 
-        #     # now make the target directory if it doesn't exist and copy files
-        #     os.makedirs(target_dir, exist_ok=True)
-        #     target_file = os.path.join(target_dir, os.path.basename(audio_file))
-        #     shutil.copy2(audio_file, target_file)
+    #         # now make the target directory if it doesn't exist and copy files
+    #         os.makedirs(target_dir, exist_ok=True)
+    #         target_file = os.path.join(target_dir, os.path.basename(audio_file))
+    #         shutil.copy2(audio_file, target_file)
 
-        # # expected album directories after creation
-        # expected_dir = os.path.join(self.prepped, "Diamond Rio", "Common Thread- The Songs of the Eagles")
+    #     # expected album directories after creation
+    #     expected_dir = os.path.join(self.prepped, "Diamond Rio", "Common Thread- The Songs of the Eagles")
 
-        # # get the expected file name from the audio file itself
-        # relative_file_path = os.path.relpath(TEST_MP3_DIAMOND_RIO, TESTS_TLD)
-        # test_mp3 = Path(relative_file_path).with_suffix(".mp3")
-        # expected_file = os.path.join(expected_dir, test_mp3.name)
+    #     # get the expected file name from the audio file itself
+    #     relative_file_path = os.path.relpath(TEST_MP3_DIAMOND_RIO, TESTS_TLD)
+    #     test_mp3 = Path(relative_file_path).with_suffix(".mp3")
+    #     expected_file = os.path.join(expected_dir, test_mp3.name)
 
-        # # no progress bar for unit test
-        # metadata.create_album_dirs(self.prepped, None)
+    #     # no progress bar for unit test
+    #     metadata.create_album_dirs(self.prepped, None)
 
-        # # confirm expected directory exists
-        # dir_exists = os.path.exists(expected_dir)
-        # self.assertTrue(dir_exists)
+    #     # confirm expected directory exists
+    #     dir_exists = os.path.exists(expected_dir)
+    #     self.assertTrue(dir_exists)
 
-        # # confirm expected file exists
-        # file_exists = os.path.exists(expected_file)
-        # self.assertTrue(file_exists)
+    #     # confirm expected file exists
+    #     file_exists = os.path.exists(expected_file)
+    #     self.assertTrue(file_exists)
 
 
+    # @todo move to cli name management
     # @todo rethink these tests for error cases in album directory creation
     # create_album_dirts can throw & log;
     # - RuntimeError while moving a file to newly created album folder
@@ -524,6 +478,7 @@ class TestAudioMetadata(TestCase):
     #     mock_album_metadata.reset_mock(return_value=True, side_effect=True)
 
 
+    # @todo move to cli name management
     # def test_create_album_dir_value(self):
     #     '''
     #     @brief Tests creating an album sub-directory in an artist directory.
@@ -550,52 +505,60 @@ class TestAudioMetadata(TestCase):
     #     mock_album_metadata.reset_mock(return_value=True, side_effect=True)
 
 
-    # def test_get_mutagen_tags(self):
-    #     '''
-    #     @brief Test getting tags for any type of audio file.
+    def test_get_mutagen_tags(self):
+        '''
+        @brief Test getting tags for any type of audio file.
 
-    #     @details The function should correctly retrieve metadata tags for various audio file formats.
+        @details The function should correctly retrieve metadata tags for various audio file formats.
 
-    #     @note ipsum lorem
+        @note The test fixtures must have valid metadata.<br>
+        Expected tags counts are coupled to the specific test fixtures used.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
 
-    #     @test Happy path.
+        @test Happy path.
 
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
 
-    #     for src_file in self.converted_file_paths:
-    #         tags = metadata.get_mutagen_tags(src_file)
-    #         tags_list = tags.values()
-    #         if src_file == TEST_M4A_EAGLES:
-    #             self.assertTrue(len(tags_list) == 32)
-    #         elif src_file == TEST_MP3_ABBA:
-    #             self.assertTrue(len(tags_list) == 9)
-    #         elif src_file == TEST_WMA_CCR:
-    #             self.assertTrue(len(tags_list) == 30)
-    #         elif src_file == TEST_FLAC_CREAM_BADGE:
-    #             self.assertTrue(len(tags_list) == 22)
+        test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
 
+        for audio_file in test_fixtures:
+            tags = metadata.get_mutagen_tags(audio_file)
 
-    # def test_get_mutagen_tags_wo_metadata(self):
-    #     '''
-    #     @brief Test getting tags for any type of audio file that is without metadata.
+            tags_list = tags.values()
 
-    #     @details The audio file specified does not contain any metadata tags, so the function is expected to return None.
-
-    #     @note ipsum lorem
-
-    #     @test Error case.
-
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
-
-    #     tags = None
-
-    #     tags = metadata.get_mutagen_tags(TEST_MP3_NO_TAG)
-
-    #     self.assertIsNone(tags)
+            if audio_file == TEST_M4A_EAGLES:
+                self.assertTrue(len(tags_list) == 32)
+            elif audio_file == TEST_MP3_ABBA:
+                self.assertTrue(len(tags_list) == 9)
+            elif audio_file == TEST_WMA_CCR:
+                self.assertTrue(len(tags_list) == 30)
+            elif audio_file == TEST_FLAC_CREAM_BADGE:
+                self.assertTrue(len(tags_list) == 22)
 
 
+    def test_get_mutagen_tags_wo_metadata(self):
+        '''
+        @brief Test getting tags for any type of audio file that is without metadata.
+
+        @details The audio file specified does not contain any metadata tags, so the function is expected to return None.
+
+        @note The test fixtures must not have any metadata.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
+
+        @test Error case.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        tags = None
+
+        tags = metadata.get_mutagen_tags(TEST_MP3_NO_TAG)
+
+        self.assertIsNone(tags)
+
+    # @todo move to cli information
+    # @todo port to gui information
     # def test_get_media_info(self):
     #     '''
     #     @brief Tests returns dictionary with media info.
@@ -638,6 +601,7 @@ class TestAudioMetadata(TestCase):
     #     self.assertGreater(float(results_dict['duration']), 0)
 
 
+    # @todo move to cli information
     # @patch('src.models.audio_info.audio_metadata.SubprocessUtilities.popen_pipe')
     # def test_get_media_info_regex_no_dict(self, mock_popen_pipe):
     #     '''
@@ -660,70 +624,75 @@ class TestAudioMetadata(TestCase):
     #     expected_dict = {"index": "0", "filename": f"{TEST_MP3_ABBA}"}
     #     self.assertDictEqual(results_dict, expected_dict)
 
+
+    # @todo move to cli information
+    # @todo port to gui information
     # @todo fix errors
     # @todo rewrite test to preferred setUp pattern;
     # def test_get_media_info_walk(self):
-        # '''
-        # @brief Tests getting media info (codec, duration, size, bitrate...) for audio files in top level directory.
+    #     '''
+    #     @brief Tests getting media info (codec, duration, size, bitrate...) for audio files in top level directory.
 
-        # @details The function should correctly retrieve media information for all audio files located in top level directory of the specified path.
+    #     @details The function should correctly retrieve media information for all audio files located in top level directory of the specified path.
 
-        # @note ipsum lorem
-        # Ffmpeg version may affect the number of keys returned by ffprobe, so minimum key counts are used for validation.
+    #     @note ipsum lorem
+    #     Ffmpeg version may affect the number of keys returned by ffprobe, so minimum key counts are used for validation.
 
-        # @test Happy path.
+    #     @test Happy path.
 
-        # @param self {TestAudioMetadata} The instance of the test class.
-        # '''
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
 
-        # # use the ConvertedMusic dir
-        # metadata.get_media_info_walk(self.converted, None)
+    #     # use the ConvertedMusic dir
+    #     metadata.get_media_info_walk(self.converted, None)
 
-        # txt_filename = "get_media_info_walk" + RESULT_EXT
-        # txt_path = os.path.join(self.txt_dir, txt_filename)
+    #     txt_filename = "get_media_info_walk" + RESULT_EXT
+    #     txt_path = os.path.join(self.txt_dir, txt_filename)
 
-        # output_exists = os.path.exists(txt_path)
-        # self.assertTrue(output_exists)
+    #     output_exists = os.path.exists(txt_path)
+    #     self.assertTrue(output_exists)
 
-        # # check for major values in the output text file
-        # with open(txt_path, "r") as f:
-        #     lines = f.readlines()
+    #     # check for major values in the output text file
+    #     with open(txt_path, "r") as f:
+    #         lines = f.readlines()
 
-        # # Check that files are processed (file paths appear in output)
-        # self.assertTrue(any(self.mp3_line in line for line in lines), f"File not found in output: {self.mp3_line}")
-        # self.assertTrue(any(self.wma_line in line for line in lines), f"File not found in output: {self.wma_line}")
-        # self.assertTrue(any(self.m4a_line in line for line in lines), f"File not found in output: {self.m4a_line}")
-        # self.assertTrue(any(self.flac_line in line for line in lines), f"File not found in output: {self.flac_line}")
+    #     # Check that files are processed (file paths appear in output)
+    #     self.assertTrue(any(self.mp3_line in line for line in lines), f"File not found in output: {self.mp3_line}")
+    #     self.assertTrue(any(self.wma_line in line for line in lines), f"File not found in output: {self.wma_line}")
+    #     self.assertTrue(any(self.m4a_line in line for line in lines), f"File not found in output: {self.m4a_line}")
+    #     self.assertTrue(any(self.flac_line in line for line in lines), f"File not found in output: {self.flac_line}")
 
-        # # Check for minimum acceptable key counts (allowing for ffprobe version differences)
-        # # Older ffprobe versions output fewer fields so we check for minimum rather than exact counts
-        # file_key_thresholds = [
-        #     (self.mp3_line, 37),
-        #     (self.wma_line, 36),
-        #     (self.m4a_line, 54),                            # Was 56 on Windows ffprobe; 54+ on Ubuntu is acceptable
-        #     (self.flac_line, 54)                            # Was 56 on Windows ffprobe; 54+ on Ubuntu is acceptable
-        # ]
+    #     # Check for minimum acceptable key counts (allowing for ffprobe version differences)
+    #     # Older ffprobe versions output fewer fields so we check for minimum rather than exact counts
+    #     file_key_thresholds = [
+    #         (self.mp3_line, 37),
+    #         (self.wma_line, 36),
+    #         (self.m4a_line, 54),                            # Was 56 on Windows ffprobe; 54+ on Ubuntu is acceptable
+    #         (self.flac_line, 54)                            # Was 56 on Windows ffprobe; 54+ on Ubuntu is acceptable
+    #     ]
 
-        # # Check each expected file's key count against the minimum threshold
-        # for expected_file_path, minimum_key_count in file_key_thresholds:
-        #     matching_output_line = None
+    #     # Check each expected file's key count against the minimum threshold
+    #     for expected_file_path, minimum_key_count in file_key_thresholds:
+    #         matching_output_line = None
 
-        #     # Find the line in the output that corresponds to the expected file path
-        #     for output_line in lines:
-        #         if expected_file_path in output_line:
-        #             matching_output_line = output_line
-        #             break
+    #         # Find the line in the output that corresponds to the expected file path
+    #         for output_line in lines:
+    #             if expected_file_path in output_line:
+    #                 matching_output_line = output_line
+    #                 break
 
-        #     self.assertIsNotNone(matching_output_line, f"File not found in output: {expected_file_path}")
+    #         self.assertIsNotNone(matching_output_line, f"File not found in output: {expected_file_path}")
 
-        #     # Extract key count from line like "path/to/file.ext has 37 keys"
-        #     key_count_match = re.search(r'has (\d+) keys', matching_output_line)
-        #     self.assertIsNotNone(key_count_match, f"Could not parse key count from: {matching_output_line}")
+    #         # Extract key count from line like "path/to/file.ext has 37 keys"
+    #         key_count_match = re.search(r'has (\d+) keys', matching_output_line)
+    #         self.assertIsNotNone(key_count_match, f"Could not parse key count from: {matching_output_line}")
 
-        #     key_count = int(key_count_match.group(1))
-        #     result_text = f"File has {key_count} keys, expected at least {minimum_key_count}: {expected_file_path}"
-        #     self.assertGreaterEqual(key_count, minimum_key_count, result_text)
+    #         key_count = int(key_count_match.group(1))
+    #         result_text = f"File has {key_count} keys, expected at least {minimum_key_count}: {expected_file_path}"
+    #         self.assertGreaterEqual(key_count, minimum_key_count, result_text)
 
+
+    # @todo move to cli information
     # @todo fix errors
     # @todo rewrite test to preferred setUp pattern;
     # def test_get_media_info_walk_invalid_pattern(self):
@@ -754,6 +723,8 @@ class TestAudioMetadata(TestCase):
     #     self.assertTrue(output_exists)
     #     self.assertEqual(file_size, 0)
 
+
+    # @todo move to cli information
     # @todo rewrite test to preferred setUp pattern;
     # def test_get_media_info_walk_pattern(self):
     #     '''
@@ -810,138 +781,149 @@ class TestAudioMetadata(TestCase):
     #         self.assertGreaterEqual(key_count, minimum_key_count, result_text)
 
 
-    # def test_get_ffprobe_tags(self):
-    #     '''
-    #     @brief Tests getting media tags.
+    def test_get_ffprobe_tags(self):
+        '''
+        @brief Tests getting media tags.
 
-    #     @details The function should correctly retrieve all metadata tags from the specified audio file.
+        @details The function should correctly retrieve all metadata tags from the specified audio file.
 
-    #     @note ipsum lorem
+        @note The test fixtures must have valid metadata.<br>
+        Expected tags counts are coupled to the specific test fixtures used.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
 
-    #     @test Happy path.
+        @test Happy path.
 
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
 
-    #     # no matter the os/environment, inner dict TAG is always same
-    #     tag_dict = {
-    #         'title': 'Live', 'artist': 'Crush', 'track': '1/12', 'album': 'Here', 'disc': '1/1', 'genre': 'Pop', 'TMED': 'CD', 'TORY': '2002',
-    #         'MusicBrainz Release Track Id': '2475137d-6745-3951-a361-d4c29798f5d1', 'album_artist': 'Crush', 'TSO2': 'Crush', 'artist-sort': 'Crush',
-    #         'composer': 'Paul Lamb', 'SCRIPT': 'Latn', 'publisher': 'Sonic Records', 'ARTISTS': 'Crush', 'ASIN': 'B000065PP6', 'originalyear': '2002',
-    #         'BARCODE': '627915092229', 'CATALOGNUMBER': '2 50922', 'MusicBrainz Album Type': 'album', 'MusicBrainz Album Status': 'official',
-    #         'MusicBrainz Album Release Country': 'CA', 'Acoustid Id': '4fdf7757-ba58-4a4b-a1df-1ad4d102a474',
-    #         'MusicBrainz Album Id': '18f635aa-dc20-4fbf-a3f3-d63de3bd0fb6', 'MusicBrainz Artist Id': '6d5088d8-e756-47c4-84ae-bc675dee004f',
-    #         'MusicBrainz Album Artist Id': '6d5088d8-e756-47c4-84ae-bc675dee004f',
-    #         'MusicBrainz Release Group Id': 'a7927f70-2431-3a58-b7ae-48576808cec1', 'date': '2002'
-    #     }
+        # no matter the os/environment, inner dict TAG is always same
+        tag_dict = {
+            'title': 'Live', 'artist': 'Crush', 'track': '1/12', 'album': 'Here', 'disc': '1/1', 'genre': 'Pop', 'TMED': 'CD', 'TORY': '2002',
+            'MusicBrainz Release Track Id': '2475137d-6745-3951-a361-d4c29798f5d1', 'album_artist': 'Crush', 'TSO2': 'Crush', 'artist-sort': 'Crush',
+            'composer': 'Paul Lamb', 'SCRIPT': 'Latn', 'publisher': 'Sonic Records', 'ARTISTS': 'Crush', 'ASIN': 'B000065PP6', 'originalyear': '2002',
+            'BARCODE': '627915092229', 'CATALOGNUMBER': '2 50922', 'MusicBrainz Album Type': 'album', 'MusicBrainz Album Status': 'official',
+            'MusicBrainz Album Release Country': 'CA', 'Acoustid Id': '4fdf7757-ba58-4a4b-a1df-1ad4d102a474',
+            'MusicBrainz Album Id': '18f635aa-dc20-4fbf-a3f3-d63de3bd0fb6', 'MusicBrainz Artist Id': '6d5088d8-e756-47c4-84ae-bc675dee004f',
+            'MusicBrainz Album Artist Id': '6d5088d8-e756-47c4-84ae-bc675dee004f',
+            'MusicBrainz Release Group Id': 'a7927f70-2431-3a58-b7ae-48576808cec1', 'date': '2002'
+        }
 
-    #     media_tags = metadata.get_ffprobe_tags(TEST_MP3_CRUSH)
+        media_tags = metadata.get_ffprobe_tags(TEST_MP3_CRUSH)
 
-    #     self.assertDictEqual(media_tags, tag_dict)
-
-
-    # @patch('src.models.audio_info.audio_metadata.SubprocessUtilities.subprocess_run')
-    # def test_get_ffprobe_tags_json_error(self, mock_subprocess_run):
-    #     '''
-    #     @brief Test media-tag parsing with invalid JSON output.
-
-    #     @details Verifies invalid mocked ffprobe JSON raises a JSON decode error.<br>
-
-    #     @note ipsum lorem
-    #     Patching SubprocessUtilities.subprocess_run return value to provide invalid JSON output.
-
-    #     @code{.text}
-    #     get
-    #     ffprobe -v quiet -of json -show_entries format_tags "D:\\MusicProcessing\\tests\\Music\\Crush\\Here\\Crush-Live.mp3"
-    #     @endcode
-
-    #     @test Error case.
-
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     @param mock_subprocess_run {Mock} Patched subprocess runner returning invalid JSON.
-
-    #     @exception JSONDecodeError Mocked ffprobe output is not valid JSON.
-    #     '''
-
-    #     mock_subprocess_run.return_value = CompletedProcess(
-    #         args=[
-    #             'ffprobe', '-v', 'quiet', '-of', 'json', '-show_entries', 'format_tags',
-    #             'D:\\MusicProcessing\\tests\\Music\\Crush\\Here\\Crush-Live.mp3'
-    #         ],
-    #         returncode=0,
-    #         stdout=(
-    #             '{\n'
-    #             '  "format": {\n'
-    #             '    "tags": {\n'
-    #             '      "title": "Live",\n'
-    #             '      "artist": "Crush",\n'
-    #             '      "track": "1/12",\n'
-    #             '      "album": "Here",\n'
-    #             '      "disc": "1/1",\n'
-    #             '      "genre": "Pop",\n'
-    #             '      "album_artist": "Crush",\n'
-    #             '      "composer": "Paul Lamb",\n'
-    #             '      "publisher": "Sonic Records",\n'
-    #             '      "originalyear": "2002",\n'
-    #             '      "date": "2002"\n'
-    #             '    }\n'
-    #             '  }\n'
-    #             '\n'                                        # should be '}\n', missing close brace causes JSONDecodeError with lineno=18
-    #         ),
-    #         stderr=''
-    #     )
-
-    #     media_tags = None
-
-    #     with self.assertRaises(JSONDecodeError) as cm:
-    #         media_tags = metadata.get_ffprobe_tags(TEST_MP3_CRUSH)
-
-    #     self.assertIsNone(media_tags)
-    #     self.assertEqual("JSONDecodeError", cm.exception.__class__.__name__)
-    #     self.assertEqual(18, cm.exception.lineno)
-
-    # # @todo rewrite test to preferred setUp pattern;
-    # def test_get_metadata_class(self):
-    #     '''
-    #     @brief Test getting metadata class of any audio file.
-
-    #     @details The function should correctly identify the metadata class of the given audio file.
-
-    #     @note ipsum lorem
-
-    #     @test Happy path.
-
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
-
-    #     # walk through ConvertedMusic files
-    #     for file_path in self.converted_file_paths:
-    #         audio_file = mutagen.File(file_path)
-    #         expected_class = audio_file.__class__.__name__
-    #         metadata_class = metadata.get_metadata_class(file_path)
-    #         self.assertEqual(metadata_class, expected_class)
+        self.assertDictEqual(media_tags, tag_dict)
 
 
-    # def test_get_metadata_class_invalid_fail(self):
-    #     '''
-    #     @brief Test try getting metadata class of invalid file.
+    @patch('src.models.audio_info.audio_metadata.SubprocessUtilities.subprocess_run')
+    def test_get_ffprobe_tags_json_error(self, mock_subprocess_run):
+        '''
+        @brief Test media-tag parsing with invalid JSON output.
 
-    #     @details The function should raise a ValueError when attempting to get the metadata class of an invalid file.
+        @details Verifies invalid mocked ffprobe JSON raises a JSON decode error.<br>
 
-    #     @note ipsum lorem
+        @note The test fixtures must have valid metadata.<br>
+        Expected tags counts are coupled to the specific test fixtures used.<br>
+        Test is coupled to test fixture metadata and function raised JSON decode error.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.<br>
+        Patching SubprocessUtilities.subprocess_run return value to provide an invalid JSON output.
 
-    #     @test Error case.
+        @code{.text}
+        ffprobe -v quiet -of json -show_entries format_tags "Crush/Here/Crush-Live.mp3"
+        @endcode
 
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
+        @test Error case.
 
-    #     metadata_class = None
-    #     with self.assertRaises(ValueError) as cm:
-    #         metadata_class = metadata.get_metadata_class(TEST_M3U)
+        @param self {TestAudioMetadata} The instance of the test class.
+        @param mock_subprocess_run {Mock} Patched subprocess runner returning invalid JSON.
 
-    #     self.assertIsNone(metadata_class)
-    #     self.assertTrue("ValueError" in cm.exception.args[0])
+        @exception JSONDecodeError Mocked ffprobe output is not valid JSON.
+        '''
 
+        mock_subprocess_run.return_value = CompletedProcess(
+            args=[
+                'ffprobe', '-v', 'quiet', '-of', 'json', '-show_entries', 'format_tags',
+                'Crush/Here/Crush-Live.mp3'
+            ],
+            returncode=0,
+            stdout=(
+                '{\n'
+                '  "format": {\n'
+                '    "tags": {\n'
+                '      "title": "Live",\n'
+                '      "artist": "Crush",\n'
+                '      "track": "1/12",\n'
+                '      "album": "Here",\n'
+                '      "disc": "1/1",\n'
+                '      "genre": "Pop",\n'
+                '      "album_artist": "Crush",\n'
+                '      "composer": "Paul Lamb",\n'
+                '      "publisher": "Sonic Records",\n'
+                '      "originalyear": "2002",\n'
+                '      "date": "2002"\n'
+                '    }\n'
+                '  }\n'
+                '\n'                                        # should be '}\n', missing close brace causes JSONDecodeError with lineno=18
+            ),
+            stderr=''
+        )
+
+        media_tags = None
+
+        with self.assertRaises(JSONDecodeError) as cm:
+            media_tags = metadata.get_ffprobe_tags(TEST_MP3_CRUSH)
+
+        self.assertIsNone(media_tags)
+        self.assertEqual("JSONDecodeError", cm.exception.__class__.__name__)
+        self.assertEqual(18, cm.exception.lineno)
+
+
+    def test_get_metadata_class(self):
+        '''
+        @brief Test getting metadata class of any audio file.
+
+        @details The function should correctly identify the metadata class of the given audio file.
+
+        @note The test fixtures must be valid audio files.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
+
+        @test Happy path.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+
+        for audio_file in test_fixtures:
+            audio_file_obj = mutagen.File(audio_file)
+            expected_class = audio_file_obj.__class__.__name__
+
+            metadata_class = metadata.get_metadata_class(audio_file)
+
+            self.assertEqual(metadata_class, expected_class)
+
+
+    def test_get_metadata_class_invalid_fail(self):
+        '''
+        @brief Test try getting metadata class of invalid file.
+
+        @details The function should raise an error when attempting to get the metadata class of an invalid file.
+
+        @note Does not require a test fixture, and is coupled to function raised ValueError.<br>
+
+        @test Error case.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        metadata_class = None
+        with self.assertRaises(ValueError) as cm:
+            metadata_class = metadata.get_metadata_class(TEST_M3U)
+
+        self.assertIsNone(metadata_class)
+        self.assertTrue("ValueError" in cm.exception.args[0])
+
+
+    # @todo move to cli information
+    # @todo port to gui information
     # @todo fix errors
     # @todo rewrite test to preferred setUp pattern;
     # def test_get_tags_walk(self):
@@ -969,6 +951,9 @@ class TestAudioMetadata(TestCase):
     #     self.assertIn(f"{self.m4a_line} has 32 MP4 tags\n", lines)
     #     self.assertIn(f"{self.flac_line} has 22 FLAC tags\n", lines)
 
+
+    # @todo move to cli information
+    # @todo port to gui information
     # @todo rewrite test to preferred setUp pattern;
     # def test_get_tags_walk_pattern(self):
     #     '''
@@ -994,52 +979,427 @@ class TestAudioMetadata(TestCase):
     #     self.assertIn(f"{self.mp3_line} has 9 MP3 tags\n", lines)
 
 
-    # def test_has_art_tag_true(self):
-    #     '''
-    #     @brief Tests checking if an audio file has an embedded album art tag.
+    def test_has_art_tag_true(self):
+        '''
+        @brief Tests checking if an audio file has an embedded album art tag.
 
-    #     @details The function should correctly identify if the specified audio file contains an embedded album art tag.
+        @details The function should correctly identify if the specified audio file contains an embedded album art tag.
+
+        @note The test fixtures must have valid art metadata.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
+
+        @test Happy path.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_FLAC_CREAM_POLITICIAN, TEST_MP3_CRUSH, TEST_M4A_DAVIS, TEST_WMA_JOHN]
+
+        for audio_file in test_fixtures:
+            self.assertTrue(metadata.has_art_tag(audio_file))
+
+
+    def test_has_art_tag_false(self):
+        '''
+        @brief Tests checking if an audio file has an embedded album art tag.
+
+        @details The function should correctly identify if the specified audio file contains an embedded album art tag.
+
+        @note The test fixtures must not have valid art metadata.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
+
+        @test Happy path.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        has_art = metadata.has_art_tag(TEST_MP3_NO_TAG)
+        self.assertFalse(has_art)
+
+
+    def test_has_art_tag_invalid(self):
+        '''
+        @brief Tests checking if an audio file has an embedded album art tag.
+
+        @details The function should raise an error when the specified audio file has an invalid extension.
+
+        @note Does require a test fixture, and is coupled to function raised MusicProcessingError.<br>
+
+        @test Error case.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        has_art = None
+
+        err_msg = f"MusicProcessingError with file: {TEST_M3U} has invalid extension: {M3U_EXT}"
+
+        with self.assertRaises(MusicProcessingError) as cm:
+            has_art = metadata.has_art_tag(TEST_M3U)
+
+        self.assertIsNone(has_art)
+        self.assertTrue(cm.exception.args[0], err_msg)
+
+    # @todo rewrite test to preferred setUp pattern;
+    def test_load_any_file(self):
+        '''
+        @brief Tests attempt to load an audio file with mutagen.
+
+        @details The function should correctly load valid audio files using mutagen.
+
+        @note ipsum lorem
+
+        @test Happy path.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        for src_file in self.converted_file_paths:
+            loaded_file = metadata.load_any_file(src_file)
+            # @todo change test to assert specific audio class rather than checking membership in AUDIO_FILES
+            audio_class_name = loaded_file.__class__.__name__
+            self.assertTrue(audio_class_name in AUDIO_FILES)
+
+
+    def test_load_any_file_invalid(self):
+        '''
+        @brief Test loading a non-audio file with mutagen.
+
+        @details The function should raise a ValueError when attempting to load a non-audio file.
+
+        @note ipsum lorem
+
+        @test Error case.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        audio_file = None
+        file_path = TEST_M3U
+
+        with self.assertRaises(ValueError) as cm:
+            audio_file = metadata.load_any_file(file_path)
+
+        self.assertIsNone(audio_file)
+        err_msg = f"ValueError loading {TEST_M3U} returned None"
+        self.assertTrue(cm.exception.args[0], err_msg)
+
+
+    def test_load_any_file_non_extant(self):
+        '''
+        @brief Tests attempt to load a nonextant audio file with mutagen File function.
+
+        @details The function should raise a MutagenError when attempting to load a nonextant audio file.
+
+        @note ipsum lorem
+
+        @test Error case.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        audio_file = None
+        file_path = TEST_WAV_NONE
+
+        with self.assertRaises(MutagenError) as cm:
+            audio_file = metadata.load_any_file(file_path)
+
+        self.assertIsNone(audio_file)
+
+        '''
+        With a nonextant file, a mutagen load call will return a chained exception:
+        MutagenError encapsulating a FileNotFoundError, so we check the exception context dunder, disable logging to prevent console clutter.
+        '''
+        self.assertIsInstance(cm.exception.__context__, FileNotFoundError)
+
+
+    def test_map_m4a_tags(self):
+        '''
+        @brief Tests mapping native m4a tags to preferred id3 format.
+
+        @details The function should correctly map all relevant m4a tags to their corresponding ID3 tags.
+
+        @note Test case data is coupled to Eagles test fixture metadata.<br>
+        Does not require copying a test fixture.
+
+        @test Happy path.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        m4a_mapped = {
+            'TALB': 'Desperado',
+            'TPE2': 'The Eagles',
+            'TPE1': 'The Eagles',
+            'TCOM': 'Don Henley/Glenn Frey',
+            'TCOP': '1973 Asylum Records',
+            'TPOS': '1/1',
+            'TCON': 'Rock',
+            'TPUB': 'Asylum Records',
+            'TIT2': 'Desperado',
+            'TRCK': '5/11',
+            'TYER': '1973'
+        }
+
+        input_tags = metadata.get_mutagen_tags(TEST_M4A_EAGLES)
+        id3_tags = metadata.map_mp4_tags(input_tags)
+
+        self.assertDictEqual(id3_tags, m4a_mapped)
+
+
+    def test_map_flac_tags(self):
+        '''
+        @brief Tests mapping Cream-Badge FLAC tags to preferred ID3 format.
+
+        @details The function should correctly map all relevant FLAC tags to their corresponding ID3 tags.
+
+        @note Test case data is coupled to Cream Badge test fixture metadata.<br>
+        Does not require copying a test fixture.
+
+        @test Happy path.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        flac_mapped = {
+            'TALB': 'Goodbye',
+            'TPE2': 'Cream',
+            'TPE1': 'Cream',
+            'TCOM': 'Eric Clapton',
+            'TCOP': 'PMEDIA',
+            'TCON': 'Pop, Rock',
+            'TPUB': 'PMEDIA',
+            'TIT2': 'Badge',
+            'TRCK': '4',
+            'TYER': '1969',
+            'TPOS': '1/1'
+        }
+
+        input_tags = metadata.get_mutagen_tags(TEST_FLAC_CREAM_BADGE)
+        id3_tags = metadata.map_flac_tags(input_tags)
+
+        self.assertDictEqual(id3_tags, flac_mapped)
+
+
+    def test_map_mp3_tags(self):
+        '''
+        @brief Tests mapping native mp3 tags to preferred id3 format.
+
+        @details The function should correctly map all relevant MP3 tags to their corresponding ID3 tags.
+
+        @note Test case data is coupled to ABBAtest fixture metadata.<br>
+        Does not require copying a test fixture.
+
+        @test Happy path.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        mp3_mapped = {
+            "TALB": "Waterloo",
+            "TPE2": "ABBA",
+            "TPE1": "ABBA",
+            "TCOM": "Benny Andersson/Björn Ulvaeus/Stig Anderson",
+            "TCON": "Pop",
+            "TPUB": "Polydor",
+            "TIT2": "Waterloo",
+            "TRCK": "1",
+            "TYER": "1963",
+            "TPOS": "1/1"
+        }
+
+        input_tags = metadata.get_mutagen_tags(TEST_MP3_ABBA)
+        id3_tags = metadata.map_mp3_tags(input_tags)
+
+        self.assertDictEqual(id3_tags, mp3_mapped)
+
+
+    def test_map_wma_tags(self):
+        '''
+        @brief Tests mapping native wma tags to preferred id3 format.
+
+        @details The function should correctly map all relevant WMA tags to their corresponding ID3 tags.
+
+        @note Test case data is coupled to CCR test fixture metadata.<br>
+        Does not require copying a test fixture.
+
+        @test Happy path.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        wma_mapped = {
+            'TALB': 'Chronicle, Vol. 1',
+            'TPE2': 'Creedence Clearwater Revival',
+            'TPE1': 'Creedence Clearwater Revival',
+            'TCOM': 'John Fogerty',
+            'TCON': 'Classic Rock',
+            'TPUB': 'Fantasy',
+            'TIT2': 'Fortunate Son',
+            'TRCK': 9,
+            'TYER': '1976',
+            'TPOS': '1/1'
+        }
+
+        input_tags = metadata.get_mutagen_tags(TEST_WMA_CCR)
+        id3_tags = metadata.map_asf_tags(input_tags)
+
+        self.assertDictEqual(id3_tags, wma_mapped)
+
+
+    # @todo fix errors
+    # @todo rewrite test to preferred setUp pattern;
+    # @todo move to cli name management
+    # @todo port to gui name management
+    # def test_normalize_filename_walk(self):
+    #     '''
+    #     @brief Tests normalizing filenames during a directory walk.
+
+    #     @details Verifies all supported audio files are renamed.<br>
+    #     Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
+    #     Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
 
     #     @note ipsum lorem
 
-    #     @test Happy path audio file has embedded album art.
+    #     @test Happy path.
 
     #     @param self {TestAudioMetadata} The instance of the test class.
     #     '''
 
-    #     flac_has_art = metadata.has_art_tag(TEST_FLAC_CREAM_POLITICIAN)
-    #     mp3_has_art = metadata.has_art_tag(TEST_MP3_CRUSH)
-    #     m4a_has_art = metadata.has_art_tag(TEST_M4A_DAVIS)
-    #     wma_has_art = metadata.has_art_tag(TEST_WMA_JOHN)
+    #     # only need to create temp source folder once and add it to post cleanup
+    #     temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
+    #     self.addCleanup(temp_dir.cleanup)
 
-    #     self.assertTrue(flac_has_art)
-    #     self.assertTrue(mp3_has_art)
-    #     self.assertTrue(m4a_has_art)
-    #     self.assertTrue(wma_has_art)
+    #     # create temp target directory inside the temp tld
+    #     prepped_folder = os.path.join(temp_dir.name, "Prepped")
+    #     os.makedirs(prepped_folder, exist_ok=True)
+
+    #     src_file_paths = [TEST_FLAC_CREAM_POLITICIAN, TEST_M4A_ADELE, TEST_MP3_10CC, TEST_WMA_STYX]
+
+    #     for audio_file in src_file_paths:
+    #         # determine the relative path of the source file with respect to the test root directory
+    #         relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+    #         # split out folder levels
+    #         path_parts = relative_file_path.split(os.sep)
+
+    #         # only one audio test fixture without an artist (fld) level, and it's not relevant here
+    #         # so will ALWAYS have artist (fld) & album (sld) levels; no point to have guard on parts length
+    #         artist = path_parts[0]
+    #         album = path_parts[1]
+
+    #         # for the test, we always copy files into the artist directory only (not album subdirectories)
+    #         # so that create_album_dirs has work to do
+    #         target_dir = os.path.join(prepped_folder, artist, album)
+
+    #         # now make the target directory if it doesn't exist and copy files
+    #         os.makedirs(target_dir, exist_ok=True)
+    #         target_file = os.path.join(target_dir, os.path.basename(audio_file))
+    #         shutil.copy2(audio_file, target_file)
+
+    #     # now normalize the filenames according to their metadata
+    #     metadata.normalize_filename_walk(prepped_folder)
+
+    #     # create the correct file name; this is drawn from the fixture's album artist and song title metadata
+    #     ten_cc_file = os.path.join(prepped_folder, "10cc", "10cc", "10cc-Donna.mp3")
+    #     adele_file = os.path.join(prepped_folder, "Adele", "Skyfall", "Adele-Skyfall.m4a")
+    #     cream_file = os.path.join(prepped_folder, "Cream", "Goodbye", "Cream-Politician.flac")
+    #     styx_file = os.path.join(prepped_folder, "Styx", "Greatest Hits", "Styx-Lorelei.wma")
+
+    #     # assert that the normalized filenames exist
+    #     assert os.path.exists(ten_cc_file)
+    #     assert os.path.exists(adele_file)
+    #     assert os.path.exists(cream_file)
+    #     assert os.path.exists(styx_file)
 
 
-    # def test_has_art_tag_false(self):
+    # @todo rewrite test to preferred setUp pattern;
+    # @todo move to cli name management
+    # def test_normalize_filename(self):
     #     '''
-    #     @brief Tests checking if an audio file has an embedded album art tag.
+    #     @brief Tests normalizing filenames during a directory walk.
 
-    #     @details The function should correctly identify if the specified audio file contains an embedded album art tag.
+    #     @details Verifies all supported audio files are renamed.<br>
+    #     Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
+    #     Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
 
     #     @note ipsum lorem
 
-    #     @test Happy path audio file has no embedded album art.
+    #     @test Happy path.
 
     #     @param self {TestAudioMetadata} The instance of the test class.
     #     '''
 
-    #     has_art = metadata.has_art_tag(TEST_MP3_NO_TAG)
-    #     self.assertFalse(has_art)
+    #     # only need to create temp source folder once and add it to post cleanup
+    #     temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
+    #     self.addCleanup(temp_dir.cleanup)
+
+    #     generated = os.path.join(temp_dir.name, "generated_files")
+    #     os.makedirs(os.path.join(generated, CSV_DIR), exist_ok=True)
+    #     self.addCleanup(shutil.rmtree, generated, ignore_errors=True)
+
+    #     # patch the GENERATED_PATH constant to point to the temporary generated directory
+    #     # using directory_processing because the underlying models are creating results files with functions from that class
+    #     generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", generated)
+    #     generated_path_patcher.start()
+    #     self.addCleanup(generated_path_patcher.stop)
+
+    #     # create temp target directory inside the temp tld
+    #     prepped_folder = os.path.join(temp_dir.name, "Prepped")
+    #     os.makedirs(prepped_folder, exist_ok=True)
+
+    #     src_file_paths = [TEST_WMA_STYX]
+
+    #     for audio_file in src_file_paths:
+    #         # determine the relative path of the audio file with respect to the test root directory
+    #         relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+
+    #         # don't need the filename, just the all the folder parts
+    #         parts = relative_file_path.split(os.sep)[:-1]
+
+    #         # create the target folders structure from the parts and copy audio with all metadata to it
+    #         target_path = os.path.join(prepped_folder, *parts)
+    #         os.makedirs(target_path, exist_ok=True)
+    #         target_file = os.path.join(target_path, os.path.basename(audio_file))
+    #         shutil.copy2(audio_file, target_file)
+
+    #     # now normalize the filename according to metadata
+    #     metadata.normalize_filename(target_file)
+
+    #     # create the correct file name; this is drawn from the fixture's album artist and song title metadata
+    #     renamed_file = os.path.join(prepped_folder, "Styx", "Greatest Hits", "Styx-Lorelei.wma")
+
+    #     # assert that the normalized filename exists
+    #     assert os.path.exists(renamed_file)
+
+    #     # verify the csv report exists
+    #     csv_path = os.path.join(generated, CSV_DIR, "normalize_filename.csv")
+    #     self.assertTrue(os.path.isfile(csv_path))
+
+    #     # verify the csv contains the target file and renamed filenames
+    #     with open(csv_path, "r", encoding=UTF8) as csv_file:
+    #         reader = csv.reader(csv_file, delimiter=';')
+    #         rows = list(reader)
+
+    #     # Normalize paths for OS-agnostic comparison
+    #     target_normalized = str(Path(target_file))
+    #     renamed_normalized = str(Path(renamed_file))
+
+    #     # original filename is 2nd row 1st column, normalized filename is 2nd row 4th column
+    #     csv_original = str(Path(rows[1][0]))
+    #     csv_normalized = str(Path(rows[1][3]))
+
+    #     self.assertEqual(target_normalized, csv_original)
+    #     self.assertEqual(renamed_normalized, csv_normalized)
 
 
-    # def test_has_art_tag_invalid(self):
+    # @todo rewrite test to preferred setUp pattern;
+    # @todo move to cli name management
+    # def test_normalize_filename_invalid_ext(self):
     #     '''
-    #     @brief Tests checking if an audio file has an embedded album art tag.
+    #     @brief Tests normalize_filename raises an error for an invalid extension file.
 
-    #     @details The function should raise a MusicProcessingError when the specified audio file has an invalid extension.
+    #     @details Verifies that a MusicProcessingError is raised when attempting to filename normalize a file with an invalid extension.
 
     #     @note ipsum lorem
 
@@ -1047,420 +1407,51 @@ class TestAudioMetadata(TestCase):
 
     #     @param self {TestAudioMetadata} The instance of the test class.
     #     '''
-
-    #     has_art = None
-
-    #     _, file_ext = os.path.splitext(TEST_M3U)
-    #     err_msg = f"MusicProcessingError with file: {TEST_M3U} has invalid extension: {file_ext}"
 
     #     with self.assertRaises(MusicProcessingError) as cm:
-    #         has_art = metadata.has_art_tag(TEST_M3U)
+    #         metadata.normalize_filename(TEST_M3U)
 
-    #     self.assertIsNone(has_art)
-    #     self.assertTrue(cm.exception.args[0], err_msg)
+    #     file_ext = os.path.splitext(TEST_M3U)[1]
+    #     err_msg = f"MusicProcessingError with file: {TEST_M3U} has invalid extension: {file_ext}"
+    #     self.assertEqual(str(cm.exception), err_msg)
 
-    # # @todo rewrite test to preferred setUp pattern;
-    # def test_load_any_file(self):
+
+    # @todo rewrite test to preferred setUp pattern
+    # @todo move to cli name management
+    # def test_normalize_filename_already_correct(self):
     #     '''
-    #     @brief Tests attempt to load an audio file with mutagen.
+    #     @brief Tests normalize_filename does nothing when filename already matches correct pattern.
 
-    #     @details The function should correctly load valid audio files using mutagen.
+    #     @details The function should leave the filename unchanged if it already follows the correct pattern.
 
     #     @note ipsum lorem
 
-    #     @test Happy path.
+    #     @test Edge case.
 
     #     @param self {TestAudioMetadata} The instance of the test class.
     #     '''
 
-    #     for src_file in self.converted_file_paths:
-    #         loaded_file = metadata.load_any_file(src_file)
-    #         audio_class_name = loaded_file.__class__.__name__
-    #         self.assertTrue(audio_class_name in AUDIO_FILES)
-
-
-    # def test_load_any_file_invalid(self):
-    #     '''
-    #     @brief Test loading a non-audio file with mutagen.
-
-    #     @details The function should raise a ValueError when attempting to load a non-audio file.
-
-    #     @note ipsum lorem
-
-    #     @test Error case.
-
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
-
-    #     audio_file = None
-    #     file_path = TEST_M3U
-
-    #     with self.assertRaises(ValueError) as cm:
-    #         audio_file = metadata.load_any_file(file_path)
-
-    #     self.assertIsNone(audio_file)
-    #     err_msg = f"ValueError loading {TEST_M3U} returned None"
-    #     self.assertTrue(cm.exception.args[0], err_msg)
-
-
-    # def test_load_any_file_non_extant(self):
-    #     '''
-    #     @brief Tests attempt to load a nonextant audio file with mutagen File function.
-
-    #     @details The function should raise a MutagenError when attempting to load a nonextant audio file.
-
-    #     @note ipsum lorem
-    #     @test Error case.
-
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
-
-    #     audio_file = None
-    #     file_path = TEST_WAV_NONE
-
-    #     with self.assertRaises(MutagenError) as cm:
-    #         audio_file = metadata.load_any_file(file_path)
-
-    #     self.assertIsNone(audio_file)
-
-    #     '''
-    #     With a nonextant file, a mutagen load call will return a chained exception:
-    #     MutagenError encapsulating a FileNotFoundError, so we check the exception context dunder,
-    #     disable logging to prevent console clutter.
-    #     '''
-    #     self.assertIsInstance(cm.exception.__context__, FileNotFoundError)
-
-
-    # def test_map_m4a_tags(self):
-    #     '''
-    #     @brief Tests mapping native m4a tags to preferred id3 format.
-
-    #     @details The function should correctly map all relevant m4a tags to their corresponding ID3 tags.
-
-    #     @note ipsum lorem
-
-    #     @test Happy path.
-
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
-
-    #     m4a_mapped = {
-    #         'TALB': 'Desperado',
-    #         'TPE2': 'The Eagles',
-    #         'TPE1': 'The Eagles',
-    #         'TCOM': 'Don Henley/Glenn Frey',
-    #         'TCOP': '1973 Asylum Records',
-    #         'TPOS': '1/1',
-    #         'TCON': 'Rock',
-    #         'TPUB': 'Asylum Records',
-    #         'TIT2': 'Desperado',
-    #         'TRCK': '5/11',
-    #         'TYER': '1973'
-    #     }
-
-    #     input_tags = metadata.get_mutagen_tags(TEST_M4A_EAGLES)
-    #     id3_tags = metadata.map_mp4_tags(input_tags)
-
-    #     self.assertDictEqual(id3_tags, m4a_mapped)
-
-
-    # def test_map_flac_tags(self):
-    #     '''
-    #     @brief Tests mapping Cream-Badge FLAC tags to preferred ID3 format.
-
-    #     @details The function should correctly map all relevant FLAC tags to their corresponding ID3 tags.
-
-    #     @note ipsum lorem
-
-    #     @test Happy path.
-
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
-
-    #     flac_mapped = {
-    #         'TALB': 'Goodbye',
-    #         'TPE2': 'Cream',
-    #         'TPE1': 'Cream',
-    #         'TCOM': 'Eric Clapton',
-    #         'TCOP': 'PMEDIA',
-    #         'TCON': 'Pop, Rock',
-    #         'TPUB': 'PMEDIA',
-    #         'TIT2': 'Badge',
-    #         'TRCK': '4',
-    #         'TYER': '1969',
-    #         'TPOS': '1/1'
-    #     }
-
-    #     input_tags = metadata.get_mutagen_tags(TEST_FLAC_CREAM_BADGE)
-    #     id3_tags = metadata.map_flac_tags(input_tags)
-
-    #     self.assertDictEqual(id3_tags, flac_mapped)
-
-
-    # def test_map_mp3_tags(self):
-    #     '''
-    #     @brief Tests mapping native mp3 tags to preferred id3 format.
-
-    #     @details The function should correctly map all relevant MP3 tags to their corresponding ID3 tags.
-
-    #     @note ipsum lorem
-
-    #     @test Happy path.
-
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
-
-    #     mp3_mapped = {
-    #         "TALB": "Waterloo",
-    #         "TPE2": "ABBA",
-    #         "TPE1": "ABBA",
-    #         "TCOM": "Benny Andersson/Björn Ulvaeus/Stig Anderson",
-    #         "TCON": "Pop",
-    #         "TPUB": "Polydor",
-    #         "TIT2": "Waterloo",
-    #         "TRCK": "1",
-    #         "TYER": "1963",
-    #         "TPOS": "1/1"
-    #     }
-
-    #     input_tags = metadata.get_mutagen_tags(TEST_MP3_ABBA)
-    #     id3_tags = metadata.map_mp3_tags(input_tags)
-
-    #     self.assertDictEqual(id3_tags, mp3_mapped)
-
-
-    # def test_map_wma_tags(self):
-    #     '''
-    #     @brief Tests mapping native wma tags to preferred id3 format.
-
-    #     @details The function should correctly map all relevant WMA tags to their corresponding ID3 tags.
-
-    #     @note ipsum lorem
-
-    #     @test Happy path.
-
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
-
-    #     wma_mapped = {
-    #         'TALB': 'Chronicle, Vol. 1',
-    #         'TPE2': 'Creedence Clearwater Revival',
-    #         'TPE1': 'Creedence Clearwater Revival',
-    #         'TCOM': 'John Fogerty',
-    #         'TCON': 'Classic Rock',
-    #         'TPUB': 'Fantasy',
-    #         'TIT2': 'Fortunate Son',
-    #         'TRCK': 9,
-    #         'TYER': '1976',
-    #         'TPOS': '1/1'
-    #     }
-
-    #     input_tags = metadata.get_mutagen_tags(TEST_WMA_CCR)
-    #     id3_tags = metadata.map_asf_tags(input_tags)
-
-    #     self.assertDictEqual(id3_tags, wma_mapped)
-
-    # # @todo fix errors
-    # # @todo rewrite test to preferred setUp pattern;
-    # # @todo move to cli name management
-    # # @todo port to gui name management
-    # # def test_normalize_filename_walk(self):
-    # #     '''
-    # #     @brief Tests normalizing filenames during a directory walk.
-
-    # #     @details Verifies all supported audio files are renamed.<br>
-    # #     Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
-    # #     Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
-
-    # #     @note ipsum lorem
-
-    # #     @test Happy path.
-
-    # #     @param self {TestAudioMetadata} The instance of the test class.
-    # #     '''
-
-    # #     # only need to create temp source folder once and add it to post cleanup
-    # #     temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
-    # #     self.addCleanup(temp_dir.cleanup)
-
-    # #     # create temp target directory inside the temp tld
-    # #     prepped_folder = os.path.join(temp_dir.name, "Prepped")
-    # #     os.makedirs(prepped_folder, exist_ok=True)
-
-    # #     src_file_paths = [TEST_FLAC_CREAM_POLITICIAN, TEST_M4A_ADELE, TEST_MP3_10CC, TEST_WMA_STYX]
-
-    # #     for audio_file in src_file_paths:
-    # #         # determine the relative path of the source file with respect to the test root directory
-    # #         relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-    # #         # split out folder levels
-    # #         path_parts = relative_file_path.split(os.sep)
-
-    # #         # only one audio test fixture without an artist (fld) level, and it's not relevant here
-    # #         # so will ALWAYS have artist (fld) & album (sld) levels; no point to have guard on parts length
-    # #         artist = path_parts[0]
-    # #         album = path_parts[1]
-
-    # #         # for the test, we always copy files into the artist directory only (not album subdirectories)
-    # #         # so that create_album_dirs has work to do
-    # #         target_dir = os.path.join(prepped_folder, artist, album)
-
-    # #         # now make the target directory if it doesn't exist and copy files
-    # #         os.makedirs(target_dir, exist_ok=True)
-    # #         target_file = os.path.join(target_dir, os.path.basename(audio_file))
-    # #         shutil.copy2(audio_file, target_file)
-
-    # #     # now normalize the filenames according to their metadata
-    # #     metadata.normalize_filename_walk(prepped_folder)
-
-    # #     # create the correct file name; this is drawn from the fixture's album artist and song title metadata
-    # #     ten_cc_file = os.path.join(prepped_folder, "10cc", "10cc", "10cc-Donna.mp3")
-    # #     adele_file = os.path.join(prepped_folder, "Adele", "Skyfall", "Adele-Skyfall.m4a")
-    # #     cream_file = os.path.join(prepped_folder, "Cream", "Goodbye", "Cream-Politician.flac")
-    # #     styx_file = os.path.join(prepped_folder, "Styx", "Greatest Hits", "Styx-Lorelei.wma")
-
-    # #     # assert that the normalized filenames exist
-    # #     assert os.path.exists(ten_cc_file)
-    # #     assert os.path.exists(adele_file)
-    # #     assert os.path.exists(cream_file)
-    # #     assert os.path.exists(styx_file)
-
-    # # @todo rewrite test to preferred setUp pattern;
-    # # @todo move to cli name management
-    # # def test_normalize_filename(self):
-    # #     '''
-    # #     @brief Tests normalizing filenames during a directory walk.
-
-    # #     @details Verifies all supported audio files are renamed.<br>
-    # #     Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
-    # #     Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
-
-    # #     @note ipsum lorem
-
-    # #     @test Happy path.
-
-    # #     @param self {TestAudioMetadata} The instance of the test class.
-    # #     '''
-
-    # #     # only need to create temp source folder once and add it to post cleanup
-    # #     temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
-    # #     self.addCleanup(temp_dir.cleanup)
-
-    # #     generated = os.path.join(temp_dir.name, "generated_files")
-    # #     os.makedirs(os.path.join(generated, CSV_DIR), exist_ok=True)
-    # #     self.addCleanup(shutil.rmtree, generated, ignore_errors=True)
-
-    # #     # patch the GENERATED_PATH constant to point to the temporary generated directory
-    # #     # using directory_processing because the underlying models are creating results files with functions from that class
-    # #     generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", generated)
-    # #     generated_path_patcher.start()
-    # #     self.addCleanup(generated_path_patcher.stop)
-
-    # #     # create temp target directory inside the temp tld
-    # #     prepped_folder = os.path.join(temp_dir.name, "Prepped")
-    # #     os.makedirs(prepped_folder, exist_ok=True)
-
-    # #     src_file_paths = [TEST_WMA_STYX]
-
-    # #     for audio_file in src_file_paths:
-    # #         # determine the relative path of the audio file with respect to the test root directory
-    # #         relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-    # #         # don't need the filename, just the all the folder parts
-    # #         parts = relative_file_path.split(os.sep)[:-1]
-
-    # #         # create the target folders structure from the parts and copy audio with all metadata to it
-    # #         target_path = os.path.join(prepped_folder, *parts)
-    # #         os.makedirs(target_path, exist_ok=True)
-    # #         target_file = os.path.join(target_path, os.path.basename(audio_file))
-    # #         shutil.copy2(audio_file, target_file)
-
-    # #     # now normalize the filename according to metadata
-    # #     metadata.normalize_filename(target_file)
-
-    # #     # create the correct file name; this is drawn from the fixture's album artist and song title metadata
-    # #     renamed_file = os.path.join(prepped_folder, "Styx", "Greatest Hits", "Styx-Lorelei.wma")
-
-    # #     # assert that the normalized filename exists
-    # #     assert os.path.exists(renamed_file)
-
-    # #     # verify the csv report exists
-    # #     csv_path = os.path.join(generated, CSV_DIR, "normalize_filename.csv")
-    # #     self.assertTrue(os.path.isfile(csv_path))
-
-    # #     # verify the csv contains the target file and renamed filenames
-    # #     with open(csv_path, "r", encoding=UTF8) as csv_file:
-    # #         reader = csv.reader(csv_file, delimiter=';')
-    # #         rows = list(reader)
-
-    # #     # Normalize paths for OS-agnostic comparison
-    # #     target_normalized = str(Path(target_file))
-    # #     renamed_normalized = str(Path(renamed_file))
-
-    # #     # original filename is 2nd row 1st column, normalized filename is 2nd row 4th column
-    # #     csv_original = str(Path(rows[1][0]))
-    # #     csv_normalized = str(Path(rows[1][3]))
-
-    # #     self.assertEqual(target_normalized, csv_original)
-    # #     self.assertEqual(renamed_normalized, csv_normalized)
-
-    # # @todo rewrite test to preferred setUp pattern;
-    # # @todo move to cli name management
-    # # def test_normalize_filename_invalid_ext(self):
-    # #     '''
-    # #     @brief Tests normalize_filename raises an error for an invalid extension file.
-
-    # #     @details Verifies that a MusicProcessingError is raised when attempting to filename normalize a file with an invalid extension.
-
-    # #     @note ipsum lorem
-
-    # #     @test Error case.
-
-    # #     @param self {TestAudioMetadata} The instance of the test class.
-    # #     '''
-
-    # #     with self.assertRaises(MusicProcessingError) as cm:
-    # #         metadata.normalize_filename(TEST_M3U)
-
-    # #     file_ext = os.path.splitext(TEST_M3U)[1]
-    # #     err_msg = f"MusicProcessingError with file: {TEST_M3U} has invalid extension: {file_ext}"
-    # #     self.assertEqual(str(cm.exception), err_msg)
-
-    # # @todo rewrite test to preferred setUp pattern
-    # # @todo move to cli name management
-    # # def test_normalize_filename_already_correct(self):
-    # #     '''
-    # #     @brief Tests normalize_filename does nothing when filename already matches correct pattern.
-
-    # #     @details The function should leave the filename unchanged if it already follows the correct pattern.
-
-    # #     @note ipsum lorem
-
-    # #     @test Edge case.
-
-    # #     @param self {TestAudioMetadata} The instance of the test class.
-    # #     '''
-
-    # #     test_dir = os.path.join(self.test_tld, "10cc", "10cc")
-    # #     os.makedirs(test_dir, exist_ok=True)
-
-    # #     correct_filenames = [
-    # #         "10cc-Donna.mp3",
-    # #         "10cc - Donna.mp3",
-    # #         "10cc -Donna.mp3",
-    # #         "10cc- Donna.mp3",
-    # #     ]
-
-    # #     for fname in correct_filenames:
-    # #         file_path = os.path.join(test_dir, fname)
-    # #         shutil.copy(TEST_MP3_10CC, file_path)
-    # #         metadata.normalize_filename(file_path)
-    # #         self.assertTrue(os.path.exists(file_path))
-
-    # # @todo fix errors
-    # # @todo rewrite test to preferred setUp pattern
-    # # @todo move to cli name management
-    # # def test_normalize_filename_sanitizes_chars(self):
+    #     test_dir = os.path.join(self.test_tld, "10cc", "10cc")
+    #     os.makedirs(test_dir, exist_ok=True)
+
+    #     correct_filenames = [
+    #         "10cc-Donna.mp3",
+    #         "10cc - Donna.mp3",
+    #         "10cc -Donna.mp3",
+    #         "10cc- Donna.mp3",
+    #     ]
+
+    #     for fname in correct_filenames:
+    #         file_path = os.path.join(test_dir, fname)
+    #         shutil.copy(TEST_MP3_10CC, file_path)
+    #         metadata.normalize_filename(file_path)
+    #         self.assertTrue(os.path.exists(file_path))
+
+
+    # @todo fix errors
+    # @todo rewrite test to preferred setUp pattern
+    # @todo move to cli name management
+    # def test_normalize_filename_sanitizes_chars(self):
     #     '''
     #     @brief Tests normalize_filename sanitizes Windows invalid filename characters.
 
@@ -1491,9 +1482,10 @@ class TestAudioMetadata(TestCase):
     #     self.assertTrue(any('sanitized' in record.getMessage().lower() for record in captured.records),
     #                     "Expected a warning log about filename sanitization")
 
-    # # @todo rewrite test to preferred setUp pattern
-    # # @todo move to cli name management
-    # # def test_normalize_filename_wo_metadata(self):
+
+    # @todo rewrite test to preferred setUp pattern
+    # @todo move to cli name management
+    # def test_normalize_filename_wo_metadata(self):
     #     '''
     #     @brief Tests normalize_filename raises MusicProcessingError for MP3 without ID3v2.3 metadata.
 
@@ -1512,10 +1504,11 @@ class TestAudioMetadata(TestCase):
     #     err_msg = f"ValueError loading metadata from {TEST_MP3_NO_METADATA}"
     #     self.assertEqual(str(cm.exception), err_msg)
 
-    # # @todo rewrite test to preferred setUp pattern;
-    # # @todo move to cli name management
-    # # @todo port to gui name management
-    # # def test_rename_album_directories(self):
+
+    # @todo rewrite test to preferred setUp pattern;
+    # @todo move to cli name management
+    # @todo port to gui name management
+    # def test_rename_album_directories(self):
     #     '''
     #     @brief tests renaming album directory from album metadata.
 
@@ -1563,7 +1556,7 @@ class TestAudioMetadata(TestCase):
 
         @details Verifies that the ID3 tags dictionary is correctly updated with the newest year and disc value.
 
-        @note Test case data is couple to Abba test fixture metadata.<br>
+        @note Test case data is couple to ABBA test fixture metadata.<br>
         Does not require a test fixture.
 
         @test Happy path.

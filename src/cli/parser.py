@@ -327,15 +327,6 @@ def build_parser(prog: str | None = None) -> CustomArgumentParser:
             ((constants.ARG_CLI_TLD, existing_path, constants.ARG_HELP_TLD_FLD, False),)
         ),
         (
-            "update-genres",
-            "Update songs genre from CSV",
-            commands.update_genres,
-            (
-                (constants.ARG_CLI_TLD, existing_path, constants.ARG_HELP_TLD, False),
-                (constants.ARG_CLI_CSV, existing_file, constants.ARG_HELP_GENRE, False)
-            )
-        ),
-        (
             "update-playlist",
             "Update playlist file songs path",
             commands.update_playlist,
