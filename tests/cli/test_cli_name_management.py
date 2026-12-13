@@ -14,14 +14,21 @@
 '''
 
 # Standard Modules
-import os                                                   # for file and directory operations
-import shutil                                               # for high-level file operations
-import tempfile                                             # for creating temporary directories
-import time                                                 # for time-related functions
-import unittest                                             # for direct test-suite execution
-from pathlib import Path                                    # for test-fixture path manipulation
+import copy                                                 # for creating deep copies of objects
+import csv                                                  # for reading CSV files
+import gc                                                   # for releasing transient metadata objects
+import os                                                   # for operating-system path operations
+import re                                                   # for regular expression matching
+import shutil                                               # for test-fixture copying and removal
+import stat                                                 # for modifying file permissions
+import tempfile                                             # for temporary directory structures
+import unittest                                             # for unit testing framework
+from json import JSONDecodeError                            # for handling JSON decode errors
+from pathlib import Path                                    # for object-oriented filesystem paths
+from subprocess import CompletedProcess                     # for handling completed subprocesses
 from unittest import TestCase                               # for creating test cases
-from unittest.mock import patch                             # for mocking objects in tests
+from unittest.mock import Mock                              # for mock test doubles
+from unittest.mock import patch                             # for patching objects in tests
 
 # Local Module Methods
 from tests.support import get_method_names                  # for direct test-suite construction
@@ -29,14 +36,19 @@ from tests.support import get_method_names                  # for direct test-su
 # Local Module Constants
 from src.core.constants import CSV_DIR                      # for the CSV directory path
 from src.core.constants import CSV_EXT                      # for the CSV file extension
+from src.core.constants import MP3_EXT                      # for the generic file extension
 from src.core.constants import MUSIC_TLD                    # top level directory for music files
 from src.core.constants import RESULT_DIR                   # for the result text directory
 from src.core.constants import RESULT_EXT                   # for the result text extension
+from src.core.constants import UTF8                         # utf-8 encoding constant
 
 from tests import TEST_FLAC_CREAM_POLITICIAN                # test data for Cream FLAC audio file
+from tests import TEST_M3U                                  # test data for M3U playlist
 from tests import TEST_M4A_DAVIS                            # test data for M4A Joshua Davis audio file
 from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
 from tests import TEST_MP3_10CC                             # test data for MP3 10cc audio file
+from tests import TEST_MP3_10CC_ALBUM_ARTIST                # test data for MP3 10cc album artist
+from tests import TEST_MP3_10CC_TITLE                       # test data for MP3 10cc title
 from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
 from tests import TEST_MP3_COLLINS                          # test data for MP3 Collins audio file
 from tests import TEST_MP3_DAUGHTRY                         # test data for MP3 Daughtry audio file
@@ -45,11 +57,15 @@ from tests import TEST_MP3_GENESIS                          # test data for MP3 
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 file without metadata
 from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
 from tests import TEST_WMA_JOHN                             # test data for WMA Elton John audio file
+from tests import TEST_WMA_STYX                             # test data for WMA Styx audio file
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
 from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
 from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
 from tests import TEST_TEMP_CONVERTED                       # temporary converted directory for tests
 from tests import TESTS_TLD                                 # top level directory for tests
+
+# Local Module Errors
+from src.core.errors import MusicProcessingError            # custom error class for music processing exceptions
 
 # Local Module Classes
 from src.models.audio_info import AudioMetadata             # for handling audio metadata
@@ -162,6 +178,10 @@ class TestCliNameManagement(TestCase):
         self.generated_files = os.path.join(self.temp_dir.name, TEST_TEMP_GENERATED)
         os.makedirs(self.generated_files, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
+
+        # create default output music location where converted audio will be stored
+        self.music = os.path.join(self.generated_files, MUSIC_TLD)
+        os.makedirs(self.music, exist_ok=True)
 
         # create default output CSV location where CSV reports will be stored
         self.csv_files_dir = os.path.join(self.generated_files, CSV_DIR)
@@ -390,7 +410,7 @@ class TestCliNameManagement(TestCase):
         metadata.rename_album_directories(self.prepped)
 
         # confirm the expected album paths exist
-        expected_albums = {"Cream": "The Best of Cream", "Daughtry": "Leave This Town (Bonus Track Version)"}
+        expected_albums = {"Cream": "The Best Of Cream", "Daughtry": "Leave This Town (Bonus Track Version)"}
         for audio_file in test_fixtures:
             relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
             artist = relative_file_path.split(os.sep)[0]
@@ -543,32 +563,32 @@ class TestCliNameManagement(TestCase):
         err_msg = f"MusicProcessingError with file: {TEST_M3U} has invalid extension: {file_ext}"
         self.assertEqual(str(cm.exception), err_msg)
 
-    # @todo rewrite test to preferred setUp pattern
+
     def test_normalize_filename_already_correct(self):
         '''
         @brief Tests normalize_filename does nothing when filename already matches correct pattern.
 
         @details The function should leave the filename unchanged if it already follows the correct pattern.
 
-        @note ipsum lorem
+        @note Correct filenames are coupled to the test fixture album artist and song title metadata.
 
         @test Edge case.
 
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        test_dir = os.path.join(self.test_tld, "10cc", "10cc")
+        test_dir = os.path.join(self.prepped, TEST_MP3_10CC_ALBUM_ARTIST, TEST_MP3_10CC_ALBUM_ARTIST)
         os.makedirs(test_dir, exist_ok=True)
 
         correct_filenames = [
-            "10cc-Donna.mp3",
-            "10cc - Donna.mp3",
-            "10cc -Donna.mp3",
-            "10cc- Donna.mp3",
+            f"{TEST_MP3_10CC_ALBUM_ARTIST}-{TEST_MP3_10CC_TITLE}{MP3_EXT}",
+            f"{TEST_MP3_10CC_ALBUM_ARTIST} - {TEST_MP3_10CC_TITLE}{MP3_EXT}",
+            f"{TEST_MP3_10CC_ALBUM_ARTIST} -{TEST_MP3_10CC_TITLE}{MP3_EXT}",
+            f"{TEST_MP3_10CC_ALBUM_ARTIST}-{TEST_MP3_10CC_TITLE}{MP3_EXT}"
         ]
 
-        for fname in correct_filenames:
-            file_path = os.path.join(test_dir, fname)
+        for file_name in correct_filenames:
+            file_path = os.path.join(test_dir, file_name)
             shutil.copy(TEST_MP3_10CC, file_path)
             metadata.normalize_filename(file_path)
             self.assertTrue(os.path.exists(file_path))

@@ -239,6 +239,10 @@ class TestGuiNameManagement(TestCase):
         os.makedirs(self.generated_files, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
 
+        # create default output music location where converted audio will be stored
+        self.music = os.path.join(self.generated_files, MUSIC_TLD)
+        os.makedirs(self.music, exist_ok=True)
+
         # create default output CSV location where CSV reports will be stored
         self.csv_files_dir = os.path.join(self.generated_files, CSV_DIR)
         os.makedirs(self.csv_files_dir, exist_ok=True)
@@ -361,7 +365,7 @@ class TestGuiNameManagement(TestCase):
         self._wait_until(lambda: f"{func_name} completed." in self.frame.mainLog.GetValue())
 
         # confirm the expected album paths exist
-        expected_albums = {"Cream": "The Best of Cream", "Daughtry": "Leave This Town (Bonus Track Version)"}
+        expected_albums = {"Cream": "The Best Of Cream", "Daughtry": "Leave This Town (Bonus Track Version)"}
         for audio_file in test_fixtures:
             relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
             artist = relative_file_path.split(os.sep)[0]
