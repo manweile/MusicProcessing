@@ -639,6 +639,7 @@ class AudioNormalization():
             input_file_ext = None
             input_path = Path(tld_path)
 
+            # @todo consider using glob for better performance instead of os.walk for large directories
             for dir_path, _, file_names in os.walk(input_path):
                 for file in file_names:
                     _, input_file_ext = os.path.splitext(file)

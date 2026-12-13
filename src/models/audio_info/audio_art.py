@@ -86,6 +86,8 @@ class AudioArt():
     @details Provides methods for extracting, processing, and managing album art associated with audio files.
     '''
 
+    ## @name Initialization
+    # @{
     def __init__(self):
         '''
         @brief Initializes the AudioArt class.
@@ -96,8 +98,10 @@ class AudioArt():
         '''
 
         pass
+    # @}
 
-
+    ## @name Private Methods
+    # @{
     def __unpack_asf_image(self, data: bytearray) -> tuple:
         r'''
         @brief Unpack image data from a WM/Picture tag.
@@ -226,63 +230,9 @@ class AudioArt():
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} writing image data from {file_path}", stack_info=True)
             raise e_error
+    # @}
 
-
-    def extract_album_art(self, file_path: str) -> None:
-        '''
-        @brief Extract and save embedded album art.
-
-        @details Extracts album art as Folder.jpg in the input audio file's album directory.<br>
-        Attempts video-stream extraction first, then format-specific metadata-tag extraction.
-
-        @note It is possible to have all four possible art scenarios for audio files:<br>
-          1. Audio file has a video stream for embedded album art.<br>
-          2. Audio file has no video stream but contains a valid metadata art tag.<br>
-          3. Audio file has both video stream for embedded album art and a valid metadata art tag.<br>
-          4. Audio file has neither video stream for embedded art nor valid metadata art tag.<br>
-
-        @param self {AudioArt} The instance of the class.
-        @param file_path {str} The full path to audio file.
-
-        @return {None} This function does not return any value.
-
-        @exception Exception A common baseclass exception to handle unforeseen errors.
-        '''
-
-        try:
-            input_path = Path(file_path)
-            album_path = input_path.parent
-
-            # don't need to waste cycles if we have a Folder.jpg
-            album_contents = os.listdir(album_path)
-            if FOLDER_ART in album_contents:
-                logger.info(f"{album_path} has a {FOLDER_ART}")
-                return
-
-            # we don't touch non-audio files like m3u etc
-            input_file_ext = input_path.suffix
-            if input_file_ext.lower() not in AUDIO_EXTS:
-                logger.info(f"{input_path.name} is not an audio file")
-                return
-
-            if metadata.has_art_tag(input_path):
-                if input_file_ext.lower() == MP3_EXT:
-                    self.extract_mp3_art(file_path)
-                elif input_file_ext.lower() == M4A_EXT:
-                    self.extract_m4a_art(file_path)
-                elif input_file_ext.lower() == WMA_EXT:
-                    self.extract_asf_art(file_path)
-                elif input_file_ext.lower() == FLAC_EXT:
-                    self.extract_flac_art(file_path)
-            else:
-                logger.info(f"No album art present in {file_path}")
-                return
-
-        except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} extracting album art from {file_path}", stack_info=True)
-            raise e_error
-
-
+    ## @name Public Helper Methods
     def extract_asf_art(self, file_path: str) -> None:
         '''
         @brief Extracts cover art from asf/wma files.
@@ -422,6 +372,63 @@ class AudioArt():
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} extracting mp3 embedded art from {file_path}", stack_info=True)
             raise e_error
+    # @}
+
+    ## @name Public Methods
+    # @{
+    def extract_album_art(self, file_path: str) -> None:
+        '''
+        @brief Extract and save embedded album art.
+
+        @details Extracts album art as Folder.jpg in the input audio file's album directory.<br>
+        Attempts video-stream extraction first, then format-specific metadata-tag extraction.
+
+        @note It is possible to have all four possible art scenarios for audio files:<br>
+          1. Audio file has a video stream for embedded album art.<br>
+          2. Audio file has no video stream but contains a valid metadata art tag.<br>
+          3. Audio file has both video stream for embedded album art and a valid metadata art tag.<br>
+          4. Audio file has neither video stream for embedded art nor valid metadata art tag.<br>
+
+        @param self {AudioArt} The instance of the class.
+        @param file_path {str} The full path to audio file.
+
+        @return {None} This function does not return any value.
+
+        @exception Exception A common baseclass exception to handle unforeseen errors.
+        '''
+
+        try:
+            input_path = Path(file_path)
+            album_path = input_path.parent
+
+            # don't need to waste cycles if we have a Folder.jpg
+            album_contents = os.listdir(album_path)
+            if FOLDER_ART in album_contents:
+                logger.info(f"{album_path} has a {FOLDER_ART}")
+                return
+
+            # we don't touch non-audio files like m3u etc
+            input_file_ext = input_path.suffix
+            if input_file_ext.lower() not in AUDIO_EXTS:
+                logger.info(f"{input_path.name} is not an audio file")
+                return
+
+            if metadata.has_art_tag(input_path):
+                if input_file_ext.lower() == MP3_EXT:
+                    self.extract_mp3_art(file_path)
+                elif input_file_ext.lower() == M4A_EXT:
+                    self.extract_m4a_art(file_path)
+                elif input_file_ext.lower() == WMA_EXT:
+                    self.extract_asf_art(file_path)
+                elif input_file_ext.lower() == FLAC_EXT:
+                    self.extract_flac_art(file_path)
+            else:
+                logger.info(f"No album art present in {file_path}")
+                return
+
+        except Exception as e_error:
+            logger.exception(f"Exception {type(e_error).__name__} extracting album art from {file_path}", stack_info=True)
+            raise e_error
 
 
     def extract_walk(self, start_path: str, file_pattern: str) -> None:
@@ -449,6 +456,7 @@ class AudioArt():
 
             input_path = Path(start_path)
 
+            # @todo nested for loops, look for better big O complexity solution
             for dir_path, _, file_names in os.walk(input_path):
 
                 # the tld Music does contain files, but not audio files w/jpg's
@@ -489,6 +497,9 @@ class AudioArt():
 
         @details Copies a matching AlbumArt JPEG into the album directory when it is available.<br>
         Skips album directories that already contain a folder-art file.
+
+        @note Function is not reliant on any metadata from within the audio files.<br>
+        It only copies existing album art from the project resource folder.
 
         @param self {AudioArt} The instance of the class.
         @param input_path {str} The starting path that contains all the music files.<br>
@@ -540,3 +551,4 @@ class AudioArt():
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} setting album art for {input_path}", stack_info=True)
             raise e_error
+    # @}

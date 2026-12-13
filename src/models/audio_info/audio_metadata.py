@@ -259,6 +259,8 @@ class AudioMetadata():
     @details Provides methods for handling and updating audio file metadata across different formats.
     '''
 
+    ## @name Initialization
+    # @{
     def __init__(self):
         '''
         @brief Initializes the AudioMetadata class.
@@ -269,8 +271,10 @@ class AudioMetadata():
         '''
 
         pass
+    # @}
 
-
+    ## @name Private Methods
+    # @{
     def __update_id3(self, date_values: set[str], id3_tags: dict) -> dict:
         '''
         @brief Updates tags dictionary with newest year value and a default disc value if needed.
@@ -299,8 +303,10 @@ class AudioMetadata():
             raise e_error
         else:
             return id3_tags
+    # @}
 
-
+    ## @name Public Helper Methods
+    # @{
     def get_ffprobe_tags(self, file_path: str) -> dict:
         '''
         @brief Gets media tags.
@@ -870,17 +876,19 @@ class AudioMetadata():
             raise e_error
         else:
             return id3_tags
+    # @}
 
-
+    ## @name Public Audio Conversion Methods
+    # @{
     def convert_file(self, file_path: str, target: str = None, show_spinner: bool = True, progress: ProgressReporter | None = None):
         '''
         @brief Converts an acceptable audio file to mp3 audio file, using ffmpeg directly.
 
         @details Converts flac, m4a, mp3 & wma files to mp3 files with ID3v2.3 tags, including cover art.<br>
         Metadata is read and mapped to the ID3v2.3 tags, then appended to the conversion command line.<br>
-        The final ffmpeg conversion command line is executed to produce the mp3 file with the desired metadata.<br>
+        ffmpeg conversion command line is executed to produce the mp3 file with the desired metadata.<br>
         Once the mp3 file has been created, the co-located cover art is added via Mutagen.<br>
-        Calling function MUST supply path to an existing valid audio file with valid metadata.<br>
+        Calling function MUST supply path to valid audio file with valid metadata.<br>
         The supplied audio file MUST have co-located Folder.jpg album art.
 
         @code{.text}
@@ -1058,10 +1066,12 @@ class AudioMetadata():
                 for file in file_names:
                     _, input_file_ext = os.path.splitext(file)
 
-                    # file is not flac, mp3, m4a, or wma, so carry on to next file
+                    # file is not accepted audio file, so carry on to next file
                     if input_file_ext.lower() not in AUDIO_EXTS:
                         continue
-                    elif file_pattern:
+
+                    if file_pattern:
+                        # file does not match the specified pattern, so carry on to next file
                         if not fnmatch.fnmatch(input_file_ext.lower(), file_pattern.lower()):
                             continue
 
@@ -1076,8 +1086,10 @@ class AudioMetadata():
 
             logger.exception(exc_msg, stack_info=True)
             raise e_error
+    # @}
 
-
+    ## @name Public Information Methods
+    # @{
     def get_media_info_walk(self, start_path: str, file_pattern: str):
         '''
         @brief Gets media info (codec, duration, size, bitrate...) for audio files and saves to file.
@@ -1107,10 +1119,13 @@ class AudioMetadata():
                 for file in file_names:
                     input_file, input_file_ext = os.path.splitext(file)
 
-                    # file is not mp3, m4a, or wma, so carry on to next file
+                    # file is not accepted audio file, so carry on to next file
                     if input_file_ext.lower() not in AUDIO_EXTS:
                         continue
-                    elif file_pattern:
+
+                    # if we got here, the file is an accepted audio file
+                    if file_pattern:
+                        # file does not match the specified pattern, so carry on to next file
                         if not fnmatch.fnmatch(input_file_ext.lower(), file_pattern.lower()):
                             continue
 
@@ -1167,35 +1182,39 @@ class AudioMetadata():
                 for file in file_names:
                     input_file, input_file_ext = os.path.splitext(file)
 
-                    # we don't touch non-audio files like jpg's
+                    # file is not accepted audio file, so carry on to next file
                     if input_file_ext.lower() not in AUDIO_EXTS:
                         continue
 
-                    if file_pattern and not fnmatch.fnmatch(input_file_ext.lower(), file_pattern.lower()):
-                        continue
+                    if file_pattern:
+                        # file does not match the specified pattern, so carry on to next file
+                        if not fnmatch.fnmatch(input_file_ext.lower(), file_pattern.lower()):
+                            continue
+
+                    tag_file_path = os.path.join(dir_path, file)
+
+                    metadata_class = self.get_metadata_class(tag_file_path)
+                    if metadata_class in AUDIO_FILES:
+                        input_tags = self.get_mutagen_tags(tag_file_path)
+
+                    if input_tags:
+                        data.append(f"\n{tag_file_path} has {len(input_tags)} {metadata_class} tags")
+
+                        tag_items = input_tags.items()
+                        for key, value in tag_items:
+                            data.append(f"{key}: {value}")
                     else:
-                        tag_file_path = os.path.join(dir_path, file)
-
-                        metadata_class = self.get_metadata_class(tag_file_path)
-                        if metadata_class in AUDIO_FILES:
-                            input_tags = self.get_mutagen_tags(tag_file_path)
-
-                        if input_tags:
-                            data.append(f"\n{tag_file_path} has {len(input_tags)} {metadata_class} tags")
-
-                            tag_items = input_tags.items()
-                            for key, value in tag_items:
-                                data.append(f"{key}: {value}")
-                        else:
-                            data.append(f"\n{tag_file_path} has no metadata")
+                        data.append(f"\n{tag_file_path} has no metadata")
 
             directory.create_txt(txt_filename, data, None, None)
 
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} getting tags for file {file_path}", stack_info=True)
             raise e_error
+    # @}
 
-
+    ## @name Public Name Management Methods
+    # @{
     def normalize_filename(self, file_path: str):
         '''
         @brief Normalizes the filename of a single audio file based on its metadata.
@@ -1369,6 +1388,7 @@ class AudioMetadata():
                 progress.start(len_tld_content, f"Processing {start_path} content")
                 progress_started = True
 
+            # @todo nested for loops, look for better big O complexity solution
             # top level directory consists of artist directories, playlist files and couple other sundry files
             for tld_item in tld_content:
                 # Count every top-level entry to keep the total aligned with the report.
@@ -1557,3 +1577,4 @@ class AudioMetadata():
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} renaming album directories for {start_path}", stack_info=True)
             raise e_error
+    # @}

@@ -65,6 +65,8 @@ class AudioPlaylist():
     @details Provides methods that update M3U playlist entries for the project's music collection.
     '''
 
+    ## @name Initialization
+    # @{
     def __init__(self):
         '''
         @brief Initializes the AudioPlaylist class.
@@ -75,8 +77,10 @@ class AudioPlaylist():
         '''
 
         pass
+    # @}
 
-
+    ## @name Public Helper Methods
+    # @{
     def get_audio_name(self, line: str) -> str:
         '''
         @brief Gets an audio file name from an EXTINF line.
@@ -119,8 +123,9 @@ class AudioPlaylist():
             raise e_error
         else:
             return audio
+    # @}
 
-
+    ## @name Public Methods
     def update_playlist(self, input_m3u: str, target: str = None):
         '''
         @brief Updates an old playlist relative pathing.
@@ -232,6 +237,7 @@ class AudioPlaylist():
         try:
             input_path = Path(tld_path)
 
+            # @todo nested for loops, look for better big O complexity solution
             for dir_path, _, file_names in os.walk(input_path):
                 for file in file_names:
                     _, input_file_ext = os.path.splitext(file)
@@ -246,3 +252,4 @@ class AudioPlaylist():
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} updating m3u files in tld_path: {tld_path}", stack_info=True)
             raise e_error
+    # @}

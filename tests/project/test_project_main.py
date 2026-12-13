@@ -24,6 +24,7 @@ from pathlib import Path                                    # for object-oriente
 from unittest import TestCase                               # for test-case assertions
 
 # Local Module Methods
+from tests import TEST_CLI_HELP_BASELINE                    # expected CLI help output
 from tests.support import get_method_names                  # for direct test-suite construction
 
 # Local Module Constants
@@ -45,13 +46,12 @@ class TestMain(TestCase):
 
         @details Loads the expected help output from the test fixture file.
 
-        @note The baseline file must exist, co-located with test suite, and contain the expected help output.
+        @note The baseline file must exist in the tests directory and contain the expected help output.
 
         @param cls {TestMain} Test class receiving the fixture.
         '''
 
-        baseline_path = Path(__file__).with_name("cli help baseline.txt")
-        baseline_lines = baseline_path.read_text(encoding="utf-8").splitlines()
+        baseline_lines = Path(TEST_CLI_HELP_BASELINE).read_text(encoding="utf-8").splitlines()
         cls.expected_help = "\n".join(baseline_lines)
 
 
@@ -69,7 +69,7 @@ class TestMain(TestCase):
         '''
 
         # Determine the project root, main.py location and log path for the test.
-        project_root = Path(__file__).resolve().parents[1]
+        project_root = Path(__file__).resolve().parents[2]
         main_path = project_root.joinpath("main.py")
         log_path = Path(os.path.join(GENERATED_PATH, LOG_DIR, "main.log"))
 
@@ -113,7 +113,7 @@ class TestMain(TestCase):
         '''
 
         # Determine the project root and log path for the test.
-        project_root = Path(__file__).resolve().parents[1]
+        project_root = Path(__file__).resolve().parents[2]
         log_path = Path(os.path.join(GENERATED_PATH, LOG_DIR, "main.log"))
 
         # want to preserve existing main.log data
@@ -195,7 +195,7 @@ class TestMain(TestCase):
         '''
 
         try:
-            project_root = Path(__file__).resolve().parents[1]
+            project_root = Path(__file__).resolve().parents[2]
             main_path = project_root.joinpath("main.py")
 
             # run main.py with the --help argument
@@ -215,7 +215,7 @@ if __name__ == "__main__":
 
     @details Collects test methods, adds them to a suite, and executes the suite with a text runner.
 
-    @note This test module can be run directly with `python tests/test_main_logging.py`.
+    @note This test module can be run directly with `python -m tests.project.test_project_main`.
 
     @test Execution of the test suite.
     '''

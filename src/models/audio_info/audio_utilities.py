@@ -71,6 +71,8 @@ class AudioUtilities():
     @details Provides utility methods that coordinate audio processing operations across project components.
     '''
 
+    ## @name Initialization
+    # @{
     def __init__(self):
         '''
         @brief Initializes the AudioUtilities class.
@@ -81,8 +83,10 @@ class AudioUtilities():
         '''
 
         pass
+    # @}
 
-
+    # @name Public Methods
+    # @{
     def clip_check_file(self, file_path: str, text_mode: str | None = None, progress: ProgressReporter | None = None):
         '''
         @brief Checks for potential clipping and headroom in a single MP3 file.
@@ -241,6 +245,7 @@ class AudioUtilities():
             input_path = Path(tld_path)
             file_path = None
 
+            # @todo nested for loops, look for better big O complexity solution
             for root, dirs, file_names in os.walk(input_path):
                 for file in file_names:
                     _, input_file_ext = os.path.splitext(file)
@@ -255,3 +260,4 @@ class AudioUtilities():
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} while clip and max volume checking audio file: {file_path}", stack_info=True)
             raise e_error
+    # @}

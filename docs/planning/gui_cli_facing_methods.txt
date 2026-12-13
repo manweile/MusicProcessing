@@ -15,7 +15,6 @@ AudioMetadata:
   normalize_filename
   normalize_filename_walk
   rename_album_directories
-  update_genres
 AudioNormalization:
   ebu_normalize_file
   level_normalize_walk

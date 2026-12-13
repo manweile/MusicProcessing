@@ -39,6 +39,11 @@ bootstrap_logging()                                         # Configure package 
 # @details Provides a shared path without hard-coded test directory values elsewhere in the codebase.
 TESTS_PATH = os.path.dirname(os.path.abspath(__file__))
 
+## @var TEST_CLI_HELP_BASELINE
+# @brief CLI help baseline file path.
+# @details Provides the shared expected CLI help output for test modules.
+TEST_CLI_HELP_BASELINE = os.path.join(TESTS_PATH, "cli help baseline.txt")
+
 ## @var TESTS_TLD
 # @brief Test music top level directory path.
 # @details Provides the root directory for audio test fixtures.
@@ -231,6 +236,11 @@ TEST_MP3_SHORE = os.path.join(TESTS_TLD, "The Lord of the Rings", "The Two Tower
 # @details Use this when needing a mp3 audio file for audio normalization tests.
 TEST_MP3_X = os.path.join(TESTS_TLD, "X Ambassadors", "VHS", "X Ambassadors-Renegades.mp3")
 
+## @var TEST_WAV_BOSTON
+# @brief Path to wav audio file for tests.
+# @details Use this when needing a wav audio file for audio metadata tests.
+TEST_WAV_BOSTON = os.path.join(TESTS_TLD, "Boston", "Third Stage", "Boston-A New World.wav")
+
 ## @var TEST_WAV_NONE
 # @brief Path to wav audio file for tests.
 # @details Use this when needing a nonextant wav audio file for audio metadata tests.
@@ -277,6 +287,7 @@ TEST_WMA_STYX = os.path.join(TESTS_TLD, "Styx", "Greatest Hits", "Lorelei-Styx.w
 # @brief Exposes test fixtures for importing by test modules.
 # @details In modules needing the constant, add `from tests import <CONSTANT_NAME>`.
 __all__ = [
+    "TEST_CLI_HELP_BASELINE",
     "TEST_FLAC_CREAM_ALBUM_ARTIST",
     "TEST_FLAC_CREAM_BADGE",
     "TEST_FLAC_CREAM_INVALID_TITLE",
@@ -304,6 +315,7 @@ __all__ = [
     "TEST_MP3_NO_TAG",
     "TEST_MP3_SHORE",
     "TEST_MP3_X",
+    "TEST_WAV_BOSTON",
     "TEST_WAV_NONE",
     "TEST_WMA_CCR",
     "TEST_WMA_HOLIDAY",

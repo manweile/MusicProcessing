@@ -27,6 +27,8 @@ from unittest.mock import patch                             # for replacing comm
 from src.cli import build_parser                            # for creating the CLI parser
 from src.cli import run_cli_command                         # for dispatching parsed commands
 
+from tests import TEST_CLI_HELP_BASELINE                    # expected CLI help output
+from tests import TESTS_TLD                                 # top level directory for test music files
 from tests.support import get_method_names                  # for direct test-suite construction
 
 #  Local Module Constants
@@ -58,8 +60,7 @@ class TestCommands(TestCase):
         @param self {TestCommands} The instance of the test class.
         '''
 
-        baseline_path = Path(__file__).with_name("cli help baseline.txt")
-        expected_help = baseline_path.read_text(encoding=UTF8).splitlines()
+        expected_help = Path(TEST_CLI_HELP_BASELINE).read_text(encoding=UTF8).splitlines()
         parser = build_parser(prog="main.py")
 
         self.assertEqual(expected_help, parser.format_help().splitlines())
@@ -79,7 +80,7 @@ class TestCommands(TestCase):
         '''
 
         # prepare the path to the music top-level directory for testing
-        music_path = Path(__file__).with_name(MUSIC_TLD)
+        music_path = Path(TESTS_TLD)
         # build the parser for the CLI commands
         parser = build_parser(prog="main.py")
         # parse the arguments for the "get-audio-file-list" subcommand
@@ -163,7 +164,7 @@ if __name__ == "__main__":
 
     @details Collects test methods and executes them with a text runner.
 
-    @note This test module can be run directly with `python tests/test_cli_commands.py`.
+    @note This test module can be run directly with `python -m tests.cli.test_cli_commands`.
 
     @test Execution of the test suite.
     '''

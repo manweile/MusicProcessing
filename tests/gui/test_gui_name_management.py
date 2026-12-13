@@ -330,7 +330,7 @@ class TestGuiNameManagement(TestCase):
             self.assertTrue(file_exists)
 
 
-    def test_rename_album_folders(self):
+    def test_rename_album_directories(self):
         '''
         @brief tests renaming album directory from album metadata.
 
@@ -375,14 +375,59 @@ class TestGuiNameManagement(TestCase):
             original_artist_album = os.path.join(self.prepped, *parts)
             self.assertFalse(os.path.exists(original_artist_album))
 
-    # @todo rewrite test to preferred pattern, use unit test test_normalize_filename_walk when it is edited
-    def test_rename_files_walk(self):
+    # @todo rewrite test to preferred setUp pattern
+    def test_normalize_filename(self):
+        '''
+        @brief Tests renaming an audio file using its album artist and title metadata.
+
+        @details Simulates user interaction to verify that an audio file is renamed according to its album artist and title metadata.
+
+        @test Happy path.
+
+        @param self {TestGuiNameManagement} The instance of the test class.
+        '''
+
+        # prepare the test directory for renaming a single audio file
+        test_dir = os.path.join(self.prepped, "rename_single_file")
+        os.makedirs(test_dir)
+
+        # define the source and normalized file paths for the test
+        wrong_file = os.path.join(test_dir, "incorrect-name.mp3")
+        normalized_file = os.path.join(test_dir, "10cc-Donna.mp3")
+        shutil.copy2(TEST_MP3_10CC, wrong_file)
+
+        # find the path control and button for renaming a single audio file
+        path_control = self.frame.FindWindowByName("renameAudioFilePath")
+        rename_button = self.frame.FindWindowByName("renameAudioFile")
+
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(rename_button)
+
+        # set the path control value and simulate clicking the rename button
+        path_control.SetValue(wrong_file)
+        wx.PostEvent(rename_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
+        # wait until the log indicates that filename normalization has completed
+        func_name = metadata.normalize_filename.__name__
+        self._wait_until(lambda: f"{func_name} completed." in self.frame.mainLog.GetValue())
+
+        self.assertFalse(os.path.exists(wrong_file), wrong_file)
+        self.assertTrue(os.path.isfile(normalized_file), normalized_file)
+
+        # verify that the report for the normalized filename exists
+        report_path = os.path.join(self.generated_files, CSV_DIR, "normalize_filename" + CSV_EXT)
+        self.assertTrue(os.path.isfile(report_path))
+
+    # @todo rewrite test to preferred pattern
+    def test_normalize_filename_walk(self):
         '''
         @brief Tests normalizing filenames during a directory walk.
 
-        @details Verifies all supported audio files are renamed.
+        @details Simulates user interaction to verify all supported audio files are renamed.<br>
+        Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
+        Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
 
-        @test Happy path.
+        @note ipsum lorem
 
         @param self {TestGuiNameManagement} The instance of the test class.
         '''
@@ -451,48 +496,67 @@ class TestGuiNameManagement(TestCase):
         report_path = os.path.join(self.generated_files, CSV_DIR, "normalize_filename" + CSV_EXT)
         self.assertTrue(os.path.isfile(report_path))
 
-    # @todo rewrite test to preferred setUp pattern; import from unit test test_normalize_filename when it has been edited
-    def test_rename_file(self):
-        '''
-        @brief Tests renaming an audio file using its album artist and title metadata.
+    # reference source
+    # def test_normalize_filename_walk(self):
+    #     '''
+    #     @brief Tests normalizing filenames during a directory walk.
 
-        @details Verifies that an audio file is renamed according to its album artist and title metadata.
+    #     @details Verifies all supported audio files are renamed.<br>
+    #     Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
+    #     Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
 
-        @test Happy path.
+    #     @note ipsum lorem
 
-        @param self {TestGuiNameManagement} The instance of the test class.
-        '''
+    #     @test Happy path.
 
-        # prepare the test directory for renaming a single audio file
-        test_dir = os.path.join(self.prepped, "rename_single_file")
-        os.makedirs(test_dir)
+    #     @param self {TestAudioMetadata} The instance of the test class.
+    #     '''
 
-        # define the source and normalized file paths for the test
-        wrong_file = os.path.join(test_dir, "incorrect-name.mp3")
-        normalized_file = os.path.join(test_dir, "10cc-Donna.mp3")
-        shutil.copy2(TEST_MP3_10CC, wrong_file)
+    #     # only need to create temp source folder once and add it to post cleanup
+    #     temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
+    #     self.addCleanup(temp_dir.cleanup)
 
-        # find the path control and button for renaming a single audio file
-        path_control = self.frame.FindWindowByName("renameAudioFilePath")
-        rename_button = self.frame.FindWindowByName("renameAudioFile")
+    #     # create temp target directory inside the temp tld
+    #     prepped_folder = os.path.join(temp_dir.name, "Prepped")
+    #     os.makedirs(prepped_folder, exist_ok=True)
 
-        self.assertIsNotNone(path_control)
-        self.assertIsNotNone(rename_button)
+    #     src_file_paths = [TEST_FLAC_CREAM_POLITICIAN, TEST_M4A_ADELE, TEST_MP3_10CC, TEST_WMA_STYX]
 
-        # set the path control value and simulate clicking the rename button
-        path_control.SetValue(wrong_file)
-        wx.PostEvent(rename_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+    #     for audio_file in src_file_paths:
+    #         # determine the relative path of the source file with respect to the test root directory
+    #         relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
 
-        # wait until the log indicates that filename normalization has completed
-        func_name = metadata.normalize_filename.__name__
-        self._wait_until(lambda: f"{func_name} completed." in self.frame.mainLog.GetValue())
+    #         # split out folder levels
+    #         path_parts = relative_file_path.split(os.sep)
 
-        self.assertFalse(os.path.exists(wrong_file), wrong_file)
-        self.assertTrue(os.path.isfile(normalized_file), normalized_file)
+    #         # only one audio test fixture without an artist (fld) level, and it's not relevant here
+    #         # so will ALWAYS have artist (fld) & album (sld) levels; no point to have guard on parts length
+    #         artist = path_parts[0]
+    #         album = path_parts[1]
 
-        # verify that the report for the normalized filename exists
-        report_path = os.path.join(self.generated_files, CSV_DIR, "normalize_filename" + CSV_EXT)
-        self.assertTrue(os.path.isfile(report_path))
+    #         # for the test, we always copy files into the artist directory only (not album subdirectories)
+    #         # so that create_album_dirs has work to do
+    #         target_dir = os.path.join(prepped_folder, artist, album)
+
+    #         # now make the target directory if it doesn't exist and copy files
+    #         os.makedirs(target_dir, exist_ok=True)
+    #         target_file = os.path.join(target_dir, os.path.basename(audio_file))
+    #         shutil.copy2(audio_file, target_file)
+
+    #     # now normalize the filenames according to their metadata
+    #     metadata.normalize_filename_walk(prepped_folder)
+
+    #     # create the correct file name; this is drawn from the fixture's album artist and song title metadata
+    #     ten_cc_file = os.path.join(prepped_folder, "10cc", "10cc", "10cc-Donna.mp3")
+    #     adele_file = os.path.join(prepped_folder, "Adele", "Skyfall", "Adele-Skyfall.m4a")
+    #     cream_file = os.path.join(prepped_folder, "Cream", "Goodbye", "Cream-Politician.flac")
+    #     styx_file = os.path.join(prepped_folder, "Styx", "Greatest Hits", "Styx-Lorelei.wma")
+
+    #     # assert that the normalized filenames exist
+    #     assert os.path.exists(ten_cc_file)
+    #     assert os.path.exists(adele_file)
+    #     assert os.path.exists(cream_file)
+    #     assert os.path.exists(styx_file)
 
 
 if __name__ == "__main__":

@@ -68,6 +68,8 @@ class DirectoryProcessing():
     @details Provides methods to create generated files and maintain music-directory content.
     '''
 
+    ## @name Initialization
+    # @{
     def __init__(self):
         '''
         @brief Initializes the DirectoryProcessing class.
@@ -78,8 +80,10 @@ class DirectoryProcessing():
         '''
 
         pass
+    # @}
 
-
+    ## @name Public Helper Methods
+    # @{
     def create_csv(self, csv_filename: str, data: list, csv_dir: str | None = None, text_mode: str | None = None, header_row: list | None = None,
                    sort_col: int | None = None) -> None:
         '''
@@ -174,195 +178,6 @@ class DirectoryProcessing():
             raise os_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} writing {txt_path}", stack_info=True)
-            raise e_error
-
-
-    def get_audio_file_list(self, start_path: str) -> None:
-        '''
-        @brief Generates a csv containing full path for all audio files and a txt listing the types of files found.
-
-        @details Requires a top-level directory path for the directory walk.<br>
-        Creates csv and text files in the generated files directory.<br>
-        Rejects artist-level and album-level start paths.
-
-        @param self {DirectoryProcessing} The instance of the class.
-        @param start_path {str} The starting path that contains all the music files.<br>
-        The starting path can be the top level directory (tld), but not an artist folder (fld), and not an album folder (sld).
-        @return {None} This function does not return any value.
-
-        @exception MusicProcessingError Indicates the start path does not contain artist and album directory levels.
-        @exception Exception A common baseclass exception to handle unforeseen errors.
-        '''
-
-        csv_data = []
-        csv_filename = inspect.currentframe().f_code.co_name
-
-        txt_data = []
-        txt_filename = inspect.currentframe().f_code.co_name
-
-        directory_counts = {}
-
-        audio_count = 0
-        album_count = 0
-        artist_count = 0
-        csv_count = 0
-
-        dir_count = 0
-        file_extension = None
-        header_row = ["file path", "audio file type"]
-        jpg_count = 0
-        m4a_count = 0
-        flac_count = 0
-        mp3_count = 0
-        m3u_count = 0
-        other_count = 0
-        not_count = 0
-        tot_count = 0
-        txt_count = 0
-        wma_count = 0
-
-        try:
-            initial_depth = len(start_path.split(os.sep))
-
-            # top down walk for files in specified top level directory
-            # want the directory path & file names so we can get full file path
-            # we don't care about the sub-directory names
-            for dir_path, dir_names, filenames in os.walk(start_path):
-                current_depth = len(dir_path.split(os.sep)) - initial_depth
-
-                if dir_names:
-                    directory_counts[current_depth] = directory_counts.get(current_depth, 0) + len(dir_names)
-
-                for file in filenames:
-                    _, file_extension = os.path.splitext(file)
-
-                    if (file_extension.lower() in AUDIO_EXTS):
-                        audio_file_path = os.path.join(dir_path, file)
-                        csv_data.append([audio_file_path, file_extension])
-                        audio_count += 1
-
-                        if file_extension == FLAC_EXT:
-                            flac_count += 1
-                        elif file_extension == MP3_EXT:
-                            mp3_count += 1
-                        elif file_extension == M4A_EXT:
-                            m4a_count += 1
-                        elif file_extension == WMA_EXT:
-                            wma_count += 1
-
-                    if (file_extension.lower() in PLAYLIST_EXTS):
-                        if file_extension == M3U_EXT:
-                            m3u_count += 1
-
-                    if file_extension == CSV_EXT:
-                        csv_count += 1
-
-                    if file_extension == RESULT_EXT:
-                        txt_count += 1
-
-                    if file_extension == ".jpg":
-                        jpg_count += 1
-
-                    not_audio = file_extension.lower() not in AUDIO_EXTS
-                    not_playlist = file_extension.lower() not in PLAYLIST_EXTS
-                    not_csv = file_extension != CSV_EXT
-                    not_result = file_extension != RESULT_EXT
-                    not_jpg = file_extension != ".jpg"
-
-                    if (not_audio and not_playlist and not_csv and not_result and not_jpg):
-                        not_count += 1
-
-                    tot_count += 1
-
-            if 0 not in directory_counts or 1 not in directory_counts:
-                logger.error(f"MusicProcessingError {start_path} must contain artist and album directory levels")
-                raise MusicProcessingError(f"{start_path} must contain artist and album directory levels")
-
-            self.create_csv(csv_filename, csv_data, None, None, header_row, 1)
-
-            artist_count = directory_counts[0]
-            album_count = directory_counts[1]
-            dir_count = artist_count + album_count
-            other_count = csv_count + jpg_count + txt_count + m3u_count + not_count
-
-            txt_data.append(f"Found {artist_count} artist directories")
-            txt_data.append(f"Found {album_count} album directories")
-            txt_data.append(f"Found {dir_count} total directories")
-
-            txt_data.append(f"Found {flac_count} {FLAC_EXT.removeprefix(".")} files")
-            txt_data.append(f"Found {mp3_count} {MP3_EXT.removeprefix(".")} files")
-            txt_data.append(f"Found {m4a_count} {M4A_EXT.removeprefix(".")} files")
-            txt_data.append(f"Found {wma_count} {WMA_EXT.removeprefix(".")} files")
-            txt_data.append(f"Found {audio_count} total audio files")
-
-            txt_data.append(f"Found {csv_count} csv files")
-            txt_data.append(f"Found {jpg_count} jpg files")
-            txt_data.append(f"Found {txt_count} text files")
-            txt_data.append(f"Found {m3u_count} m3u files")
-            txt_data.append(f"Found {not_count} unknown type files")
-            txt_data.append(f"Found {other_count} non-audio files")
-
-            txt_data.append(f"Found {tot_count} total files")
-            self.create_txt(txt_filename, txt_data, None, None)
-
-        except MusicProcessingError as mp_error:
-            raise mp_error
-        except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} getting files for {start_path}", stack_info=True)
-            raise e_error
-
-
-    def get_ext_file_list(self, start_path: str, file_pattern: str) -> None:
-        '''
-        @brief Generates a csv containing full file path for audio file extension.
-
-        @details Returns all valid audio files when no file pattern is specified.<br>
-        Requires a valid extension such as '.mp3', '.m4a', '.wma', or '.flac' when a pattern is specified.
-
-        @note This functionality is only present in CLI mode, for power users.<br>
-        File path by audio extension type is a subset of full path for all audio files and a txt listing the types of files found.
-
-        @param self {DirectoryProcessing} The instance of the class.
-        @param start_path {str} The starting path that contains all the music files.<br>
-        The starting path can be the top level directory (tld), an artist folder (fld), but not an album folder (sld).
-        @param file_pattern {str} Optional file extension pattern for matching file paths.
-        @return {None} This function does not return any value.
-
-        @exception Exception A common baseclass exception to handle unforeseen errors.
-        '''
-
-        data = []
-        if file_pattern:
-            csv_filename = inspect.currentframe().f_code.co_name + "_" + file_pattern.lower().removeprefix(".")
-        else:
-            csv_filename = inspect.currentframe().f_code.co_name + "_all"
-        header_row = ["File Path", "File Ext"]
-
-        try:
-            # top down walk for files of the specified extension type
-            # want the directory path & file names so we can get full file path
-            # don't care about the sub-directory names at all
-            for dir_path, _, filenames in os.walk(start_path):
-                for file in filenames:
-                    file_name, file_ext = os.path.splitext(file)
-
-                    if file_ext.lower() not in AUDIO_EXTS:
-                        # we don't touch non-audio files like jpg's, on to next
-                        continue
-                    elif file_pattern:
-                        if not fnmatch.fnmatch(file_ext.lower(), file_pattern.lower()):
-                            # no match for input pattern, on to next
-                            continue
-
-                    # have a valid file type, no pattern input or matched pattern, either can create valid file path
-                    audio_file_path = os.path.join(dir_path, file_name)
-
-                    data.append([audio_file_path, file_ext.lower().removeprefix(".")])
-
-            self.create_csv(csv_filename, data, None, None, header_row, None)
-
-        except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} getting file list for files with {file_ext} for {start_path}", stack_info=True)
             raise e_error
 
 
@@ -504,8 +319,203 @@ class DirectoryProcessing():
             raise e_error
         else:
             return export_path
+    # @}
+
+    ## @name Public Information Methods
+    # @{
+    def get_audio_file_list(self, start_path: str) -> None:
+        '''
+        @brief Generates a csv containing full path for all audio files and a txt listing the types of files found.
+
+        @details Requires a top-level directory path for the directory walk.<br>
+        Creates csv and text files in the generated files directory.<br>
+        Rejects artist-level and album-level start paths.
+
+        @param self {DirectoryProcessing} The instance of the class.
+        @param start_path {str} The starting path that contains all the music files.<br>
+        The starting path can be the top level directory (tld), but not an artist folder (fld), and not an album folder (sld).
+        @return {None} This function does not return any value.
+
+        @exception MusicProcessingError Indicates the start path does not contain artist and album directory levels.
+        @exception Exception A common baseclass exception to handle unforeseen errors.
+        '''
+
+        csv_data = []
+        csv_filename = inspect.currentframe().f_code.co_name
+
+        txt_data = []
+        txt_filename = inspect.currentframe().f_code.co_name
+
+        directory_counts = {}
+
+        audio_count = 0
+        album_count = 0
+        artist_count = 0
+        csv_count = 0
+
+        dir_count = 0
+        file_extension = None
+        header_row = ["file path", "audio file type"]
+        jpg_count = 0
+        m4a_count = 0
+        flac_count = 0
+        mp3_count = 0
+        m3u_count = 0
+        other_count = 0
+        not_count = 0
+        tot_count = 0
+        txt_count = 0
+        wma_count = 0
+
+        try:
+            initial_depth = len(start_path.split(os.sep))
+
+            # @todo nested for loops, look for better big O complexity solution
+            # top down walk for files in specified top level directory
+            # want the directory path & file names so we can get full file path
+            # we don't care about the sub-directory names
+            for dir_path, dir_names, filenames in os.walk(start_path):
+                current_depth = len(dir_path.split(os.sep)) - initial_depth
+
+                if dir_names:
+                    directory_counts[current_depth] = directory_counts.get(current_depth, 0) + len(dir_names)
+
+                for file in filenames:
+                    _, file_extension = os.path.splitext(file)
+
+                    if (file_extension.lower() in AUDIO_EXTS):
+                        audio_file_path = os.path.join(dir_path, file)
+                        csv_data.append([audio_file_path, file_extension])
+                        audio_count += 1
+
+                        if file_extension == FLAC_EXT:
+                            flac_count += 1
+                        elif file_extension == MP3_EXT:
+                            mp3_count += 1
+                        elif file_extension == M4A_EXT:
+                            m4a_count += 1
+                        elif file_extension == WMA_EXT:
+                            wma_count += 1
+
+                    if (file_extension.lower() in PLAYLIST_EXTS):
+                        if file_extension == M3U_EXT:
+                            m3u_count += 1
+
+                    if file_extension == CSV_EXT:
+                        csv_count += 1
+
+                    if file_extension == RESULT_EXT:
+                        txt_count += 1
+
+                    if file_extension == ".jpg":
+                        jpg_count += 1
+
+                    not_audio = file_extension.lower() not in AUDIO_EXTS
+                    not_playlist = file_extension.lower() not in PLAYLIST_EXTS
+                    not_csv = file_extension != CSV_EXT
+                    not_result = file_extension != RESULT_EXT
+                    not_jpg = file_extension != ".jpg"
+
+                    if (not_audio and not_playlist and not_csv and not_result and not_jpg):
+                        not_count += 1
+
+                    tot_count += 1
+
+            if 0 not in directory_counts or 1 not in directory_counts:
+                logger.error(f"MusicProcessingError {start_path} must contain artist and album directory levels")
+                raise MusicProcessingError(f"{start_path} must contain artist and album directory levels")
+
+            self.create_csv(csv_filename, csv_data, None, None, header_row, 1)
+
+            artist_count = directory_counts[0]
+            album_count = directory_counts[1]
+            dir_count = artist_count + album_count
+            other_count = csv_count + jpg_count + txt_count + m3u_count + not_count
+
+            txt_data.append(f"Found {artist_count} artist directories")
+            txt_data.append(f"Found {album_count} album directories")
+            txt_data.append(f"Found {dir_count} total directories")
+
+            txt_data.append(f"Found {flac_count} {FLAC_EXT.removeprefix(".")} files")
+            txt_data.append(f"Found {mp3_count} {MP3_EXT.removeprefix(".")} files")
+            txt_data.append(f"Found {m4a_count} {M4A_EXT.removeprefix(".")} files")
+            txt_data.append(f"Found {wma_count} {WMA_EXT.removeprefix(".")} files")
+            txt_data.append(f"Found {audio_count} total audio files")
+
+            txt_data.append(f"Found {csv_count} csv files")
+            txt_data.append(f"Found {jpg_count} jpg files")
+            txt_data.append(f"Found {txt_count} text files")
+            txt_data.append(f"Found {m3u_count} m3u files")
+            txt_data.append(f"Found {not_count} unknown type files")
+            txt_data.append(f"Found {other_count} non-audio files")
+
+            txt_data.append(f"Found {tot_count} total files")
+            self.create_txt(txt_filename, txt_data, None, None)
+
+        except MusicProcessingError as mp_error:
+            raise mp_error
+        except Exception as e_error:
+            logger.exception(f"Exception {type(e_error).__name__} getting files for {start_path}", stack_info=True)
+            raise e_error
 
 
+    def get_ext_file_list(self, start_path: str, file_pattern: str) -> None:
+        '''
+        @brief Generates a csv containing full file path for audio file extension.
+
+        @details Returns all valid audio files when no file pattern is specified.<br>
+        Requires a valid extension such as '.mp3', '.m4a', '.wma', or '.flac' when a pattern is specified.
+
+        @note This functionality is only present in CLI mode, for power users.<br>
+        File path by audio extension type is a subset of full path for all audio files and a txt listing the types of files found.
+
+        @param self {DirectoryProcessing} The instance of the class.
+        @param start_path {str} The starting path that contains all the music files.<br>
+        The starting path can be the top level directory (tld), an artist folder (fld), but not an album folder (sld).
+        @param file_pattern {str} Optional file extension pattern for matching file paths.
+        @return {None} This function does not return any value.
+
+        @exception Exception A common baseclass exception to handle unforeseen errors.
+        '''
+
+        data = []
+        if file_pattern:
+            csv_filename = inspect.currentframe().f_code.co_name + "_" + file_pattern.lower().removeprefix(".")
+        else:
+            csv_filename = inspect.currentframe().f_code.co_name + "_all"
+        header_row = ["File Path", "File Ext"]
+
+        try:
+            # @todo nested for loops, look for better big O complexity solution
+            # top down walk for files of the specified extension type
+            # want the directory path & file names so we can get full file path
+            # don't care about the sub-directory names at all
+            for dir_path, _, filenames in os.walk(start_path):
+                for file in filenames:
+                    file_name, file_ext = os.path.splitext(file)
+
+                    if file_ext.lower() not in AUDIO_EXTS:
+                        # we don't touch non-audio files like jpg's, on to next
+                        continue
+                    elif file_pattern:
+                        if not fnmatch.fnmatch(file_ext.lower(), file_pattern.lower()):
+                            # no match for input pattern, on to next
+                            continue
+
+                    # have a valid file type, no pattern input or matched pattern, either can create valid file path
+                    audio_file_path = os.path.join(dir_path, file_name)
+
+                    data.append([audio_file_path, file_ext.lower().removeprefix(".")])
+
+            self.create_csv(csv_filename, data, None, None, header_row, None)
+
+        except Exception as e_error:
+            logger.exception(f"Exception {type(e_error).__name__} getting file list for files with {file_ext} for {start_path}", stack_info=True)
+            raise e_error
+    # @}
+
+    ## @name Public Removal Methods
+    # @{
     def remove_empty_albums(self, start_path: str) -> None:
         '''
         @brief Removes empty album directories.
@@ -527,6 +537,7 @@ class DirectoryProcessing():
             # get the artist dirs under tld
             tld_content = os.listdir(start_path)
 
+            # @todo nested for loops, look for better big O complexity solution
             # iterate through top level directory
             # consists of artist directories, playlist files and couple other sundry files
             for tld_item in tld_content:
@@ -598,6 +609,7 @@ class DirectoryProcessing():
                 logger.error(f"{file_pattern} is too broad")
                 raise MusicProcessingError(f"{file_pattern} is too broad")
 
+            # @todo nested for loops, look for better big O complexity solution
             # top down walk for files of the specified pattern
             # want the directory path & file names so we can get full file path
             # don't care about the sub-directory names at all
@@ -640,6 +652,7 @@ class DirectoryProcessing():
 
         file_list = ["AlbumArt_*_*.jpg", "AlbumArt*.jpg", "Thumbs.db", "desktop.ini"]
         try:
+            # @todo nested for loops, look for better big O complexity solution
             # don't care about the sub-directory names at all
             for dir_path, dir_names, file_names in os.walk(start_path):
                 for file in file_names:
@@ -664,3 +677,4 @@ class DirectoryProcessing():
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} deleting {file_path}", stack_info=True)
             raise e_error
+    # @}
