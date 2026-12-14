@@ -385,6 +385,7 @@ class DirectoryProcessing():
 
                     if (file_extension.lower() in AUDIO_EXTS):
                         audio_file_path = os.path.join(dir_path, file)
+                        # @todo items going into csv need to handle commas
                         csv_data.append([audio_file_path, file_extension])
                         audio_count += 1
 
@@ -505,6 +506,7 @@ class DirectoryProcessing():
                     # have a valid file type, no pattern input or matched pattern, either can create valid file path
                     audio_file_path = os.path.join(dir_path, file_name)
 
+                    # @todo items going into csv need to handle commas in file paths
                     data.append([audio_file_path, file_ext.lower().removeprefix(".")])
 
             self.create_csv(csv_filename, data, None, None, header_row, None)

@@ -206,7 +206,7 @@ ENVIRONMENT:
   8) think about renaming Music to music_files
     a) just to keep things looking clean
   TODO
-IN PROGRESS
+TODO
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -225,7 +225,8 @@ CI/CD:
     a) suggested 0.2.99 on Windows, currently at 0.2.97
     b) Ubuntu is at 0.2.82
   TODO
-TODO
+IN PROGRESS
+
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -278,8 +279,8 @@ MODELS:
 
   7) get copilot to do analysis of functions using os.walk, os.listdir and glob
     a) i want to know what is fastest and cheapest in resources, especially whn I am get nested 2 or 3 levels
-  TODO
-TODO
+  IN PROGRESS
+IN PROGRESS
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -454,7 +455,7 @@ TESTING:
   7) consider bringing the nested tests out as main tests
     a) sometimes they don't run
     b) minor PITA checking UI count vs terminal count
-      i) 3 in TestAudioArt.test_unpack_asf_image_malformed_data:
+      i) 3 in TestAudioArt.test_unpack_asf_image_malformed_data: COMPLETED
         image payload is truncated
         MIME type is missing its terminator
         missing its header
@@ -470,10 +471,5 @@ TESTING:
       iv) 2 in TestDirectoryProcessing.test_get_audio_file_rejects_lower_level_paths:
         start_path = D:\MusicProcessing\tests\Music\Abba
         start_path = D:\MusicProcessing\tests\Music\Abba\Waterloo
-  IN PROGRESS
-
-  9) convert file/convert walk tests need change
-    a) they only test mp3 to mp3 conversion
-    b) single file can stay mp3, but convert walk should do flac, m4a, and wma
   IN PROGRESS
 IN PROGRESS

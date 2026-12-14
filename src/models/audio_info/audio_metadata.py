@@ -307,6 +307,49 @@ class AudioMetadata():
 
     ## @name Public Helper Methods
     # @{
+    def has_art_tag(self, file_path: str) -> bool:
+        '''
+        @brief Checks if an audio file has the embedded album art tag.
+
+        @details Checks for the presence of an embedded album art tag in the audio file.<br>
+        This function only uses Mutagen for tag extraction.
+
+        @param self {AudioMetadata} The instance of the class.
+        @param file_path {str} The full path to audio file.
+        @return has_art {boolean} Returns true if art tag is present, false otherwise.
+
+        @exception MusicProcessingError A generic music processing error occurred.
+        @exception Exception A common baseclass exception to handle unforeseen errors.
+        '''
+
+        try:
+            has_art = False
+
+            _, file_ext = os.path.splitext(file_path)
+
+            #  FLAC files store album art in the 'pictures' attribute of the FLAC object, unlike other formats where it may be stored in tags.
+            if file_ext.lower() == FLAC_EXT:
+                audio_file = self.load_any_file(file_path)
+                has_art = isinstance(audio_file, FLAC) and bool(audio_file.pictures)
+            else:
+                audio_tags = self.get_mutagen_tags(file_path)
+                if audio_tags is not None:
+                    if 'APIC:' in audio_tags:
+                        has_art = True          # ID3/mp3
+                    elif 'covr' in audio_tags:
+                        has_art = True          # MP4/m4a
+                    elif 'WM/Picture' in audio_tags:
+                        has_art = True          # ASF/wma
+
+        except Exception as e_error:
+            logger.exception(f"Exception {type(e_error).__name__} checking for album art tag in file {file_path}", stack_info=True)
+            raise e_error
+        else:
+            return has_art
+    # @}
+
+    ## @name Internal Helper Methods
+    # @{
     def get_ffprobe_tags(self, file_path: str) -> dict:
         '''
         @brief Gets media tags.
@@ -478,6 +521,41 @@ class AudioMetadata():
             return media_info
 
 
+    def get_metadata_class(self, file_path: str) -> str:
+        '''
+        @brief Returns the Mutagen library metadata class type of an audio file.
+
+        @details It is responsibility of calling function to verify the metadata type returned by this function is valid for project usage.
+
+        @note This function *infers* the metadata encoding format by returning the Mutagen library *class* type.<br>
+        This approach is far less code than explicitly checking the file's internal structure.<br>
+        This approach may not fully represent all metadata blocks present in the file.
+
+        @param self {AudioMetadata} The instance of the class.
+        @param file_path {str} The full path to audio file.
+
+        @retval metadata_class {str} The type of the audio file class.
+
+        @exception MusicProcessingError A generic music processing error occurred.
+        @exception Exception A common baseclass exception to handle unforeseen errors.
+        '''
+
+        try:
+            metadata_class = None
+
+            audio_file = self.load_any_file(file_path)
+
+            if audio_file is not None:
+                # the built in class name of the filetype returned shows what metadata type
+                metadata_class = audio_file.__class__.__name__
+
+        except Exception as e_error:
+            logger.exception(f"Exception {type(e_error).__name__} getting metadata class for file: {file_path}", stack_info=True)
+            raise e_error
+        else:
+            return metadata_class
+
+
     def get_mutagen_tags(self, file_path: str) -> ASFTags | ID3 | MP4Tags | VCFLACDict | None:
         '''
         @brief Gets tags for any type of audio file.
@@ -514,92 +592,6 @@ class AudioMetadata():
             raise e_error
         else:
             return tags
-
-
-    def get_metadata_class(self, file_path: str) -> str:
-        '''
-        @brief Returns the Mutagen library metadata class type of an audio file.
-
-        @details It is responsibility of calling function to verify the metadata type returned by this function is valid for project usage.
-
-        @note This function *infers* the metadata encoding format by returning the Mutagen library *class* type.<br>
-        This approach is far less code than explicitly checking the file's internal structure.<br>
-        This approach may not fully represent all metadata blocks present in the file.
-
-        @param self {AudioMetadata} The instance of the class.
-        @param file_path {str} The full path to audio file.
-
-        @retval metadata_class {str} The type of the audio file class.
-
-        @exception MusicProcessingError A generic music processing error occurred.
-        @exception Exception A common baseclass exception to handle unforeseen errors.
-        '''
-
-        try:
-            metadata_class = None
-
-            audio_file = self.load_any_file(file_path)
-
-            if audio_file is not None:
-                # the built in class name of the filetype returned shows what metadata type
-                metadata_class = audio_file.__class__.__name__
-            else:
-                logger.error(f"ValueError getting metadata class: {file_path} returned None", exc_info=True)
-                raise ValueError(f"ValueError getting metadata class: {file_path} returned None")
-
-        except ValueError as v_error:
-            raise v_error
-        except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} getting metadata class for file: {file_path}", stack_info=True)
-            raise e_error
-        else:
-            return metadata_class
-
-
-    def has_art_tag(self, file_path: str) -> bool:
-        '''
-        @brief Checks if an audio file has the embedded album art tag.
-
-        @details Checks for the presence of an embedded album art tag in the audio file.<br>
-        This function only uses Mutagen for tag extraction.
-
-        @param self {AudioMetadata} The instance of the class.
-        @param file_path {str} The full path to audio file.
-        @return has_art {boolean} Returns true if art tag is present, false otherwise.
-
-        @exception MusicProcessingError A generic music processing error occurred.
-        @exception Exception A common baseclass exception to handle unforeseen errors.
-        '''
-
-        try:
-            has_art = False
-
-            file_name, file_ext = os.path.splitext(file_path)
-            if file_ext.lower() not in AUDIO_EXTS:
-                logger.error(f"MusicProcessingError with file: {file_name} has invalid extension: {file_ext}", exc_info=True)
-                raise MusicProcessingError(f"MusicProcessingError with file: {file_name} has invalid extension: {file_ext}")
-
-            #  FLAC files store album art in the 'pictures' attribute of the FLAC object, unlike other formats where it may be stored in tags.
-            if file_ext.lower() == FLAC_EXT:
-                audio_file = self.load_any_file(file_path)
-                has_art = isinstance(audio_file, FLAC) and bool(audio_file.pictures)
-            else:
-                audio_tags = self.get_mutagen_tags(file_path)
-                if audio_tags is not None:
-                    if 'APIC:' in audio_tags:
-                        has_art = True          # ID3/mp3
-                    elif 'covr' in audio_tags:
-                        has_art = True          # MP4/m4a
-                    elif 'WM/Picture' in audio_tags:
-                        has_art = True          # ASF/wma
-
-        except MusicProcessingError as mp_error:
-            raise mp_error
-        except Exception as e_error:
-            logger.exception(f"Exception {type(e_error).__name__} checking for album art tag in file {file_path}", stack_info=True)
-            raise e_error
-        else:
-            return has_art
 
 
     def load_any_file(self, file_path: str) -> FileType:
@@ -880,6 +872,7 @@ class AudioMetadata():
 
     ## @name Public Audio Conversion Methods
     # @{
+
     def convert_file(self, file_path: str, target: str = None, show_spinner: bool = True, progress: ProgressReporter | None = None):
         '''
         @brief Converts an acceptable audio file to mp3 audio file, using ffmpeg directly.
@@ -1280,17 +1273,20 @@ class AudioMetadata():
             )
 
             # the new name is sanitized, but album_artist & title tags do NOT get corrected; that's a different business rule
+            # @todo this should be in report? Perhaps a text report, not csv?
             if normalized_name != sanitized_name:
                 logger.warning(f"Filename sanitized: '{normalized_name}' -> '{sanitized_name}' for file {file_path}")
 
             sanitized_path = os.path.join(os.path.dirname(file_path), sanitized_name)
 
             if os.path.exists(sanitized_path):
+                # @todo this should be in report? Perhaps a text report, not csv?
                 logger.warning(f"File already exists: {sanitized_path}")
                 return
             else:
                 os.rename(file_path, sanitized_path)
 
+            # @todo items going into csv need to handle commas in file paths, album artist, and title
             data.append([file_path, album_artist, title, sanitized_path])
             header_row = ["original file path", "album artist", "title", "normalized file path"]
             directory.create_csv(csv_filename, data, None, None, header_row, 0)
@@ -1446,6 +1442,7 @@ class AudioMetadata():
                         sanitized_album_name = pathvalidate.sanitize_filepath(album, replacement_text="-", platform="Windows",
                                                                               validate_after_sanitize=True)
 
+                        # @todo items going into csv need to handle commas
                         data.append([audio_file, file_media_tags[key_album], sanitized_album_name])
 
                         # make the album sub directory is REQUIRED before moving the audio file

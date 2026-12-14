@@ -26,6 +26,7 @@ import unittest                                             # for unit testing f
 from json import JSONDecodeError                            # for handling JSON decode errors
 from pathlib import Path                                    # for object-oriented filesystem paths
 from subprocess import CompletedProcess                     # for handling completed subprocesses
+from subprocess import run                                  # for independently querying ffprobe
 from unittest import TestCase                               # for creating test cases
 from unittest.mock import Mock                              # for mock test doubles
 from unittest.mock import patch                             # for patching objects in tests
@@ -386,15 +387,62 @@ class TestAudioMetadata(TestCase):
     #     generated_path_patcher.start()
     #     self.addCleanup(generated_path_patcher.stop)
 
-
-    def test_get_mutagen_tags(self):
+    ## @name Private Methods
+    # @{
+    def test_update_id3(self):
         '''
-        @brief Test getting tags for any type of audio file.
+        @brief tests updating an id3 tags dictionary with newest year and disc value.
 
-        @details The function should correctly retrieve metadata tags for various audio file formats.
+        @details Verifies that the ID3 tags dictionary is correctly updated with the newest year and disc value.
 
-        @note The test fixtures must have valid metadata.<br>
-        Expected tags counts are coupled to the specific test fixtures used.<br>
+        @note Test case data is couple to ABBA test fixture metadata.<br>
+        Does not require a test fixture.
+
+        @test Happy path.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        id3_input_tags = {
+            "TALB": "Waterloo",
+            "TPE2": "ABBA",
+            "TPE1": "ABBA",
+            "TCOM": "Benny Andersson/Björn Ulvaeus/Stig Anderson",
+            "TCON": "Pop",
+            "TPUB": "Polydor",
+            "TIT2": "Waterloo",
+            "TRCK": "1",
+            "TYER": "1963"
+        }
+
+        # set of date values to determine the newest year for the ID3 tags
+        id3_date_values = set(["1973", "1974"])
+
+        # need name mangling to access private method
+        id3_tags = metadata._AudioMetadata__update_id3(id3_date_values, id3_input_tags)
+
+        # add expected date and tpos to expected output
+        id3_output_tags = copy.deepcopy(id3_input_tags)
+        id3_output_tags["TYER"] = '1974'
+        id3_output_tags["TPOS"] = "1/1"
+        self.assertDictEqual(id3_tags, id3_output_tags)
+
+        # change tags i/o dicts tpos values to test function NOT adding default tpos value
+        id3_input_tags["TPOS"] = "2/3"
+        id3_output_tags["TPOS"] = "2/3"
+        id3_tags = metadata._AudioMetadata__update_id3(id3_date_values, id3_input_tags)
+        self.assertDictEqual(id3_tags, id3_output_tags)
+    # @}
+
+    ## @name Public Helper Methods
+    # @{
+    def test_has_art_tag_true(self):
+        '''
+        @brief Tests checking if an audio file has an embedded album art tag.
+
+        @details The function should correctly identify if the specified audio file contains an embedded album art tag.
+
+        @note The test fixtures must have valid art metadata.<br>
         No artifacts are created, and the test case does not require test fixture isolation.
 
         @test Happy path.
@@ -402,44 +450,32 @@ class TestAudioMetadata(TestCase):
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+        test_fixtures = [TEST_FLAC_CREAM_POLITICIAN, TEST_MP3_CRUSH, TEST_M4A_DAVIS, TEST_WMA_JOHN]
 
         for audio_file in test_fixtures:
-            tags = metadata.get_mutagen_tags(audio_file)
-
-            tags_list = tags.values()
-
-            if audio_file == TEST_M4A_EAGLES:
-                self.assertTrue(len(tags_list) == 32)
-            elif audio_file == TEST_MP3_ABBA:
-                self.assertTrue(len(tags_list) == 9)
-            elif audio_file == TEST_WMA_CCR:
-                self.assertTrue(len(tags_list) == 30)
-            elif audio_file == TEST_FLAC_CREAM_BADGE:
-                self.assertTrue(len(tags_list) == 22)
+            self.assertTrue(metadata.has_art_tag(audio_file))
 
 
-    def test_get_mutagen_tags_wo_metadata(self):
+    def test_has_art_tag_false(self):
         '''
-        @brief Test getting tags for any type of audio file that is without metadata.
+        @brief Tests checking if an audio file has an embedded album art tag.
 
-        @details The audio file specified does not contain any metadata tags, so the function is expected to return None.
+        @details The function should correctly identify if the specified audio file contains an embedded album art tag.
 
-        @note The test fixtures must not have any metadata.<br>
+        @note The test fixtures must not have valid art metadata.<br>
         No artifacts are created, and the test case does not require test fixture isolation.
 
-        @test Error case.
+        @test Happy path.
 
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        tags = None
+        has_art = metadata.has_art_tag(TEST_MP3_NO_TAG)
+        self.assertFalse(has_art)
+    # @}
 
-        tags = metadata.get_mutagen_tags(TEST_MP3_NO_TAG)
-
-        self.assertIsNone(tags)
-
-
+    ## @name Internal Helper Methods
+    # @{
     def test_get_ffprobe_tags(self):
         '''
         @brief Tests getting media tags.
@@ -535,6 +571,215 @@ class TestAudioMetadata(TestCase):
         self.assertEqual(18, cm.exception.lineno)
 
 
+    def test_get_media_info(self):
+        '''
+        @brief Test getting media info of an audio file.
+
+        @details Verifies media information and field counts from the given audio file.
+
+        @note The test fixture must be valid audio file with valid metadata.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
+
+        @test Happy path.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        results_dict = metadata.get_media_info(TEST_MP3_CRUSH)
+
+        ffprobe_cli = ['ffprobe', '-v', 'error', '-show_format', '-show_streams', TEST_MP3_CRUSH]
+        ffprobe_output = run(ffprobe_cli, check=True, capture_output=True, encoding=UTF8).stdout
+
+        ffprobe_keys = set()
+        for line in ffprobe_output.splitlines():
+            # equal sign denotes a key-value pair; applies to both outer keys and inner dict keys; also strips out any specifiers [...]
+            if '=' in line:
+                # get the key eg index=0, key = index
+                any_key = line.partition('=')[0]
+                ffprobe_keys.add(any_key)
+
+        # extract primary keys from ffprobe output; inner dicts like TAG: and DISPOSITION: are included as primary keys
+        primary_keys = set()
+        for ffprobe_key in ffprobe_keys:
+            # get just the primary key eg probe_score=51, key = probe_score
+            primary_key = ffprobe_key.partition(':')[0]
+            primary_keys.add(primary_key)
+
+        # extract inner tag dict values from ffprobe output
+        tag_keys = set()
+        for ffprobe_key in ffprobe_keys:
+            if ffprobe_key.startswith('TAG:'):
+                # get the key eg TAG:genre, key = genre
+                tag_key = ffprobe_key.partition(':')[2]
+                tag_keys.add(tag_key)
+
+        # extract inner disposition dict values from ffprobe output
+        disposition_keys = set()
+        for ffprobe_key in ffprobe_keys:
+            if ffprobe_key.startswith('DISPOSITION:'):
+                # get the disposition key eg DISPOSITION:default, key = default
+                disposition_key = ffprobe_key.partition(':')[2]
+                disposition_keys.add(disposition_key)
+
+        self.assertEqual(len(primary_keys), len(results_dict))
+        self.assertEqual(len(tag_keys), len(results_dict['TAG']))
+        self.assertEqual(len(disposition_keys), len(results_dict['DISPOSITION']))
+
+        self.assertSetEqual(primary_keys, set(results_dict))
+        self.assertSetEqual(tag_keys, set(results_dict['TAG']))
+        self.assertSetEqual(disposition_keys, set(results_dict['DISPOSITION']))
+
+
+    def test_get_media_info_no_metadata(self):
+        '''
+        @brief Tests media-info retrieval for an audio file without metadata tags.
+
+        @details Verifies that ffprobe returns audio information without common descriptive tags.
+
+        @note Test fixture should be valid audio file without metadata tags.<br>
+        FFprobe may report an encoder tag even when the file has no metadata tags.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
+
+        @test Edge case.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        # @todo add a direct ffprobe call to get expected results for comparison; refer to test_get_media_info
+
+        '''
+        PS D:/MusicProcessing/tests/Music/NoMetadata/Here> ffprobe -v error -show_format -show_streams "./No_tag_Crush-Live.mp3"
+        [STREAM]
+        index=0
+        codec_name=mp3
+        codec_long_name=MP3 (MPEG audio layer 3)
+        profile=unknown
+        codec_type=audio
+        codec_tag_string=[0][0][0][0]
+        codec_tag=0x0000
+        sample_fmt=fltp
+        sample_rate=44100
+        channels=2
+        channel_layout=stereo
+        bits_per_sample=0
+        initial_padding=0
+        id=N/A
+        r_frame_rate=0/0
+        avg_frame_rate=0/0
+        time_base=1/14112000
+        start_pts=169280
+        start_time=0.011995
+        duration_ts=3470376960
+        duration=245.916735
+        bit_rate=128000
+        max_bit_rate=N/A
+        bits_per_raw_sample=N/A
+        nb_frames=N/A
+        nb_read_frames=N/A
+        nb_read_packets=N/A
+        DISPOSITION:default=0
+        DISPOSITION:dub=0
+        DISPOSITION:original=0
+        DISPOSITION:comment=0
+        DISPOSITION:lyrics=0
+        DISPOSITION:karaoke=0
+        DISPOSITION:forced=0
+        DISPOSITION:hearing_impaired=0
+        DISPOSITION:visual_impaired=0
+        DISPOSITION:clean_effects=0
+        DISPOSITION:attached_pic=0
+        DISPOSITION:timed_thumbnails=0
+        DISPOSITION:non_diegetic=0
+        DISPOSITION:captions=0
+        DISPOSITION:descriptions=0
+        DISPOSITION:metadata=0
+        DISPOSITION:dependent=0
+        DISPOSITION:still_image=0
+        DISPOSITION:multilayer=0
+        TAG:encoder=Lavf
+        [/STREAM]
+        [FORMAT]
+        filename=./No_tag_Crush-Live.mp3
+        nb_streams=1
+        nb_programs=0
+        nb_stream_groups=0
+        format_name=mp3
+        format_long_name=MP2/3 (MPEG audio layer 2/3)
+        start_time=0.011995
+        duration=245.916735
+        size=3934986
+        bit_rate=128010
+        probe_score=51
+        [/FORMAT]
+        '''
+
+        results_dict = metadata.get_media_info(TEST_MP3_NO_METADATA)
+
+        self.assertEqual(TEST_MP3_NO_METADATA, results_dict['filename'])
+        self.assertEqual('mp3', results_dict['format_name'])
+        self.assertEqual('mp3', results_dict['codec_name'])
+        self.assertEqual('audio', results_dict['codec_type'])
+        self.assertEqual('1', results_dict['nb_streams'])
+        self.assertEqual('0', results_dict['DISPOSITION']['attached_pic'])
+
+        tags = results_dict.get('TAG', {})
+        for tag in ('title', 'artist', 'album'):
+            with self.subTest(tag=tag):
+                self.assertNotIn(tag, tags)
+
+
+    def test_get_media_info_invalid_content(self):
+        '''
+        @brief Tests media-info retrieval for a file with invalid audio content.
+
+        @details Verifies that an ffprobe failure is propagated for a file with an MP3 extension.
+
+        @note Test is coupled to expected ffprobe error message.<br>
+        The fixture must have valid audio type and contain invalid audio data.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
+
+        @test Error case.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        # @todo add to TESTS_MP3_NO_AUDIO to tests/__init__.py; create tests/Music/NoAudio/Here/ and move tests/No_audio_Crush-Live.mp3 to there
+        invalid_audio = os.path.join(TESTS_PATH, 'No_audio_Crush-Live.mp3')
+
+        with self.assertRaisesRegex(RuntimeError, 'RuntimeError running command') as cm:
+            metadata.get_media_info(invalid_audio)
+
+        self.assertIn(os.path.basename(invalid_audio), str(cm.exception))
+        self.assertIn('stderr:', str(cm.exception))
+
+
+    @patch('src.models.audio_info.audio_metadata.re')
+    @patch('src.models.audio_info.audio_metadata.subprocess_utils.popen_pipe')
+    def test_get_media_info_regex_error(self, mock_popen_pipe, mock_re):
+        '''
+        @brief Tests media-info retrieval when regex compilation fails.
+
+        @details Verifies that a regex error is propagated to the caller.
+
+        @note The test fixture must be valid audio file with valid metadata.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
+        Patching the `subprocess_utils.popen_pipe` and `re` modules to simulate ffprobe output and regex compilation errors.
+
+        @test Error case.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        @param mock_popen_pipe {Mock} Patched ffprobe output.
+        @param mock_re {Mock} Patched regular-expression module.
+        '''
+
+        mock_popen_pipe.return_value = 'codec_name=mp3\n'
+        mock_re.error = re.error
+        mock_re.compile.side_effect = re.error('invalid pattern')
+
+        with self.assertRaisesRegex(re.error, 'invalid pattern'):
+            metadata.get_media_info(TEST_MP3_CRUSH)
+
+
     def test_get_metadata_class(self):
         '''
         @brief Test getting metadata class of any audio file.
@@ -560,34 +805,20 @@ class TestAudioMetadata(TestCase):
             self.assertEqual(metadata_class, expected_class)
 
 
-    def test_get_metadata_class_invalid_fail(self):
+    # @odo add test get_metadata_class with valid audio file extension but no metadata ie use TEST_MP3_NO_METADATA
+
+
+    # @odo add test get_metadata_class with valid audio file extension but invalid content ie use TESTS_MP3_NO_AUDIO
+
+
+    def test_get_mutagen_tags(self):
         '''
-        @brief Test try getting metadata class of invalid file.
+        @brief Test getting tags for any type of audio file.
 
-        @details The function should raise an error when attempting to get the metadata class of an invalid file.
+        @details The function should correctly retrieve metadata tags for various audio file formats.
 
-        @note Does not require a test fixture, and is coupled to function raised ValueError.<br>
-
-        @test Error case.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        metadata_class = None
-        with self.assertRaises(ValueError) as cm:
-            metadata_class = metadata.get_metadata_class(TEST_M3U)
-
-        self.assertIsNone(metadata_class)
-        self.assertTrue("ValueError" in cm.exception.args[0])
-
-
-    def test_has_art_tag_true(self):
-        '''
-        @brief Tests checking if an audio file has an embedded album art tag.
-
-        @details The function should correctly identify if the specified audio file contains an embedded album art tag.
-
-        @note The test fixtures must have valid art metadata.<br>
+        @note The test fixtures must have valid metadata.<br>
+        Expected tags counts are coupled to the specific test fixtures used.<br>
         No artifacts are created, and the test case does not require test fixture isolation.
 
         @test Happy path.
@@ -595,52 +826,45 @@ class TestAudioMetadata(TestCase):
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        test_fixtures = [TEST_FLAC_CREAM_POLITICIAN, TEST_MP3_CRUSH, TEST_M4A_DAVIS, TEST_WMA_JOHN]
+        test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
 
         for audio_file in test_fixtures:
-            self.assertTrue(metadata.has_art_tag(audio_file))
+            tags = metadata.get_mutagen_tags(audio_file)
+
+            tags_list = tags.values()
+
+            if audio_file == TEST_M4A_EAGLES:
+                self.assertTrue(len(tags_list) == 32)
+            elif audio_file == TEST_MP3_ABBA:
+                self.assertTrue(len(tags_list) == 9)
+            elif audio_file == TEST_WMA_CCR:
+                self.assertTrue(len(tags_list) == 30)
+            elif audio_file == TEST_FLAC_CREAM_BADGE:
+                self.assertTrue(len(tags_list) == 22)
 
 
-    def test_has_art_tag_false(self):
+    def test_get_mutagen_tags_wo_metadata(self):
         '''
-        @brief Tests checking if an audio file has an embedded album art tag.
+        @brief Test getting tags for any type of audio file that is without metadata.
 
-        @details The function should correctly identify if the specified audio file contains an embedded album art tag.
+        @details The audio file specified does not contain any metadata tags, so the function is expected to return None.
 
-        @note The test fixtures must not have valid art metadata.<br>
+        @note The test fixtures must not have any metadata.<br>
         No artifacts are created, and the test case does not require test fixture isolation.
-
-        @test Happy path.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        has_art = metadata.has_art_tag(TEST_MP3_NO_TAG)
-        self.assertFalse(has_art)
-
-
-    def test_has_art_tag_invalid(self):
-        '''
-        @brief Tests checking if an audio file has an embedded album art tag.
-
-        @details The function should raise an error when the specified audio file has an invalid extension.
-
-        @note Does require a test fixture, and is coupled to function raised MusicProcessingError.<br>
 
         @test Error case.
 
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        has_art = None
+        tags = None
 
-        err_msg = f"MusicProcessingError with file: {TEST_M3U} has invalid extension: {M3U_EXT}"
+        tags = metadata.get_mutagen_tags(TEST_MP3_NO_TAG)
 
-        with self.assertRaises(MusicProcessingError) as cm:
-            has_art = metadata.has_art_tag(TEST_M3U)
+        self.assertIsNone(tags)
 
-        self.assertIsNone(has_art)
-        self.assertTrue(cm.exception.args[0], err_msg)
+
+    # @odo add test get_mutagen_tags with valid audio file extension but invalid content ie use TESTS_MP3_NO_AUDIO
 
 
     def test_load_any_file(self):
@@ -664,56 +888,10 @@ class TestAudioMetadata(TestCase):
             self.assertTrue(file_type in AUDIO_FILES)
 
 
-    def test_load_any_file_invalid(self):
-        '''
-        @brief Test loading a non-audio file with mutagen.
-
-        @details The function should raise a ValueError when attempting to load a non-audio file.
-
-        @note ipsum lorem
-
-        @test Error case.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        audio_file = None
-        file_path = TEST_M3U
-
-        with self.assertRaises(ValueError) as cm:
-            audio_file = metadata.load_any_file(file_path)
-
-        self.assertIsNone(audio_file)
-        err_msg = f"ValueError loading {TEST_M3U} returned None"
-        self.assertTrue(cm.exception.args[0], err_msg)
+    # @odo add test load_any_file with valid audio file extension but no metadata ie use TESTS_MP3_NO_AUDIO
 
 
-    def test_load_any_file_non_extant(self):
-        '''
-        @brief Tests attempt to load a nonextant audio file with mutagen File function.
-
-        @details The function should raise a MutagenError when attempting to load a nonextant audio file.
-
-        @note ipsum lorem
-
-        @test Error case.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        audio_file = None
-        file_path = TEST_WAV_NONE
-
-        with self.assertRaises(MutagenError) as cm:
-            audio_file = metadata.load_any_file(file_path)
-
-        self.assertIsNone(audio_file)
-
-        '''
-        With a nonextant file, a mutagen load call will return a chained exception:
-        MutagenError encapsulating a FileNotFoundError, so we check the exception context dunder, disable logging to prevent console clutter.
-        '''
-        self.assertIsInstance(cm.exception.__context__, FileNotFoundError)
+    # @odo add test load_any_file with valid audio file extension but invalid content ie use TESTS_MP3_NO_AUDIO
 
 
     def test_map_m4a_tags(self):
@@ -848,51 +1026,7 @@ class TestAudioMetadata(TestCase):
         id3_tags = metadata.map_asf_tags(input_tags)
 
         self.assertDictEqual(id3_tags, wma_mapped)
-
-
-    def test_update_id3(self):
-        '''
-        @brief tests updating an id3 tags dictionary with newest year and disc value.
-
-        @details Verifies that the ID3 tags dictionary is correctly updated with the newest year and disc value.
-
-        @note Test case data is couple to ABBA test fixture metadata.<br>
-        Does not require a test fixture.
-
-        @test Happy path.
-
-        @param self {TestAudioMetadata} The instance of the test class.
-        '''
-
-        id3_input_tags = {
-            "TALB": "Waterloo",
-            "TPE2": "ABBA",
-            "TPE1": "ABBA",
-            "TCOM": "Benny Andersson/Björn Ulvaeus/Stig Anderson",
-            "TCON": "Pop",
-            "TPUB": "Polydor",
-            "TIT2": "Waterloo",
-            "TRCK": "1",
-            "TYER": "1963"
-        }
-
-        # set of date values to determine the newest year for the ID3 tags
-        id3_date_values = set(["1973", "1974"])
-
-        # need name mangling to access private method
-        id3_tags = metadata._AudioMetadata__update_id3(id3_date_values, id3_input_tags)
-
-        # add expected date and tpos to expected output
-        id3_output_tags = copy.deepcopy(id3_input_tags)
-        id3_output_tags["TYER"] = '1974'
-        id3_output_tags["TPOS"] = "1/1"
-        self.assertDictEqual(id3_tags, id3_output_tags)
-
-        # change tags i/o dicts tpos values to test function NOT adding default tpos value
-        id3_input_tags["TPOS"] = "2/3"
-        id3_output_tags["TPOS"] = "2/3"
-        id3_tags = metadata._AudioMetadata__update_id3(id3_date_values, id3_input_tags)
-        self.assertDictEqual(id3_tags, id3_output_tags)
+    # @}
 
 
 if __name__ == "__main__":

@@ -484,3 +484,8 @@ DISPOSED:
     b) test_main_help_matches_baseline
       i) maybe it should be in test_cli.py
   COMPLETED. NO CHANGES NEEDED.
+
+  58) convert file/convert walk tests need change
+    a) they only test mp3 to mp3 conversion
+    b) single file can stay mp3, but convert walk should do flac, m4a, and wma
+  COMPLETED

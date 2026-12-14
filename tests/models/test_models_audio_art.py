@@ -313,9 +313,9 @@ class TestAudioArt(TestCase):
                 (
                     struct.pack(img_format, 3, img_len),    # image format, image type (front cover = 3), image data length
                     "image/jpeg".encode("utf-16-le"),       # MIME type encoded in UTF-16-LE
-                    term,                                   # MIME type terminator
-                    "Front cover".encode("utf-16-le"),      # description encoded in UTF-16-LE
-                    term,                                   # description terminator
+                    term,                                   # string terminator
+                    "Front cover".encode("utf-16-le"),      # IMAGE type encoded in UTF-16-LE
+                    term,                                   # string terminator
                     img_data                                # image payload
                 )
             )

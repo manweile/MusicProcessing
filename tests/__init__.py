@@ -242,9 +242,9 @@ TEST_MP3_X = os.path.join(TESTS_TLD, "X Ambassadors", "VHS", "X Ambassadors-Rene
 TEST_WAV_BOSTON = os.path.join(TESTS_TLD, "Boston", "Third Stage", "Boston-A New World.wav")
 
 ## @var TEST_WAV_NONE
-# @brief Path to wav audio file for tests.
-# @details Use this when needing a nonextant wav audio file for audio metadata tests.
-# @details Use this when needing a nonextant wav audio file for subprocess utilities tests.
+# @brief Path to non-extant audio file for tests.
+# @details Use this when needing a nonextant audio file for audio metadata tests.
+# @details Use this when needing a nonextant audio file for subprocess utilities tests.
 TEST_WAV_NONE = os.path.join(TESTS_TLD, "No Artist", "No Album", "No Artist-No file.wav")
 
 ## @var TEST_WMA_CCR
