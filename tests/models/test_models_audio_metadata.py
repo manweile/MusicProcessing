@@ -18,6 +18,7 @@ import copy                                                 # for creating deep 
 import csv                                                  # for reading CSV files
 import gc                                                   # for releasing transient metadata objects
 import os                                                   # for operating-system path operations
+import json                                                 # for JSON handling
 import re                                                   # for regular expression matching
 import shutil                                               # for test-fixture copying and removal
 import stat                                                 # for modifying file permissions
@@ -34,6 +35,7 @@ from unittest.mock import patch                             # for patching objec
 # Third Party Modules
 import mutagen                                              # for handling various audio metadata formats
 from mutagen._util import MutagenError                      # for handling mutagen-specific errors
+from mutagen.mp3 import HeaderNotFoundError                 # for handling missing MPEG frames
 
 # Local Module Methods
 from src.cli import progress
@@ -69,6 +71,7 @@ from tests import TEST_MP3_CRUSH                            # test data for MP3 
 from tests import TEST_MP3_DIAMOND_RIO                      # test data for Diamond Rio audio file
 from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
 from tests import TEST_MP3_NO_TAG                           # test data for MP3 with no tag
+from tests import TEST_MP3_NO_AUDIO                         # test data for MP3 with no audio content
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 with no metadata
 from tests import TESTS_PATH                                # path directory for tests
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
@@ -482,8 +485,7 @@ class TestAudioMetadata(TestCase):
 
         @details The function should correctly retrieve all metadata tags from the specified audio file.
 
-        @note The test fixtures must have valid metadata.<br>
-        Expected tags counts are coupled to the specific test fixtures used.<br>
+        @note The test fixture must have valid metadata.<br>
         No artifacts are created, and the test case does not require test fixture isolation.
 
         @test Happy path.
@@ -491,21 +493,18 @@ class TestAudioMetadata(TestCase):
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        # no matter the os/environment, inner dict TAG is always same
-        tag_dict = {
-            'title': 'Live', 'artist': 'Crush', 'track': '1/12', 'album': 'Here', 'disc': '1/1', 'genre': 'Pop', 'TMED': 'CD', 'TORY': '2002',
-            'MusicBrainz Release Track Id': '2475137d-6745-3951-a361-d4c29798f5d1', 'album_artist': 'Crush', 'TSO2': 'Crush', 'artist-sort': 'Crush',
-            'composer': 'Paul Lamb', 'SCRIPT': 'Latn', 'publisher': 'Sonic Records', 'ARTISTS': 'Crush', 'ASIN': 'B000065PP6', 'originalyear': '2002',
-            'BARCODE': '627915092229', 'CATALOGNUMBER': '2 50922', 'MusicBrainz Album Type': 'album', 'MusicBrainz Album Status': 'official',
-            'MusicBrainz Album Release Country': 'CA', 'Acoustid Id': '4fdf7757-ba58-4a4b-a1df-1ad4d102a474',
-            'MusicBrainz Album Id': '18f635aa-dc20-4fbf-a3f3-d63de3bd0fb6', 'MusicBrainz Artist Id': '6d5088d8-e756-47c4-84ae-bc675dee004f',
-            'MusicBrainz Album Artist Id': '6d5088d8-e756-47c4-84ae-bc675dee004f',
-            'MusicBrainz Release Group Id': 'a7927f70-2431-3a58-b7ae-48576808cec1', 'date': '2002'
-        }
+        results_dict = metadata.get_ffprobe_tags(TEST_MP3_CRUSH)
 
-        media_tags = metadata.get_ffprobe_tags(TEST_MP3_CRUSH)
+        ffprobe_cli = ["ffprobe", "-v", "error", "-of", "json", "-show_entries", "format_tags", TEST_MP3_CRUSH]
+        result = run(ffprobe_cli, capture_output=True, text=True).stdout
+        data = json.loads(result)
 
-        self.assertDictEqual(media_tags, tag_dict)
+        # extract generic tags from ffprobe output
+        media_tags = None
+        if "format" in data and "tags" in data["format"]:
+            media_tags = data["format"]["tags"]
+
+        self.assertDictEqual(results_dict, media_tags)
 
 
     @patch('src.models.audio_info.audio_metadata.SubprocessUtilities.subprocess_run')
@@ -645,87 +644,20 @@ class TestAudioMetadata(TestCase):
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        # @todo add a direct ffprobe call to get expected results for comparison; refer to test_get_media_info
-
-        '''
-        PS D:/MusicProcessing/tests/Music/NoMetadata/Here> ffprobe -v error -show_format -show_streams "./No_tag_Crush-Live.mp3"
-        [STREAM]
-        index=0
-        codec_name=mp3
-        codec_long_name=MP3 (MPEG audio layer 3)
-        profile=unknown
-        codec_type=audio
-        codec_tag_string=[0][0][0][0]
-        codec_tag=0x0000
-        sample_fmt=fltp
-        sample_rate=44100
-        channels=2
-        channel_layout=stereo
-        bits_per_sample=0
-        initial_padding=0
-        id=N/A
-        r_frame_rate=0/0
-        avg_frame_rate=0/0
-        time_base=1/14112000
-        start_pts=169280
-        start_time=0.011995
-        duration_ts=3470376960
-        duration=245.916735
-        bit_rate=128000
-        max_bit_rate=N/A
-        bits_per_raw_sample=N/A
-        nb_frames=N/A
-        nb_read_frames=N/A
-        nb_read_packets=N/A
-        DISPOSITION:default=0
-        DISPOSITION:dub=0
-        DISPOSITION:original=0
-        DISPOSITION:comment=0
-        DISPOSITION:lyrics=0
-        DISPOSITION:karaoke=0
-        DISPOSITION:forced=0
-        DISPOSITION:hearing_impaired=0
-        DISPOSITION:visual_impaired=0
-        DISPOSITION:clean_effects=0
-        DISPOSITION:attached_pic=0
-        DISPOSITION:timed_thumbnails=0
-        DISPOSITION:non_diegetic=0
-        DISPOSITION:captions=0
-        DISPOSITION:descriptions=0
-        DISPOSITION:metadata=0
-        DISPOSITION:dependent=0
-        DISPOSITION:still_image=0
-        DISPOSITION:multilayer=0
-        TAG:encoder=Lavf
-        [/STREAM]
-        [FORMAT]
-        filename=./No_tag_Crush-Live.mp3
-        nb_streams=1
-        nb_programs=0
-        nb_stream_groups=0
-        format_name=mp3
-        format_long_name=MP2/3 (MPEG audio layer 2/3)
-        start_time=0.011995
-        duration=245.916735
-        size=3934986
-        bit_rate=128010
-        probe_score=51
-        [/FORMAT]
-        '''
-
         results_dict = metadata.get_media_info(TEST_MP3_NO_METADATA)
 
         self.assertEqual(TEST_MP3_NO_METADATA, results_dict['filename'])
         self.assertEqual('mp3', results_dict['format_name'])
         self.assertEqual('mp3', results_dict['codec_name'])
         self.assertEqual('audio', results_dict['codec_type'])
+
+        # expected for mp3 without metadata
         self.assertEqual('1', results_dict['nb_streams'])
         self.assertEqual('0', results_dict['DISPOSITION']['attached_pic'])
 
-        tags = results_dict.get('TAG', {})
-        for tag in ('title', 'artist', 'album'):
-            with self.subTest(tag=tag):
-                self.assertNotIn(tag, tags)
+        # ffprobe added metadata artefact
+        self.assertEqual('Lavf', results_dict['TAG']['encoder'])
+        self.assertEqual(1, len(results_dict['TAG']))
 
 
     def test_get_media_info_invalid_content(self):
@@ -735,7 +667,7 @@ class TestAudioMetadata(TestCase):
         @details Verifies that an ffprobe failure is propagated for a file with an MP3 extension.
 
         @note Test is coupled to expected ffprobe error message.<br>
-        The fixture must have valid audio type and contain invalid audio data.<br>
+        The fixture must have valid audio type and not contain valid audio data.<br>
         No artifacts are created, and the test case does not require test fixture isolation.
 
         @test Error case.
@@ -743,8 +675,7 @@ class TestAudioMetadata(TestCase):
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        # @todo add to TESTS_MP3_NO_AUDIO to tests/__init__.py; create tests/Music/NoAudio/Here/ and move tests/No_audio_Crush-Live.mp3 to there
-        invalid_audio = os.path.join(TESTS_PATH, 'No_audio_Crush-Live.mp3')
+        invalid_audio = TEST_MP3_NO_AUDIO
 
         with self.assertRaisesRegex(RuntimeError, 'RuntimeError running command') as cm:
             metadata.get_media_info(invalid_audio)
@@ -805,12 +736,6 @@ class TestAudioMetadata(TestCase):
             self.assertEqual(metadata_class, expected_class)
 
 
-    # @odo add test get_metadata_class with valid audio file extension but no metadata ie use TEST_MP3_NO_METADATA
-
-
-    # @odo add test get_metadata_class with valid audio file extension but invalid content ie use TESTS_MP3_NO_AUDIO
-
-
     def test_get_mutagen_tags(self):
         '''
         @brief Test getting tags for any type of audio file.
@@ -864,8 +789,6 @@ class TestAudioMetadata(TestCase):
         self.assertIsNone(tags)
 
 
-    # @odo add test get_mutagen_tags with valid audio file extension but invalid content ie use TESTS_MP3_NO_AUDIO
-
 
     def test_load_any_file(self):
         '''
@@ -888,7 +811,7 @@ class TestAudioMetadata(TestCase):
             self.assertTrue(file_type in AUDIO_FILES)
 
 
-    # @odo add test load_any_file with valid audio file extension but no metadata ie use TESTS_MP3_NO_AUDIO
+    # @odo add test load_any_file with valid audio file extension but no metadata ie use TESTS_MP3_NO_TAG
 
 
     # @odo add test load_any_file with valid audio file extension but invalid content ie use TESTS_MP3_NO_AUDIO
