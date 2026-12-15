@@ -9,8 +9,8 @@
 
 @note The audio file path constants are coupled to the exact folder & file names of the test fixtures.<br>
 Changes to the fixtures require updates to the path constants to maintain test integrity.<br>
-<br>
-Song constants are named per this format: <TEST_<EXT>_<ARTIST>[_<SONG>].<br>
+Song constants format:<br>
+<TEST_<EXT>_<ARTIST>[_<SONG>]<br>
 <EXT> is the audio file extension.<br>
 <ARTIST> is the artist name, use single unique name.<br>
 <SONG> is optional, used when there are multiple songs in final folder, use single unique name.
@@ -213,7 +213,7 @@ TEST_MP3_LENNOX = os.path.join(TESTS_TLD, "The Lord of the Rings", "The Return o
 ## @var TEST_MP3_GENESIS
 # @brief Path to mp3 audio file for tests.
 # @details Use this when needing a mp3 audio file for audio metadata tests.
-TEST_MP3_GENESIS = os.path.join(TESTS_TLD, "Genesis", "In Too Deep-I’d Rather Be You", "Genesis-In Too Deep.mp3")
+TEST_MP3_GENESIS = os.path.join(TESTS_TLD, "Genesis", "In Too Deep - I'd Rather Be You", "Genesis-In Too Deep.mp3")
 
 ## @var TEST_MP3_NO_AUDIO
 # @brief Path to mp3 audio file with no audio content for tests.

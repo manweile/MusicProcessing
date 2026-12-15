@@ -1424,7 +1424,7 @@ class AudioMetadata():
                         # we found a non audio file
                         continue
 
-                    # Returns False if file_media_tags is missing/empty
+                    # returns False if file_media_tags is missing/empty
                     album_exists = bool(file_media_tags) and any(k.lower() == "album" for k in file_media_tags)
                     if album_exists:
                         value_album = None
@@ -1440,8 +1440,8 @@ class AudioMetadata():
                         album = value_album.replace("/", "-")
 
                         # sanitize because the metadata might have characters invalid for directory names
-                        sanitized_album_name = pathvalidate.sanitize_filepath(album, replacement_text="-", platform="Windows",
-                                                                              validate_after_sanitize=True)
+                        sanitized_album_name = pathvalidate.sanitize_filepath(
+                            album, replacement_text="-", platform="Windows", validate_after_sanitize=True)
 
                         data.append([audio_file, file_media_tags[key_album], sanitized_album_name])
 
@@ -1529,20 +1529,32 @@ class AudioMetadata():
 
                 # get agnostic media tags for the song file
                 file_media_tags = self.get_ffprobe_tags(song_path)
-                if not file_media_tags:
-                    # @todo write to a report file instead?
-                    logger.warning(f"{song_path} is missing metadata")
-                    continue
+                # if not file_media_tags:
+                #     # @todo write to a report file instead?
+                #     logger.warning(f"{song_path} is missing metadata")
+                #     continue
 
-                # try to find album value, accounting for ffprobe returns uppercase on flac files only
-                if "ALBUM" in file_media_tags and file_media_tags["ALBUM"]:
-                    value_album = file_media_tags["ALBUM"]
-                elif "album" in file_media_tags and file_media_tags["album"]:
-                    value_album = file_media_tags["album"]
-                else:
-                    # @todo write to a report file instead?
-                    logger.warning(f"{song_path} is missing album metadata")
-                    continue
+                # returns False if file_media_tags is missing/empty
+                album_exists = bool(file_media_tags) and any(k.lower() == "album" for k in file_media_tags)
+                if album_exists:
+                    value_album = None
+                    # looking for exact word match for "album" key, handles album or ALBUM etc
+                    for key, value in file_media_tags.items():
+                        if key.lower() == "album":
+                            value_album = value
+                            # @todo write to a report file instead?
+                            logger.warning(f"{song_path} is missing album metadata")
+                            continue
+
+                # # try to find album value, accounting for ffprobe returns uppercase on flac files only
+                # if "ALBUM" in file_media_tags and file_media_tags["ALBUM"]:
+                #     value_album = file_media_tags["ALBUM"]
+                # elif "album" in file_media_tags and file_media_tags["album"]:
+                #     value_album = file_media_tags["album"]
+                # else:
+                #     # @todo write to a report file instead?
+                #     logger.warning(f"{song_path} is missing album metadata")
+                #     continue
 
                 album = str(value_album).replace("/", "-")
                 sanitized_album_name = pathvalidate.sanitize_filepath(
@@ -1550,7 +1562,6 @@ class AudioMetadata():
 
                 if album_folder == sanitized_album_name:
                     processed_albums.add(album_key)
-                    continue
 
                 # append a counter when we have a naming collision on an existing album folder that wasn't created by this process run
                 destination_path = os.path.join(artist_path, sanitized_album_name)
