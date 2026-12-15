@@ -27,12 +27,12 @@ from unittest.mock import patch                             # for mocking object
 import wx                                                   # for wxPython GUI components
 
 # Local Module Methods
+from tests.support import copy_all_fixtures                 # for copying test fixtures along with co-located folder art
 from tests.support import get_method_names                  # for direct test-suite construction
 from tests.support import get_wx_app                        # for shared wx application instance
 
 # Local Module Constants
 from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
-from src.core.constants import FOLDER_ART                   # directory containing folder art images
 from src.core.constants import MP3_EXT                      # file extension for MP3 audio files
 from src.core.constants import MUSIC_TLD                    # for the default music target location
 from src.core.constants import RESULT_DIR                   # for the CSV directory path
@@ -94,39 +94,6 @@ class TestGuiAudioConversion(TestCase):
     Consequently, suite only needs minimal test cases & fixtures to verify GUI behavior.<br>
     The audio conversion processing model testing is handled in the corresponding cli and model helper tests.
     '''
-
-    def _copy_all_fixtures(self, fixtures: list[str], target: str):
-        '''
-        @brief Copies an audio test fixture and its co-located folder art to the prepped temporary directory.
-
-        @details Ensures that the fixtures are available in the isolated test environment.<br>
-        Folder structure creation is level agnostic, replicating the relative path from the test root directory.
-
-        @note Fixtures must have co-located folder art.<br>
-        Function is coupled to temporary folder structures established in setUp method of the test class.
-
-        @param self {TestGuiAudioConversion} The instance of the test class.
-        @param fixtures {[str]} Path to the fixture files residing under test top-level directory.
-        @param target {str} Path to the target directory where fixtures should be copied.
-        '''
-
-        for audio_file in fixtures:
-            # determine the relative path of the audio file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-            # don't need the filename, just the all the folder parts
-            parts = relative_file_path.split(os.sep)[:-1]
-
-            # create the target folders structure from the parts and copy audio with all metadata to it
-            target_path = os.path.join(self.prepped, *parts)
-            os.makedirs(target_path, exist_ok=True)
-            target_file = os.path.join(target_path, os.path.basename(audio_file))
-            shutil.copy2(audio_file, target_file)
-
-            # copy the folder art into the target directory
-            audio_cover = os.path.join(os.path.dirname(audio_file), FOLDER_ART)
-            shutil.copy2(audio_cover, os.path.join(target_path, FOLDER_ART))
-
 
     def _destroy_frame(self):
         '''
@@ -271,7 +238,7 @@ class TestGuiAudioConversion(TestCase):
 
         # specify test fixture and copy to temp source folder
         test_all_fixtures = [TEST_FLAC_CREAM_BADGE]
-        self._copy_all_fixtures(test_all_fixtures, self.prepped)
+        copy_all_fixtures(test_all_fixtures, self.prepped)
 
         # specify the source and expected result files for conversion
         relative_file_path = os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD)
@@ -323,7 +290,7 @@ class TestGuiAudioConversion(TestCase):
 
         # specify test fixture and copy to temp source folder
         test_all_fixtures = [TEST_FLAC_CREAM_BADGE]
-        self._copy_all_fixtures(test_all_fixtures, self.prepped)
+        copy_all_fixtures(test_all_fixtures, self.prepped)
 
         # specify the source, optional target, and expected result files for conversion
         relative_file_path = os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD)
@@ -382,7 +349,7 @@ class TestGuiAudioConversion(TestCase):
 
         # specify test fixture and copy to temp source folder
         test_fixtures = [TEST_FLAC_CREAM_BADGE]
-        self._copy_all_fixtures(test_fixtures, self.prepped)
+        copy_all_fixtures(test_fixtures, self.prepped)
 
         # find the source & target path controls for the test
         path_control = self.frame.FindWindowByName("convertAudioSrcPath")
@@ -425,7 +392,7 @@ class TestGuiAudioConversion(TestCase):
 
         # specify test fixture and copy to temp source folder
         test_fixtures = [TEST_FLAC_CREAM_BADGE]
-        self._copy_all_fixtures(test_fixtures, self.prepped)
+        copy_all_fixtures(test_fixtures, self.prepped)
 
         # find the source & target path controls for the test
         path_control = self.frame.FindWindowByName("convertAudioSrcPath")
@@ -471,7 +438,7 @@ class TestGuiAudioConversion(TestCase):
         # specify test fixture and copy to temp source folder
         test_fixtures = [TEST_FLAC_CREAM_BADGE]
         # don't care about the returned expected files and directories for this test
-        self._copy_all_fixtures(test_fixtures, self.prepped)
+        copy_all_fixtures(test_fixtures, self.prepped)
 
         # find the source & target path controls for the test
         path_control = self.frame.FindWindowByName("convertAudioSrcPath")

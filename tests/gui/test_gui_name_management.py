@@ -26,6 +26,8 @@ from unittest.mock import patch                             # for mocking object
 import wx                                                   # for wxPython GUI components
 
 # Local Module Methods
+from tests.support import copy_fixtures                     # for copying test fixtures to temporary directories
+from tests.support import copy_fixtures_to_artists          # for copying test fixtures to artist directories
 from tests.support import get_method_names                  # for direct test-suite construction
 from tests.support import get_wx_app                        # for shared wx application instance
 
@@ -37,6 +39,7 @@ from src.core.constants import RESULT_DIR                   # for the result tex
 from src.core.constants import RESULT_EXT                   # for the result text extension
 
 from tests import TEST_FLAC_CREAM_POLITICIAN                # test data for Cream FLAC audio file
+from tests import TEST_M4A_ADELE                            # test data for M4A Adele audio file
 from tests import TEST_M4A_DAVIS                            # test data for M4A Joshua Davis audio file
 from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
 from tests import TEST_MP3_10CC                             # test data for MP3 10cc audio file
@@ -47,6 +50,7 @@ from tests import TEST_MP3_GENESIS                          # test data for MP3 
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 file without metadata
 from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
 from tests import TEST_WMA_JOHN                             # test data for WMA Elton John audio file
+from tests import TEST_WMA_STYX                             # test data for WMA Styx audio file
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
 from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
 from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
@@ -259,6 +263,10 @@ class TestGuiNameManagement(TestCase):
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 
+        self.create_album_dirs_name = metadata.create_album_dirs.__name__
+        self.normalize_filename_walk_name = metadata.normalize_filename_walk.__name__
+        self.rename_album_directories_name = metadata.rename_album_directories.__name__
+
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(
             None,
@@ -294,7 +302,7 @@ class TestGuiNameManagement(TestCase):
 
         # specify test fixture and copy to temp source folder
         test_fixtures = [TEST_MP3_ABBA]
-        self._copy_fixtures_to_artists(test_fixtures, self.prepped)
+        copy_fixtures_to_artists(test_fixtures, self.prepped)
 
         # find the path control and add button for adding album folders
         path_control = self.frame.FindWindowByName("addAlbumsPath")
@@ -309,8 +317,7 @@ class TestGuiNameManagement(TestCase):
         wx.PostEvent(add_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
         # wait until the log indicates that album directories have been created
-        func_name = metadata.create_album_dirs.__name__
-        self._wait_until(lambda: f"{func_name} completed." in self.frame.mainLog.GetValue())
+        self._wait_until(lambda: f"{self.create_album_dirs_name} completed." in self.frame.mainLog.GetValue())
 
         # expected album directories after creation, lazy method so don't have to hard code the expected paths manually
         # derived from the relative path of each test fixture, album metadata must match album folder name of test fixture
@@ -347,7 +354,7 @@ class TestGuiNameManagement(TestCase):
 
         # specify test fixture and copy to temp source folder
         test_fixtures = [TEST_FLAC_CREAM_POLITICIAN, TEST_MP3_DAUGHTRY]
-        self._copy_fixtures(test_fixtures, self.prepped)
+        copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control and button for renaming album folders
         path_control = self.frame.FindWindowByName("renameAlbumsPath")
@@ -361,8 +368,7 @@ class TestGuiNameManagement(TestCase):
         wx.PostEvent(rename_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
         # wait until the log indicates that the renaming process has completed
-        func_name = metadata.rename_album_directories.__name__
-        self._wait_until(lambda: f"{func_name} completed." in self.frame.mainLog.GetValue())
+        self._wait_until(lambda: f"{self.rename_album_directories_name} completed." in self.frame.mainLog.GetValue())
 
         # confirm the expected album paths exist
         expected_albums = {"Cream": "The Best Of Cream", "Daughtry": "Leave This Town (Bonus Track Version)"}
@@ -412,8 +418,7 @@ class TestGuiNameManagement(TestCase):
         wx.PostEvent(rename_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
         # wait until the log indicates that filename normalization has completed
-        func_name = metadata.normalize_filename.__name__
-        self._wait_until(lambda: f"{func_name} completed." in self.frame.mainLog.GetValue())
+        self._wait_until(lambda: f"{self.normalize_filename_name} completed." in self.frame.mainLog.GetValue())
 
         self.assertFalse(os.path.exists(wrong_file), wrong_file)
         self.assertTrue(os.path.isfile(normalized_file), normalized_file)
@@ -436,38 +441,8 @@ class TestGuiNameManagement(TestCase):
         @param self {TestGuiNameManagement} The instance of the test class.
         '''
 
-        # prepare a generated album-art file for the target album
-        test_dir = os.path.join(self.prepped, "normalize_filename_walk")
-        os.makedirs(test_dir)
-
-        # @todo only need 1 test fixture fort GUI testing
-        # copy the audio fixtures into the test directory with incorrect names
-        audio_files = [
-            (TEST_MP3_10CC, "10cc-Donna.mp3"),
-            (TEST_FLAC_CREAM_POLITICIAN, "Cream-Politician.flac"),
-            (TEST_M4A_DAVIS, "Joshua Davis-The Workingman’s Hymn.m4a"),
-            (TEST_M4A_EAGLES, "The Eagles-Desperado.m4a"),
-            (TEST_WMA_CCR, "Creedence Clearwater Revival-Fortunate Son.wma"),
-            (TEST_WMA_JOHN, "Elton John-Saturday Night’s Alright (for Fighting).wma")
-        ]
-
-        # prepare lists to track the source and normalized file paths
-        source_files = []
-        normalized_files = []
-
-        # copy the audio fixtures to the test directory with incorrect names and track their paths
-        for index, (fixture, normalized_name) in enumerate(audio_files):
-            _, file_ext = os.path.splitext(fixture)
-            source_file = os.path.join(test_dir, f"incorrect-name-{index}{file_ext}")
-            shutil.copy2(fixture, source_file)
-            source_files.append(source_file)
-            normalized_files.append(os.path.join(test_dir, normalized_name))
-
-        # @todo not needed, this is tested in model unit tests
-        # create a non-audio file to ensure it is not affected by the renaming process
-        notes_file = os.path.join(test_dir, "notes.txt")
-        with open(notes_file, "w", encoding="utf-8") as notes:
-            notes.write("not an audio file")
+        test_fixtures = [TEST_FLAC_CREAM_POLITICIAN, TEST_M4A_ADELE, TEST_MP3_10CC, TEST_WMA_STYX]
+        copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control and button for renaming files
         path_control = self.frame.FindWindowByName("renameFilesPath")
@@ -477,28 +452,24 @@ class TestGuiNameManagement(TestCase):
         self.assertIsNotNone(rename_button)
 
         # set the path control value and simulate clicking the rename button
-        path_control.SetValue(test_dir)
+        path_control.SetValue(self.prepped)
         wx.PostEvent(rename_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
         # wait until the log indicates that filename normalization has completed
-        func_name = metadata.normalize_filename_walk.__name__
-        self._wait_until(lambda: f"{func_name} completed." in self.frame.mainLog.GetValue())
+        self._wait_until(lambda: f"{self.normalize_filename_walk_name} completed." in self.frame.mainLog.GetValue())
 
-        # verify that all source files have been removed after renaming
-        for source_file in source_files:
-            self.assertFalse(os.path.exists(source_file), source_file)
+        # create the correct file name; this is drawn from the fixture's artist & album folders and song title metadata
+        ten_cc_file = os.path.join(self.prepped, "10cc", "10cc", "10cc-Donna.mp3")
+        adele_file = os.path.join(self.prepped, "Adele", "Skyfall", "Adele-Skyfall.m4a")
+        cream_file = os.path.join(self.prepped, "Cream", "Goodbye", "Cream-Politician.flac")
+        styx_file = os.path.join(self.prepped, "Styx", "Greatest Hits", "Styx-Lorelei.wma")
 
-        # verify that all normalized files exist after renaming
-        for normalized_file in normalized_files:
-            self.assertTrue(os.path.isfile(normalized_file), normalized_file)
+        # assert that the normalized filenames exist
+        assert os.path.exists(ten_cc_file)
+        assert os.path.exists(adele_file)
+        assert os.path.exists(cream_file)
+        assert os.path.exists(styx_file)
 
-        # @todo not needed, this is tested in model unit tests
-        # verify that the non-audio file remains unaffected by the renaming process
-        self.assertTrue(os.path.isfile(notes_file), notes_file)
-
-        # verify that the report for the normalized filename exists
-        report_path = os.path.join(self.generated_files, CSV_DIR, "normalize_filename" + CSV_EXT)
-        self.assertTrue(os.path.isfile(report_path))
 
     # reference source
     # def test_normalize_filename_walk(self):

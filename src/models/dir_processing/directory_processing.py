@@ -121,6 +121,11 @@ class DirectoryProcessing():
             # using semicolon as delimiter cause have audio files with comma in dir path and/or file name
             csv_file_writer = csv.writer(csv_outfile, dialect='excel', delimiter=';')
 
+            # specify semicolon as separator for CSV file; this obviates need to encapsulate datums that contain commas
+            # but does require functions/tests reading the CSV to account for the semicolon separator
+            csv_outfile.write("sep=;\n")
+
+            # now add the header row if provided
             if header_row is not None:
                 csv_file_writer.writerow(header_row)
 
@@ -385,7 +390,6 @@ class DirectoryProcessing():
 
                     if (file_extension.lower() in AUDIO_EXTS):
                         audio_file_path = os.path.join(dir_path, file)
-                        # @todo items going into csv need to handle commas
                         csv_data.append([audio_file_path, file_extension])
                         audio_count += 1
 
@@ -506,7 +510,6 @@ class DirectoryProcessing():
                     # have a valid file type, no pattern input or matched pattern, either can create valid file path
                     audio_file_path = os.path.join(dir_path, file_name)
 
-                    # @todo items going into csv need to handle commas in file paths
                     data.append([audio_file_path, file_ext.lower().removeprefix(".")])
 
             self.create_csv(csv_filename, data, None, None, header_row, None)

@@ -24,6 +24,7 @@ from unittest import TestCase                               # for test-case asse
 from unittest.mock import patch                             # for write-operation error simulation
 
 # Local Module Methods
+from tests.support import copy_fixtures                     # for copying test fixtures to temporary directories
 from tests.support import get_method_names                  # for direct test-suite construction
 
 # Local Module Constants
@@ -53,34 +54,6 @@ class TestAudioArt(TestCase):
     @details Verifies AudioArt underlying helper functions behavior.<br>
     User facing CLI and GUI interactions are tested separately in their respective test suites.
     '''
-
-    def _copy_fixtures(self, fixtures: list[str], target: str):
-        '''
-        @brief Copies a test fixture to the prepped temporary directory.
-
-        @details Ensures that the fixture is available in the isolated test environment.<br>
-        Folder structure creation is level agnostic, replicating the relative path from the test root directory.
-
-        @note Function is coupled to temporary folder structures established in setUp method of the test class.
-
-        @param self {TestAudioArt} The instance of the test class.
-        @param fixtures {[str]} Path to the fixture file. Entries must be absolute path residing under test top-level directory (TESTS_TLD).
-        @param target {str} Path to the target directory where fixtures should be copied.
-        '''
-
-        for audio_file in fixtures:
-            # determine the relative path of the audio file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-            # don't need the filename, just the all the folder parts
-            parts = relative_file_path.split(os.sep)[:-1]
-
-            # create the target folders structure from the parts and copy audio with all metadata to it
-            target_path = os.path.join(target, *parts)
-            os.makedirs(target_path, exist_ok=True)
-            target_file = os.path.join(target_path, os.path.basename(audio_file))
-            shutil.copy2(audio_file, target_file)
-
 
     @classmethod
     def setUpClass(cls):
@@ -132,7 +105,7 @@ class TestAudioArt(TestCase):
         '''
 
         test_fixtures = [TEST_WMA_JOHN]
-        self._copy_fixtures(test_fixtures, self.prepped)
+        copy_fixtures(test_fixtures, self.prepped)
 
         # extract album art for all temporary source files in the prepped directory
         for audio_file in test_fixtures:
@@ -164,7 +137,7 @@ class TestAudioArt(TestCase):
         '''
 
         test_fixtures = [TEST_FLAC_MYLES]
-        self._copy_fixtures(test_fixtures, self.prepped)
+        copy_fixtures(test_fixtures, self.prepped)
 
         # extract album art for all temporary source files in the prepped directory
         for audio_file in test_fixtures:
@@ -196,7 +169,7 @@ class TestAudioArt(TestCase):
         '''
 
         test_fixtures = [TEST_M4A_DAVIS]
-        self._copy_fixtures(test_fixtures, self.prepped)
+        copy_fixtures(test_fixtures, self.prepped)
 
         # extract album art for all temporary source files in the prepped directory
         for audio_file in test_fixtures:
@@ -228,7 +201,7 @@ class TestAudioArt(TestCase):
         '''
 
         test_fixtures = [TEST_MP3_CRUSH]
-        self._copy_fixtures(test_fixtures, self.prepped)
+        copy_fixtures(test_fixtures, self.prepped)
 
         # extract album art for all temporary source files in the prepped directory
         for audio_file in test_fixtures:

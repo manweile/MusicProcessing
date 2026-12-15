@@ -15,9 +15,16 @@
 
 # Standard Modules
 import inspect                                              # for test method discovery
+import os                                                   # for file and directory operations
+import shutil                                               # for high-level file operations
 
 # Third-Party Modules
 import wx                                                   # for wxPython GUI components
+
+# Local Module Constants
+from src.core.constants import FOLDER_ART                   # directory containing folder art images
+
+from tests import TESTS_TLD                                 # for test music fixture paths
 
 # Local Module Classes
 from src.core.progress import ProgressReporter              # progress reporting interface
@@ -94,6 +101,99 @@ class FakeProgress(ProgressReporter):
 
 ## @name Test Suite Execution Helpers
 # @{
+def copy_all_fixtures(fixtures: list[str], target: str):
+    '''
+    @brief Copies a test fixture and its co-located folder art to the specified temporary directory.
+
+    @details Ensures that the fixture is available in the isolated test environment.<br>
+    Folder structure creation is level agnostic, replicating the relative path from the test root directory.
+
+    @note The fixture root is assumed to be TESTS_TLD; therefore all fixture paths must reside under this directory.<br>
+    Function is coupled to temporary folder structures established in setUp method of the test class that calls function.<br>
+    Fixtures must have co-located folder art; which assumed to have the standard folder art filename defined by FOLDER_ART.
+
+    @param fixtures {[str]} Path to the fixture files residing under test top-level directory.
+    @param target {str} Path to the target directory where fixtures should be copied.
+    '''
+
+    for fixture in fixtures:
+        # determine the relative path of the audio file with respect to the test root directory
+        relative_file_path = os.path.relpath(fixture, TESTS_TLD)
+
+        # don't need the filename, just the all the folder parts
+        parts = relative_file_path.split(os.sep)[:-1]
+
+        # create the target folders structure from the parts and copy audio with all metadata to it
+        target_path = os.path.join(target, *parts)
+        os.makedirs(target_path, exist_ok=True)
+        target_file = os.path.join(target_path, os.path.basename(fixture))
+        shutil.copy2(fixture, target_file)
+
+        # copy the folder art into the target directory
+        audio_cover = os.path.join(os.path.dirname(fixture), FOLDER_ART)
+        shutil.copy2(audio_cover, os.path.join(target_path, FOLDER_ART))
+
+
+def copy_fixtures(fixtures: list[str], target: str):
+    '''
+    @brief Copies a test fixture to the specified temporary directory.
+
+    @details Ensures that the fixtures are available in the isolated test environment.<br>
+    Folder structure creation is level agnostic, replicating the relative path from the test root directory.
+
+    @note The fixture root is assumed to be TESTS_TLD; therefore all fixture paths must reside under this directory.<br>
+    Function is coupled to temporary folder structures established in setUp method of the test class that calls function.
+
+    @param fixtures {[str]} Path to the fixture files residing under test top-level directory.
+    @param target {str} Path to the target directory where fixtures should be copied.
+    '''
+
+    for fixture in fixtures:
+        # determine the relative path of the audio file with respect to the test root directory
+        relative_file_path = os.path.relpath(fixture, TESTS_TLD)
+
+        # don't need the filename, just the all the folder parts
+        parts = relative_file_path.split(os.sep)[:-1]
+
+        # create the target folders structure from the parts and copy audio with all metadata to it
+        target_path = os.path.join(target, *parts)
+        os.makedirs(target_path, exist_ok=True)
+        target_file = os.path.join(target_path, os.path.basename(fixture))
+        shutil.copy2(fixture, target_file)
+
+
+def copy_fixtures_to_artists(fixtures: list[str], target: str):
+    '''
+    @brief Copies test fixtures to artist directories in the target location.
+
+    @details Ensures that the fixture is available in the isolated test environment.<br>
+    Folder structure is limited to the artist (fld) level; album subdirectories are not considered.
+
+    @note Test fixtures must have an artist (fld) folder level.<br>
+    The fixture root is assumed to be TESTS_TLD; therefore all fixture paths must reside under this directory.<br>
+    Function is coupled to temporary folder structures established in setUp method of the test class that calls function.
+
+    @param fixtures {[str]} Path to the fixture files residing under test top-level directory.
+    @param target {str} Path to the target directory where artist folders should be created.
+    '''
+
+    for fixture in fixtures:
+        # determine the relative path of the audio file with respect to the test root directory
+        relative_file_path = os.path.relpath(fixture, TESTS_TLD)
+
+        # split out folder levels
+        path_parts = relative_file_path.split(os.sep)
+
+        # only want the artist (fld) level for the target directory
+        artist = path_parts[0]
+        target_path = os.path.join(target, artist)
+
+        # now make the target directory if it doesn't exist and copy files
+        os.makedirs(target_path, exist_ok=True)
+        target_file = os.path.join(target_path, os.path.basename(fixture))
+        shutil.copy2(fixture, target_file)
+
+
 def get_method_names(cls) -> list[str]:
     '''
     @brief Get names of test methods defined by a class.

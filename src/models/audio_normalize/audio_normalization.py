@@ -479,6 +479,7 @@ class AudioNormalization():
         txt_filename = inspect.currentframe().f_code.co_name
 
         try:
+            # @todo if not mp3, what point is path info call?
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
                 raise ValueError(f"{file_path} is not an mp3")
@@ -707,6 +708,7 @@ class AudioNormalization():
         txt_filename = inspect.currentframe().f_code.co_name
 
         try:
+            # @todo if not mp3, what point is path info call?
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
                 raise ValueError(f"{file_path} is not an mp3")
@@ -837,6 +839,7 @@ class AudioNormalization():
         txt_filename = inspect.currentframe().f_code.co_name
 
         try:
+            # @todo if not mp3, what point is path info call?
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
                 raise ValueError(f"{file_path} is not an mp3")

@@ -104,39 +104,6 @@ class TestAudioMetadata(TestCase):
     User facing CLI and GUI interactions are tested separately in their respective test suites.
     '''
 
-    # def _copy_all_fixtures(self, fixtures: list[str], target: str):
-    #     '''
-    #     @brief Copies an audio test fixture and its co-located folder art to the prepped temporary directory.
-
-    #     @details Ensures that the fixture is available in the isolated test environment.<br>
-    #     Folder structure creation is level agnostic, replicating the relative path from the test root directory.
-
-    #     @note Fixtures must have co-located folder art.<br>
-    #     Function is coupled to temporary folder structures established in setUp method of the test class.
-
-    #     @param self {TestCliAudioConversion} The instance of the test class.
-    #     @param fixtures {[str]} Path to the fixture files residing under test top-level directory.
-    #     @param target {str} Path to the target directory where fixtures should be copied.
-    #     '''
-
-    #     for audio_file in fixtures:
-    #         # determine the relative path of the audio file with respect to the test root directory
-    #         relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-    #         # don't need the filename, just the all the folder parts
-    #         parts = relative_file_path.split(os.sep)[:-1]
-
-    #         # create the target folders structure from the parts and copy audio with all metadata to it
-    #         target_path = os.path.join(self.prepped, *parts)
-    #         os.makedirs(target_path, exist_ok=True)
-    #         target_file = os.path.join(target_path, os.path.basename(audio_file))
-    #         shutil.copy2(audio_file, target_file)
-
-    #         # copy the folder art into the target directory
-    #         audio_cover = os.path.join(os.path.dirname(audio_file), FOLDER_ART)
-    #         shutil.copy2(audio_cover, os.path.join(target_path, FOLDER_ART))
-
-
     # @classmethod
     # def setUpClass(cls):
     #     '''
@@ -515,7 +482,6 @@ class TestAudioMetadata(TestCase):
         @details Verifies invalid mocked ffprobe JSON raises a JSON decode error.<br>
 
         @note The test fixtures must have valid metadata.<br>
-        Expected tags counts are coupled to the specific test fixtures used.<br>
         Test is coupled to test fixture metadata and function raised JSON decode error.<br>
         No artifacts are created, and the test case does not require test fixture isolation.<br>
         Patching SubprocessUtilities.subprocess_run return value to provide an invalid JSON output.
@@ -664,7 +630,7 @@ class TestAudioMetadata(TestCase):
         '''
         @brief Tests media-info retrieval for a file with invalid audio content.
 
-        @details Verifies that an ffprobe failure is propagated for a file with an MP3 extension.
+        @details Verifies that an ffprobe failure is propagated for a file with invalid audio content.
 
         @note Test is coupled to expected ffprobe error message.<br>
         The fixture must have valid audio type and not contain valid audio data.<br>
@@ -789,14 +755,14 @@ class TestAudioMetadata(TestCase):
         self.assertIsNone(tags)
 
 
-
     def test_load_any_file(self):
         '''
         @brief Tests attempt to load an audio file with mutagen.
 
         @details The function should correctly load valid audio files using mutagen.
 
-        @note ipsum lorem
+        @note The test fixtures must be valid audio files.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
 
         @test Happy path.
 
@@ -811,10 +777,28 @@ class TestAudioMetadata(TestCase):
             self.assertTrue(file_type in AUDIO_FILES)
 
 
-    # @odo add test load_any_file with valid audio file extension but no metadata ie use TESTS_MP3_NO_TAG
+    def test_load_any_file_invalid_content(self):
+        '''
+        @brief Tests attempt to load an audio file with mutagen.
 
+        @details Verifies that an error is raised when attempting to load a file with invalid audio content.
 
-    # @odo add test load_any_file with valid audio file extension but invalid content ie use TESTS_MP3_NO_AUDIO
+        @note Test is coupled to expected Mutagen HeaderNotFound error message.<br>
+        The fixture must have valid audio type and not contain valid audio data.<br>
+        No artifacts are created, and the test case does not require test fixture isolation.
+
+        @test Error case.
+
+        @param self {TestAudioMetadata} The instance of the test class.
+        '''
+
+        invalid_audio = TEST_MP3_NO_AUDIO
+        loaded_file = None
+
+        with self.assertRaises(HeaderNotFoundError):
+            loaded_file = metadata.load_any_file(invalid_audio)
+
+        self.assertIsNone(loaded_file)
 
 
     def test_map_m4a_tags(self):
@@ -891,7 +875,7 @@ class TestAudioMetadata(TestCase):
 
         @details The function should correctly map all relevant MP3 tags to their corresponding ID3 tags.
 
-        @note Test case data is coupled to ABBAtest fixture metadata.<br>
+        @note Test case data is coupled to ABBA test fixture metadata.<br>
         Does not require copying a test fixture.
 
         @test Happy path.

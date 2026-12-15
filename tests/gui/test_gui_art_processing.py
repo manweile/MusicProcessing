@@ -26,6 +26,7 @@ from unittest.mock import patch                             # for mocking object
 import wx                                                   # for wxPython GUI components
 
 # Local Module Methods
+from tests.support import copy_fixtures                     # for copying test fixtures to temporary directories
 from tests.support import get_method_names                  # for direct test-suite construction
 from tests.support import get_wx_app                        # for shared wx application instance
 
@@ -95,32 +96,6 @@ class TestGuiArtProcessing(TestCase):
     Consequently, suite only needs minimal test cases & fixtures to verify GUI behavior.<br>
     The audio art processing model testing is handled in the corresponding cli and model helper tests.
     '''
-
-    def _copy_fixtures(self, fixtures: list[str], target: str):
-        '''
-        @brief Copies a test fixture to the prepped temporary directory.
-
-        @details Ensures that the fixtures are available in the isolated test environment.<br>
-        Folder structure creation is level agnostic, replicating the relative path from the test root directory.
-
-        @param self {TestGuiArtProcessing} The instance of the test class.
-        @param fixtures {[str]} Path to the fixture file. Entries must be absolute path residing under test top-level directory (TESTS_TLD).
-        @param target {str} Path to the target directory where fixtures should be copied.
-        '''
-
-        for audio_file in fixtures:
-            # determine the relative path of the audio file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-            # don't need the filename, just the all the folder parts
-            parts = relative_file_path.split(os.sep)[:-1]
-
-            # create the target folders structure from the parts and copy audio with all metadata to it
-            target_path = os.path.join(target, *parts)
-            os.makedirs(target_path, exist_ok=True)
-            target_file = os.path.join(target_path, os.path.basename(audio_file))
-            shutil.copy2(audio_file, target_file)
-
 
     def _destroy_frame(self):
         '''
@@ -253,7 +228,7 @@ class TestGuiArtProcessing(TestCase):
         '''
 
         test_fixtures = [TEST_WMA_JOHN]
-        self._copy_fixtures(test_fixtures, self.prepped)
+        copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control and extract button for album-art extraction
         path_control = self.frame.FindWindowByName("extractArtFilePath")
@@ -295,7 +270,7 @@ class TestGuiArtProcessing(TestCase):
         '''
 
         test_fixtures = [TEST_MP3_CRUSH]
-        self._copy_fixtures(test_fixtures, self.prepped)
+        copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control and extract button for album-art extraction from a directory
         path_control = self.frame.FindWindowByName("extractArtPath")
@@ -336,7 +311,7 @@ class TestGuiArtProcessing(TestCase):
         '''
 
         test_fixtures = [TEST_MP3_CRUSH]
-        self._copy_fixtures(test_fixtures, self.prepped)
+        copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control, pattern choice, and extract button for album-art extraction from a directory
         path_control = self.frame.FindWindowByName("extractArtPath")
@@ -389,7 +364,7 @@ class TestGuiArtProcessing(TestCase):
         '''
 
         test_fixtures = [TEST_MP3_COLLINS]
-        self._copy_fixtures(test_fixtures, self.prepped)
+        copy_fixtures(test_fixtures, self.prepped)
 
         # get the album name from the audio file test fixture
         album_name = os.path.basename(os.path.dirname(TEST_MP3_COLLINS))

@@ -45,7 +45,7 @@ from mutagen.mp3 import MP3                                 # for handling MP3 a
 from mutagen.mp4 import MP4                                 # for handling MP4 audio files
 from mutagen.mp4 import MP4FreeForm                         # for handling MP4 freeform atoms
 from mutagen.mp4 import MP4Tags                             # for handling MP4 tags
-from pathvalidate.error import ValidationError              # for handling path validation errors
+from pathvalidate import ValidationError                    # for handling path validation errors
 
 # Local Module Methods
 from src.core.logging_config import add_module_handler      # for adding module-specific logging handlers
@@ -374,7 +374,7 @@ class AudioMetadata():
         @param file_path {str} The full path to audio file.
         @return media_tags {dict} Media tags from filepath.
 
-        @exception ValueError A function or operation received an argument of correct type but inappropriate value.
+        @exception JSONDecodeError Raised when ffprobe output cannot be decoded as JSON.
         @exception Exception A common baseclass exception to handle unforeseen errors.
         '''
 
@@ -1236,6 +1236,7 @@ class AudioMetadata():
             _, input_file_ext = os.path.splitext(file_path)
 
             file_ext = input_file_ext.lower()
+            # @todo switch to info logging instead (like extract album art)
             if file_ext not in AUDIO_EXTS:
                 logger.error(f"MusicProcessingError with file: {file_path} has invalid extension: {input_file_ext}", exc_info=True)
                 raise MusicProcessingError(f"MusicProcessingError with file: {file_path} has invalid extension: {input_file_ext}")
@@ -1286,7 +1287,6 @@ class AudioMetadata():
             else:
                 os.rename(file_path, sanitized_path)
 
-            # @todo items going into csv need to handle commas in file paths, album artist, and title
             data.append([file_path, album_artist, title, sanitized_path])
             header_row = ["original file path", "album artist", "title", "normalized file path"]
             directory.create_csv(csv_filename, data, None, None, header_row, 0)
@@ -1365,6 +1365,7 @@ class AudioMetadata():
         The start path must be a valid top-level directory containing artist folders, and only a tld.
         @param progress {ProgressReporter | None} Optional progress reporter.
 
+        @exception OSError An OS error occurred while creating album directories.
         @exception ValidationError A pathlib module validation error occurred.
         @exception Exception A common baseclass exception to handle unforeseen errors.
         '''
@@ -1442,7 +1443,6 @@ class AudioMetadata():
                         sanitized_album_name = pathvalidate.sanitize_filepath(album, replacement_text="-", platform="Windows",
                                                                               validate_after_sanitize=True)
 
-                        # @todo items going into csv need to handle commas
                         data.append([audio_file, file_media_tags[key_album], sanitized_album_name])
 
                         # make the album sub directory is REQUIRED before moving the audio file
@@ -1463,9 +1463,9 @@ class AudioMetadata():
 
             directory.create_csv(csv_filename, data, None, None, header_row, 0)
 
-        except RuntimeError as exc_error:
-            logger.exception(f"RuntimeError moving {file_path} to {destination_path}", exc_info=True)
-            raise exc_error
+        except OSError as os_error:
+            logger.exception(f"OSError creating {sanitized_album_name}", stack_info=True)
+            raise os_error
         except ValidationError as v_error:
             logger.exception(f"ValidationError sanitizing album metadata {album}", stack_info=True)
             raise v_error
