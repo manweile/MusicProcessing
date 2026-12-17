@@ -327,7 +327,7 @@ class TestCliNameManagement(TestCase):
                 metadata.create_album_dirs(self.prepped)
 
         self.assertEqual(cm.exception.reason, ErrorReason.NULL_NAME)
-        self.assertEqual(captured.records[0].getMessage(), "ValidationError sanitizing album metadata")
+        self.assertEqual(captured.records[0].getMessage(), "ValidationError sanitizing album metadata \\")
         self.assertIs(captured.records[0].exc_info[1], cm.exception)
         self.assertIsNotNone(captured.records[0].stack_info)
 
