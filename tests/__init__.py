@@ -186,6 +186,11 @@ TEST_MP3_ABBA = os.path.join(TESTS_TLD, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
 # @details Use this when needing a mp3 audio file for audio art tests.
 TEST_MP3_COLLINS = os.path.join(TESTS_TLD, "Albert Collins", "Best Of The Blues, Vol. 1", "Albert Collins - Trash Talkin'.mp3")
 
+## @var TEST_MP3_CREAM
+# @brief Path to Cream MP3 audio file for tests.
+# @details Use this when needing a mp3 audio file for audio art tests.
+TEST_MP3_CREAM = os.path.join(TESTS_TLD, "Cream", "Goodbye", "Cream-I'm So Glad.mp3")
+
 ## @var TEST_MP3_CRUSH
 # @brief Path to Crush MP3 audio file for tests.
 # @details Use this when needing a mp3 audio file for audio art tests.
@@ -215,6 +220,12 @@ TEST_MP3_LENNOX = os.path.join(TESTS_TLD, "The Lord of the Rings", "The Return o
 # @details Use this when needing a mp3 audio file for audio metadata tests.
 TEST_MP3_GENESIS = os.path.join(TESTS_TLD, "Genesis", "In Too Deep - I'd Rather Be You", "Genesis-In Too Deep.mp3")
 
+## @var TEST_MP3_NO_ART
+# @brief Path to mp3 audio file for tests.
+# @details Use this when needing a mp3 audio file with no metadata co-located art for audio art tests.
+# @details Use this when needing a mp3 audio file with no metadata for audio metadata tests.
+TEST_MP3_NO_ART = os.path.join(TESTS_TLD, "Crush", "Here", "No_art_Crush-Live.mp3")
+
 ## @var TEST_MP3_NO_AUDIO
 # @brief Path to mp3 audio file with no audio content for tests.
 # @details Use this when needing a mp3 audio file with invalid content for audio metadata tests.
@@ -224,12 +235,6 @@ TEST_MP3_NO_AUDIO = os.path.join(TESTS_TLD, "NoAudio", "Here", "No_audio_Crush-L
 # @brief Path to mp3 audio file for tests.
 # @details Use this when needing a mp3 audio file with no metadata for audio metadata tests.
 TEST_MP3_NO_METADATA = os.path.join(TESTS_TLD, "NoMetadata", "Here", "No_tag_Crush-Live.mp3")
-
-## @var TEST_MP3_NO_TAG
-# @brief Path to mp3 audio file for tests.
-# @details Use this when needing a mp3 audio file with no metadata co-located art for audio art tests.
-# @details Use this when needing a mp3 audio file with no metadata for audio metadata tests.
-TEST_MP3_NO_TAG = os.path.join(TESTS_TLD, "Crush", "Here", "No_tag_Crush-Live.mp3")
 
 ## @var TEST_MP3_SHORE
 # @brief Path to mp3 audio file for tests.
@@ -311,14 +316,15 @@ __all__ = [
     "TEST_MP3_10CC_TITLE",
     "TEST_MP3_ABBA",
     "TEST_MP3_COLLINS",
+    "TEST_MP3_CREAM",
     "TEST_MP3_CRUSH",
     "TEST_MP3_DAUGHTRY",
     "TEST_MP3_DIAMOND_RIO",
     "TEST_MP3_GENESIS",
     "TEST_MP3_LENNOX",
+    "TEST_MP3_NO_ART",
     "TEST_MP3_NO_AUDIO",
     "TEST_MP3_NO_METADATA",
-    "TEST_MP3_NO_TAG",
     "TEST_MP3_SHORE",
     "TEST_MP3_X",
     "TEST_WAV_BOSTON",

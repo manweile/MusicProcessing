@@ -372,7 +372,8 @@ class AudioMetadata():
 
         @param self {AudioMetadata} The instance of the class.
         @param file_path {str} The full path to audio file.
-        @return media_tags {dict} Media tags from filepath.
+
+        @retval media_tags {dict} Media tags from filepath.
 
         @exception JSONDecodeError Raised when ffprobe output cannot be decoded as JSON.
         @exception Exception A common baseclass exception to handle unforeseen errors.
@@ -1222,7 +1223,6 @@ class AudioMetadata():
         The input file must be a valid audio file with a supported extension.
 
         @exception MetadataTypeError Indicates a non-standard metadata type or missing metadata was encountered.
-        @exception MusicProcessingError Indicates attempting to process audio file with invalid extension.
         @exception OSError A system related error occurred.
         @exception ValidationError Indicates an error occurred while sanitizing the filename based on metadata.
         @exception ValueError Indicates an error loading metadata from the audio file.
@@ -1233,13 +1233,13 @@ class AudioMetadata():
         csv_filename = inspect.currentframe().f_code.co_name
 
         try:
+            # get the extension (including the dot)
             _, input_file_ext = os.path.splitext(file_path)
 
             file_ext = input_file_ext.lower()
-            # @todo switch to info logging instead (like extract album art)
             if file_ext not in AUDIO_EXTS:
-                logger.error(f"MusicProcessingError with file: {file_path} has invalid extension: {input_file_ext}", exc_info=True)
-                raise MusicProcessingError(f"MusicProcessingError with file: {file_path} has invalid extension: {input_file_ext}")
+                logger.info(f"{file_path} is not an audio file")
+                return
 
             file_media_tags = self.get_ffprobe_tags(file_path)
             if file_media_tags is None:
@@ -1293,8 +1293,6 @@ class AudioMetadata():
 
         except MetadataTypeError as mt_error:
             raise mt_error
-        except MusicProcessingError as mp_error:
-            raise mp_error
         except OSError as os_error:
             logger.error(f"OSError {(strerror(os_error.errno))} renaming file {file_path} to {sanitized_path}", exc_info=True)
             raise os_error
@@ -1350,8 +1348,8 @@ class AudioMetadata():
         r'''
         @brief Creates second level (sld) album sub-directories in first level (fld) artist directories.
 
-        @details Creates the album sub directory for the artist from album metadata if needed.<br>
-        Calling functions MUST verify valid start path. Audio files will be moved into their respective album directories.<br>
+        @details Creates album sub-directories from audio-file metadata and moves audio files into them.<br>
+        Calling functions MUST verify valid start path.
 
         @note Using the Windows invalid character set because it is more restrictive (therefore OS universal).<br>
         The characters `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|` will be replaced by `-`.<br>
@@ -1361,8 +1359,7 @@ class AudioMetadata():
         It will contain all audio file paths, album metadata values and sanitized album directory names.
 
         @param self {AudioMetadata} The instance of the class.
-        @param start_path {str} The top level directory that contains all the music files.<br>
-        The start path must be a valid top-level directory containing artist folders, and only a tld.
+        @param start_path {str} The top-level directory containing artist folders and other files.
         @param progress {ProgressReporter | None} Optional progress reporter.
 
         @exception OSError An OS error occurred while creating album directories.
@@ -1373,101 +1370,67 @@ class AudioMetadata():
         data = []
         csv_filename = inspect.currentframe().f_code.co_name
         header_row = ["audio file path", "album metadata", "sanitized album directory"]
-
         progress_started = False
 
         try:
-            # get the artist dirs under tld
-            tld_content = os.listdir(start_path)
-            len_tld_content = len(tld_content)
+            tld_path = Path(start_path)
+            audio_paths = []
+
+            for path in tld_path.glob("*/*"):
+                if not path.is_file():
+                    continue
+
+                file_extension = path.suffix.lower()
+                if file_extension not in AUDIO_EXTS:
+                    continue
+
+                audio_paths.append(path)
 
             if progress is not None:
-                progress.start(len_tld_content, f"Processing {start_path} content")
+                progress.start(len(audio_paths), f"Processing {start_path} audio files")
                 progress_started = True
 
-            # @todo nested for loops, look for better big O complexity solution
-            # top level directory consists of artist directories, playlist files and couple other sundry files
-            for tld_item in tld_content:
-                # Count every top-level entry to keep the total aligned with the report.
-                tld_item_path = os.path.join(start_path, tld_item)
-                if os.path.isfile(tld_item_path):
-                    if progress is not None:
-                        progress.advance(1)
-                    continue
-
-                # since we skip tld items that are files, now we need to check tld items that are directories
-                artist_content = os.listdir(tld_item_path)
-                if os.path.isdir(tld_item_path) and not artist_content:
-                    if progress is not None:
-                        progress.advance(1)
-                    continue
-
-                # now we can look at what's in the current artist 1st level directory
-                for artist_item in artist_content:
-
-                    # we don't care about existing album 2nd level dirs
-                    artist_item_path = os.path.join(tld_item_path, artist_item)
-                    if os.path.isdir(artist_item_path):
-                        continue
-
-                    # if we find an audio file, we need a album sub-directory for it
-                    # as artist dirs are supposed to only contain album sub dirs
-                    if os.path.isfile(artist_item_path):
-                        _, file_ext = os.path.splitext(artist_item)
-
-                    # audio files are supposed to be in an album sub dir
-                    if file_ext.lower() in AUDIO_EXTS:
-                        audio_file = artist_item_path
-                        # using ffprobe function cause it is audio file type agnostic and returns generic keys, even though it is slower
-                        file_media_tags = self.get_ffprobe_tags(audio_file)
-                    else:
-                        # we found a non audio file
-                        continue
-
-                    # returns False if file_media_tags is missing/empty
-                    album_exists = bool(file_media_tags) and any(k.lower() == "album" for k in file_media_tags)
-                    if album_exists:
-                        value_album = None
-                        # looking for exact word match for "album" key, handles album or ALBUM etc
-                        for key, value in file_media_tags.items():
-                            if key.lower() == "album":
-                                value_album = value
-                                # need the actual key for logging
-                                key_album = key
-                                break
-
-                        # replace any slashes, they would wreak havoc by creating nested dirs
-                        album = value_album.replace("/", "-")
-
-                        # sanitize because the metadata might have characters invalid for directory names
-                        sanitized_album_name = pathvalidate.sanitize_filepath(
-                            album, replacement_text="-", platform="Windows", validate_after_sanitize=True)
-
-                        data.append([audio_file, file_media_tags[key_album], sanitized_album_name])
-
-                        # make the album sub directory is REQUIRED before moving the audio file
-                        album_path = os.path.join(tld_item_path, sanitized_album_name)
-                        directory.make_dir(album_path)
-
-                        # now transfer the audio file to new album directory
-                        file_path = os.path.basename(audio_file)
-                        destination_path = os.path.join(album_path, file_path)
-                        shutil.move(audio_file, destination_path)
-
-                    else:
-                        logger.info(f"{audio_file} is missing album metadata")
-                        continue
-
+            for audio_path in audio_paths:
                 if progress is not None:
                     progress.advance(1)
+
+                file_media_tags = self.get_ffprobe_tags(str(audio_path))
+
+                # returns False if file_media_tags is missing/empty
+                album_exists = bool(file_media_tags) and any(key.lower() == "album" for key in file_media_tags)
+                if album_exists:
+                    value_album = None
+                    key_album = None
+
+                    # find the exact album key, regardless of its capitalization
+                    for key, value in file_media_tags.items():
+                        if key.lower() == "album":
+                            value_album = value
+                            key_album = key
+                            break
+                else:
+                    logger.info(f"{audio_path} is missing album metadata")
+                    continue
+
+                album = value_album.replace("/", "-")
+                sanitized_album_name = pathvalidate.sanitize_filepath(
+                    album, replacement_text="-", platform="Windows", validate_after_sanitize=True)
+
+                data.append([str(audio_path), file_media_tags[key_album], sanitized_album_name])
+
+                # create the album directory path (if it does not exist)
+                album_path = os.path.join(audio_path.parent, sanitized_album_name)
+                directory.make_dir(str(album_path))
+                # always move the audio file; move defaults to copy2 so we keep metadata
+                shutil.move(str(audio_path), str(os.path.join(album_path, audio_path.name)))
 
             directory.create_csv(csv_filename, data, None, None, header_row, 0)
 
         except OSError as os_error:
-            logger.exception(f"OSError creating {sanitized_album_name}", stack_info=True)
+            logger.exception(f"OSError creating album directories in {start_path}", stack_info=True)
             raise os_error
         except ValidationError as v_error:
-            logger.exception(f"ValidationError sanitizing album metadata {album}", stack_info=True)
+            logger.exception("ValidationError sanitizing album metadata", stack_info=True)
             raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} creating sub-dirs for {start_path}", stack_info=True)
@@ -1529,32 +1492,21 @@ class AudioMetadata():
 
                 # get agnostic media tags for the song file
                 file_media_tags = self.get_ffprobe_tags(song_path)
-                # if not file_media_tags:
-                #     # @todo write to a report file instead?
-                #     logger.warning(f"{song_path} is missing metadata")
-                #     continue
 
                 # returns False if file_media_tags is missing/empty
                 album_exists = bool(file_media_tags) and any(k.lower() == "album" for k in file_media_tags)
                 if album_exists:
                     value_album = None
+
                     # looking for exact word match for "album" key, handles album or ALBUM etc
                     for key, value in file_media_tags.items():
                         if key.lower() == "album":
                             value_album = value
-                            # @todo write to a report file instead?
-                            logger.warning(f"{song_path} is missing album metadata")
-                            continue
-
-                # # try to find album value, accounting for ffprobe returns uppercase on flac files only
-                # if "ALBUM" in file_media_tags and file_media_tags["ALBUM"]:
-                #     value_album = file_media_tags["ALBUM"]
-                # elif "album" in file_media_tags and file_media_tags["album"]:
-                #     value_album = file_media_tags["album"]
-                # else:
-                #     # @todo write to a report file instead?
-                #     logger.warning(f"{song_path} is missing album metadata")
-                #     continue
+                            break
+                else:
+                    # @todo write to a report file instead?
+                    logger.warning(f"{song_path} is missing album metadata")
+                    continue
 
                 album = str(value_album).replace("/", "-")
                 sanitized_album_name = pathvalidate.sanitize_filepath(
@@ -1571,6 +1523,7 @@ class AudioMetadata():
                     destination_path = f"{original_destination_path} ({counter})"
                     counter += 1
 
+                # rename in place
                 os.rename(album_path, destination_path)
                 # @todo write to a report file instead?
                 logger.info(f"Renamed {album_path} to {destination_path}")

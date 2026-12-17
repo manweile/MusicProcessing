@@ -39,7 +39,8 @@ from tests import TEST_M4A_DAVIS                            # for M4A album-art 
 from tests import TEST_MP3_ABBA                             # for MP3 album-art extraction tests
 from tests import TEST_MP3_COLLINS                          # for MP3 album-art extraction tests
 from tests import TEST_MP3_CRUSH                            # for MP3 album-art extraction tests
-from tests import TEST_MP3_NO_TAG                           # for audio file without embedded art tests
+from tests import TEST_MP3_NO_METADATA                      # for audio file without metadata tests
+from tests import TEST_MP3_NO_ART                           # for audio file without embedded art tests
 from tests import TEST_WMA_JOHN                             # for WMA stream album-art tests
 from tests import TEST_M3U                                  # for invalid audio input tests
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
@@ -187,7 +188,7 @@ class TestCliArtProcessing(TestCase):
 
         @details Verifies art extraction reports absent album art.
 
-        @note Test fixture must not have a valid art tag for any audio type supported by Mutagen library.<br>
+        @note Test fixture must not have a valid art tag and must not have co-located album art.<br>
         Does not create or modify any album art files, does not need to copy test fixture.<br>
         Test is coupled to extraction function log output for verification.
 
@@ -196,7 +197,7 @@ class TestCliArtProcessing(TestCase):
         @param self {TestCliArtProcessing} The instance of the test class.
         '''
 
-        input_audio = TEST_MP3_NO_TAG
+        input_audio = TEST_MP3_NO_ART
 
         log_msg = f"No album art present in {input_audio}"
 

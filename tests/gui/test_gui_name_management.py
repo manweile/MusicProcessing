@@ -264,6 +264,7 @@ class TestGuiNameManagement(TestCase):
         self.addCleanup(generated_path_patcher.stop)
 
         self.create_album_dirs_name = metadata.create_album_dirs.__name__
+        self.normalize_filename_name = metadata.normalize_filename.__name__
         self.normalize_filename_walk_name = metadata.normalize_filename_walk.__name__
         self.rename_album_directories_name = metadata.rename_album_directories.__name__
 

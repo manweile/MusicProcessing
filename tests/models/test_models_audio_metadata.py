@@ -70,7 +70,7 @@ from tests import TEST_MP3_ABBA                             # test data for MP3 
 from tests import TEST_MP3_CRUSH                            # test data for MP3 Crush audio file
 from tests import TEST_MP3_DIAMOND_RIO                      # test data for Diamond Rio audio file
 from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
-from tests import TEST_MP3_NO_TAG                           # test data for MP3 with no tag
+from tests import TEST_MP3_NO_ART                           # test data for MP3 with no tag
 from tests import TEST_MP3_NO_AUDIO                         # test data for MP3 with no audio content
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 with no metadata
 from tests import TESTS_PATH                                # path directory for tests
@@ -440,7 +440,7 @@ class TestAudioMetadata(TestCase):
         @param self {TestAudioMetadata} The instance of the test class.
         '''
 
-        has_art = metadata.has_art_tag(TEST_MP3_NO_TAG)
+        has_art = metadata.has_art_tag(TEST_MP3_NO_METADATA)
         self.assertFalse(has_art)
     # @}
 
@@ -750,7 +750,7 @@ class TestAudioMetadata(TestCase):
 
         tags = None
 
-        tags = metadata.get_mutagen_tags(TEST_MP3_NO_TAG)
+        tags = metadata.get_mutagen_tags(TEST_MP3_NO_METADATA)
 
         self.assertIsNone(tags)
 
