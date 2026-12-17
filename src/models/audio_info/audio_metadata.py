@@ -1430,7 +1430,7 @@ class AudioMetadata():
             logger.exception(f"OSError creating album directories in {start_path}", stack_info=True)
             raise os_error
         except ValidationError as v_error:
-            logger.exception("ValidationError sanitizing album metadata", stack_info=True)
+            logger.exception(f"ValidationError sanitizing album metadata {album}", stack_info=True)
             raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} creating sub-dirs for {start_path}", stack_info=True)

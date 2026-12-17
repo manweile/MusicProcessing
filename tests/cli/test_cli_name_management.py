@@ -14,24 +14,25 @@
 '''
 
 # Standard Modules
-import copy                                                 # for creating deep copies of objects
+# import copy                                                 # for creating deep copies of objects
 import csv                                                  # for reading CSV files
-import gc                                                   # for releasing transient metadata objects
-from logging import log                                     # for logging messages
+# import gc                                                   # for releasing transient metadata objects
+# from logging import log                                     # for logging messages
 import os                                                   # for operating-system path operations
-import re                                                   # for regular expression matching
+# import re                                                   # for regular expression matching
 import shutil                                               # for test-fixture copying and removal
-import stat                                                 # for modifying file permissions
+# import stat                                                 # for modifying file permissions
 import tempfile                                             # for temporary directory structures
 import unittest                                             # for unit testing framework
-from json import JSONDecodeError                            # for handling JSON decode errors
+# from json import JSONDecodeError                            # for handling JSON decode errors
 from pathlib import Path                                    # for object-oriented filesystem paths
-from subprocess import CompletedProcess                     # for handling completed subprocesses
+# from subprocess import CompletedProcess                     # for handling completed subprocesses
 from unittest import TestCase                               # for creating test cases
-from unittest.mock import Mock                              # for mock test doubles
 from unittest.mock import patch                             # for patching objects in tests
 
 # Third-Party Modules
+from mutagen.id3 import ID3                                 # for editing ID3 metadata in test fixtures
+from mutagen.id3 import TALB                                # for setting the album metadata frame
 from pathvalidate import ValidationError                    # for handling validation errors
 from pathvalidate.error import ErrorReason                  # for validation error reasons
 
@@ -44,39 +45,39 @@ from tests.support import get_method_names                  # for direct test-su
 from src.core.constants import CSV_DIR                      # for the CSV directory path
 from src.core.constants import CSV_EXT                      # for the CSV file extension
 from src.core.constants import MP3_EXT                      # for the generic file extension
-from src.core.constants import M3U_EXT                      # for the M3U playlist file extension
+# from src.core.constants import M3U_EXT                      # for the M3U playlist file extension
 from src.core.constants import MUSIC_TLD                    # top level directory for music files
 from src.core.constants import RESULT_DIR                   # for the result text directory
-from src.core.constants import RESULT_EXT                   # for the result text extension
+# from src.core.constants import RESULT_EXT                   # for the result text extension
 from src.core.constants import UTF8                         # utf-8 encoding constant
 
 from tests import TEST_FLAC_CREAM_BADGE                     # test data for FLAC Cream badge audio file
 from tests import TEST_FLAC_CREAM_POLITICIAN                # test data for Cream FLAC audio file
 from tests import TEST_M3U                                  # test data for M3U playlist
 from tests import TEST_M4A_ADELE                            # test data for M4A Adele audio file
-from tests import TEST_M4A_DAVIS                            # test data for M4A Joshua Davis audio file
+# from tests import TEST_M4A_DAVIS                            # test data for M4A Joshua Davis audio file
 from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
 from tests import TEST_MP3_10CC                             # test data for MP3 10cc audio file
 from tests import TEST_MP3_10CC_ALBUM_ARTIST                # test data for MP3 10cc album artist
 from tests import TEST_MP3_10CC_TITLE                       # test data for MP3 10cc title
 from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
-from tests import TEST_MP3_COLLINS                          # test data for MP3 Collins audio file
+# from tests import TEST_MP3_COLLINS                          # test data for MP3 Collins audio file
 from tests import TEST_MP3_CREAM                            # test data for MP3 Cream audio file
 from tests import TEST_MP3_DAUGHTRY                         # test data for MP3 Daughtry audio file
 from tests import TEST_MP3_DIAMOND_RIO                      # test data for Diamond Rio audio file
 from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 file without metadata
 from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
-from tests import TEST_WMA_JOHN                             # test data for WMA Elton John audio file
+# from tests import TEST_WMA_JOHN                             # test data for WMA Elton John audio file
 from tests import TEST_WMA_STYX                             # test data for WMA Styx audio file
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
 from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
 from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
-from tests import TEST_TEMP_CONVERTED                       # temporary converted directory for tests
+# from tests import TEST_TEMP_CONVERTED                       # temporary converted directory for tests
 from tests import TESTS_TLD                                 # top level directory for tests
 
 # Local Module Errors
-from src.core.errors import MusicProcessingError            # custom error class for music processing exceptions
+# from src.core.errors import MusicProcessingError            # custom error class for music processing exceptions
 
 # Local Module Classes
 from src.models.audio_info import AudioMetadata             # for handling audio metadata
@@ -229,7 +230,7 @@ class TestCliNameManagement(TestCase):
         @note Test fixtures must be in artist (fld) level folders.<br>
         Test fixtures must have invalid characters in album metadata.<br>
 
-        @test Happy path.
+        @test Edge case.
 
         @param self {TestCliNameManagement} The instance of the test class.
         '''
@@ -296,35 +297,39 @@ class TestCliNameManagement(TestCase):
         self.assertEqual(captured.records[0].getMessage(), log_msg)
 
 
-    # @todo couple to the expected ValidationError reason
     def test_create_album_dirs_validation_error(self):
         '''
         @brief Tests creating an album sub-directory in an artist directory.
 
         @details Attempting to create an album sub-directory should raise a ValidationError.
 
-        @note Test is coupled to expected ValidationError, which is mocked to simulate the validation failure.<br>
-        No artifacts are created, and the test case does not require test fixture isolation.<br>
-
+        @note Test fixtures must be in artist (fld) level folders.<br>
+        The isolated test fixture ID3v2.3 album tag is set to a single backslash to trigger error.<br>
+        Test is coupled to the expected ERROR & log message the function generates for validation errors.
 
         @test Error case.
 
         @param self {TestCliNameManagement} The instance of the test class.
         '''
 
-        create_album_metadata = AudioMetadata()
+        test_fixtures = [TEST_MP3_DIAMOND_RIO]
+        copy_fixtures_to_artists(test_fixtures, self.prepped)
 
-        mock_album_metadata = Mock(spec=create_album_metadata)
-        mock_album_metadata.side_effect = ValidationError(reason=ErrorReason.INVALID_AFTER_SANITIZE)
+        # change the album metadata to a single backslash to trigger validation error
+        relative_file_path = os.path.relpath(TEST_MP3_DIAMOND_RIO, TESTS_TLD)
+        audio_path = Path(self.prepped, relative_file_path)
+        id3_tags = ID3(str(audio_path))
+        id3_tags["TALB"] = TALB(encoding=1, text=["\\"])
+        id3_tags.save(v2_version=3)
 
-        create_album_metadata.create_album_dirs = mock_album_metadata
+        with self.assertLogs("src.models.audio_info.audio_metadata", level="ERROR") as captured:
+            with self.assertRaises(ValidationError) as cm:
+                metadata.create_album_dirs(self.prepped)
 
-        with self.assertRaises(ValidationError) as cm:
-            create_album_metadata.create_album_dirs(self.prepped)
-
-        self.assertEqual("ValidationError", cm.exception.__class__.__name__)
-
-        mock_album_metadata.reset_mock(return_value=True, side_effect=True)
+        self.assertEqual(cm.exception.reason, ErrorReason.NULL_NAME)
+        self.assertEqual(captured.records[0].getMessage(), "ValidationError sanitizing album metadata")
+        self.assertIs(captured.records[0].exc_info[1], cm.exception)
+        self.assertIsNotNone(captured.records[0].stack_info)
 
 
     def test_rename_album_directories(self):
@@ -433,8 +438,39 @@ class TestCliNameManagement(TestCase):
         self.assertEqual(len(captured.records), 1)
         self.assertEqual(captured.records[0].getMessage(), log_msg)
 
-    # @todo write test for rename_album_directories validation error
-    # @todo couple to the expected ValidationError reason
+    # write test for rename_album_directories validation error
+    def test_rename_album_directories_validation_error(self):
+        '''
+        @brief Tests renaming album sub-directories when validation error occurs.
+
+        @details Verifies that appropriate error handling is performed if validation fails.
+
+        @note Test is coupled to log file being generated by the rename album directories function.<br>
+
+        @test Error case.
+
+        @param self {TestCliNameManagement} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_MP3_DAUGHTRY]
+        copy_fixtures(test_fixtures, self.prepped)
+
+        # change the album metadata to a single backslash to trigger validation error
+        relative_file_path = os.path.relpath(TEST_MP3_DAUGHTRY, TESTS_TLD)
+        audio_path = Path(self.prepped, relative_file_path)
+        id3_tags = ID3(str(audio_path))
+        id3_tags["TALB"] = TALB(encoding=1, text=["\\"])
+        id3_tags.save(v2_version=3)
+
+        with self.assertLogs("src.models.audio_info.audio_metadata", level="ERROR") as captured:
+            with self.assertRaises(ValidationError) as cm:
+                metadata.rename_album_directories(self.prepped)
+
+        self.assertEqual(cm.exception.reason, ErrorReason.NULL_NAME)
+        self.assertEqual(captured.records[0].getMessage(), "ValidationError sanitizing album metadata \\")
+        self.assertIs(captured.records[0].exc_info[1], cm.exception)
+        self.assertIsNotNone(captured.records[0].stack_info)
+
 
     def test_normalize_filename(self):
         '''
