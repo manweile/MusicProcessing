@@ -14,25 +14,20 @@
 '''
 
 # Standard Modules
-# import copy                                                 # for creating deep copies of objects
 import csv                                                  # for reading CSV files
-# import gc                                                   # for releasing transient metadata objects
-# from logging import log                                     # for logging messages
 import os                                                   # for operating-system path operations
-# import re                                                   # for regular expression matching
 import shutil                                               # for test-fixture copying and removal
-# import stat                                                 # for modifying file permissions
 import tempfile                                             # for temporary directory structures
 import unittest                                             # for unit testing framework
-# from json import JSONDecodeError                            # for handling JSON decode errors
 from pathlib import Path                                    # for object-oriented filesystem paths
-# from subprocess import CompletedProcess                     # for handling completed subprocesses
 from unittest import TestCase                               # for creating test cases
 from unittest.mock import patch                             # for patching objects in tests
 
 # Third-Party Modules
 from mutagen.id3 import ID3                                 # for editing ID3 metadata in test fixtures
 from mutagen.id3 import TALB                                # for setting the album metadata frame
+from mutagen.id3 import TIT2                                # for setting the title metadata frame
+from mutagen.id3 import TPE2                                # for setting the album artist metadata frame
 from pathvalidate import ValidationError                    # for handling validation errors
 from pathvalidate.error import ErrorReason                  # for validation error reasons
 
@@ -45,39 +40,34 @@ from tests.support import get_method_names                  # for direct test-su
 from src.core.constants import CSV_DIR                      # for the CSV directory path
 from src.core.constants import CSV_EXT                      # for the CSV file extension
 from src.core.constants import MP3_EXT                      # for the generic file extension
-# from src.core.constants import M3U_EXT                      # for the M3U playlist file extension
 from src.core.constants import MUSIC_TLD                    # top level directory for music files
 from src.core.constants import RESULT_DIR                   # for the result text directory
-# from src.core.constants import RESULT_EXT                   # for the result text extension
 from src.core.constants import UTF8                         # utf-8 encoding constant
 
 from tests import TEST_FLAC_CREAM_BADGE                     # test data for FLAC Cream badge audio file
 from tests import TEST_FLAC_CREAM_POLITICIAN                # test data for Cream FLAC audio file
 from tests import TEST_M3U                                  # test data for M3U playlist
 from tests import TEST_M4A_ADELE                            # test data for M4A Adele audio file
-# from tests import TEST_M4A_DAVIS                            # test data for M4A Joshua Davis audio file
 from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
 from tests import TEST_MP3_10CC                             # test data for MP3 10cc audio file
 from tests import TEST_MP3_10CC_ALBUM_ARTIST                # test data for MP3 10cc album artist
 from tests import TEST_MP3_10CC_TITLE                       # test data for MP3 10cc title
 from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
-# from tests import TEST_MP3_COLLINS                          # test data for MP3 Collins audio file
 from tests import TEST_MP3_CREAM                            # test data for MP3 Cream audio file
 from tests import TEST_MP3_DAUGHTRY                         # test data for MP3 Daughtry audio file
 from tests import TEST_MP3_DIAMOND_RIO                      # test data for Diamond Rio audio file
 from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 file without metadata
+from tests import TEST_WAV_NONE                             # test data for WAV file without metadata
 from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
-# from tests import TEST_WMA_JOHN                             # test data for WMA Elton John audio file
 from tests import TEST_WMA_STYX                             # test data for WMA Styx audio file
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
 from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
 from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
-# from tests import TEST_TEMP_CONVERTED                       # temporary converted directory for tests
 from tests import TESTS_TLD                                 # top level directory for tests
 
 # Local Module Errors
-# from src.core.errors import MusicProcessingError            # custom error class for music processing exceptions
+from src.core.errors import MetadataTypeError               # for handling metadata type errors
 
 # Local Module Classes
 from src.models.audio_info import AudioMetadata             # for handling audio metadata
@@ -185,10 +175,9 @@ class TestCliNameManagement(TestCase):
         # no progress bar for unit test
         metadata.create_album_dirs(self.prepped, None)
 
-        expected_rows = []
-
         # expected album directories after creation, lazy method so don't have to hard code the expected paths manually
         # derived from the relative path of each test fixture, that's why album metadata must match album folder name of test fixture
+        expected_rows = []
         for audio_file in test_fixtures:
             # determine the relative path of the audio file with respect to the test root directory
             relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
@@ -304,8 +293,8 @@ class TestCliNameManagement(TestCase):
         @details Attempting to create an album sub-directory should raise a ValidationError.
 
         @note Test fixtures must be in artist (fld) level folders.<br>
-        The isolated test fixture ID3v2.3 album tag is set to a single backslash to trigger error.<br>
-        Test is coupled to the expected ERROR & log message the function generates for validation errors.
+        Test is coupled to the error & log message the function generates for validation errors.<br>
+        The isolated test fixture ID3v2.3 TALB album tag is set to a single backslash to trigger error.
 
         @test Error case.
 
@@ -327,7 +316,7 @@ class TestCliNameManagement(TestCase):
                 metadata.create_album_dirs(self.prepped)
 
         self.assertEqual(cm.exception.reason, ErrorReason.NULL_NAME)
-        self.assertEqual(captured.records[0].getMessage(), "ValidationError sanitizing album metadata \\")
+        self.assertEqual(captured.records[0].getMessage(), "ValidationError sanitizing album metadata \\ to create folder")
         self.assertIs(captured.records[0].exc_info[1], cm.exception)
         self.assertIsNotNone(captured.records[0].stack_info)
 
@@ -438,14 +427,15 @@ class TestCliNameManagement(TestCase):
         self.assertEqual(len(captured.records), 1)
         self.assertEqual(captured.records[0].getMessage(), log_msg)
 
-    # write test for rename_album_directories validation error
+
     def test_rename_album_directories_validation_error(self):
         '''
         @brief Tests renaming album sub-directories when validation error occurs.
 
         @details Verifies that appropriate error handling is performed if validation fails.
 
-        @note Test is coupled to log file being generated by the rename album directories function.<br>
+        @note Test is coupled to the error & log message the function generates for validation errors.<br>
+        The isolated test fixture ID3v2.3 TALB album tag is set to a single backslash to trigger error.
 
         @test Error case.
 
@@ -467,20 +457,18 @@ class TestCliNameManagement(TestCase):
                 metadata.rename_album_directories(self.prepped)
 
         self.assertEqual(cm.exception.reason, ErrorReason.NULL_NAME)
-        self.assertEqual(captured.records[0].getMessage(), "ValidationError sanitizing album metadata \\")
+        self.assertEqual(captured.records[0].getMessage(), "ValidationError sanitizing album metadata \\ to rename folder")
         self.assertIs(captured.records[0].exc_info[1], cm.exception)
         self.assertIsNotNone(captured.records[0].stack_info)
 
 
     def test_normalize_filename(self):
         '''
-        @brief Tests normalizing filenames during a directory walk.
+        @brief Tests renaming an audio files using their album artist and title metadata.
 
-        @details Verifies all supported audio files are renamed.<br>
-        Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
-        Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
+        @details Verifies that an audio file is renamed according to its album artist and title metadata.
 
-        @note ipsum lorem
+        @note Test is coupled to fixture's source folder structure, album artist, and song title metadata.
 
         @test Happy path.
 
@@ -524,29 +512,53 @@ class TestCliNameManagement(TestCase):
         self.assertEqual(normalized, csv_normalized)
 
 
-    def test_normalize_filename_invalid_ext(self):
+    def test_normalize_filename_sanitized(self):
         '''
-        @brief Tests normalize_filename handles an invalid extension file gracefully.
+        @brief Tests renaming a file from audio file metadata with invalid characters in the album artist or song title metadata.
 
-        @details Verifies file is not renamed and an appropriate log message is generated when the file has an invalid extension.
+        @details Verifies renaming of the file with sanitized album artist and song title metadata, and generation of corresponding report.add()
 
-        @note Test fixture is not modified and does not require isolation.
+        @note Test fixture contains invalid characters in the album artist and/or song title metadata.<br>
+        Test fixtures must have tld/fld/sld structure.
 
-        @test Error case.
+        @test Edge case.
 
         @param self {TestCliNameManagement} The instance of the test class.
         '''
 
-        # verify log message for invalid extension was generated
-        log_msg = f"{TEST_M3U} is not an audio file"
-        with self.assertLogs() as captured:
-            metadata.normalize_filename(TEST_M3U)
+        test_fixtures = [TEST_MP3_10CC]
+        copy_fixtures(test_fixtures, self.prepped)
 
-        self.assertEqual(len(captured.records), 1)
-        self.assertEqual(captured.records[0].getMessage(), log_msg)
+        relative_file_path = os.path.relpath(TEST_MP3_10CC, TESTS_TLD)
+        song_path = os.path.join(self.prepped, relative_file_path)
+        metadata.normalize_filename(song_path)
 
-        # verify test fixture was NOT renamed
-        self.assertTrue(os.path.isfile(TEST_M3U))
+        # renamed file path after sanitization
+        renamed_file = os.path.join(self.prepped, "10cc", "10cc", "10cc-Donna.mp3")
+
+        # assert that the normalized filename exists
+        self.assertTrue(os.path.isfile(renamed_file))
+
+        # verify the csv report exists
+        csv_path = os.path.join(self.csv_files_dir, self.normalize_filename_name + CSV_EXT)
+        self.assertTrue(os.path.isfile(csv_path))
+
+        # verify the csv contains the target file and renamed filenames
+        with open(csv_path, "r", encoding=UTF8) as csv_file:
+            reader = csv.reader(csv_file, delimiter=';')
+            rows = list(reader)
+
+        # Normalize paths for OS-agnostic comparison
+        original = str(Path(song_path))
+        normalized = str(Path(renamed_file))
+
+        # create csv function 1st row is the separator declaration, 2nd row is the header, 3rd row contains the data
+        # original filename is 3rd row 1st column, normalized filename is 3rd row 4th column
+        csv_original = str(Path(rows[2][0]))
+        csv_normalized = str(Path(rows[2][3]))
+
+        self.assertEqual(original, csv_original)
+        self.assertEqual(normalized, csv_normalized)
 
 
     def test_normalize_filename_already_correct(self):
@@ -579,18 +591,43 @@ class TestCliNameManagement(TestCase):
             metadata.normalize_filename(file_path)
             self.assertTrue(os.path.exists(file_path))
 
-    # @todo finish test, it wil look like test_create_album_dirs_sanitized
-    def test_normalize_filename_sanitizes_chars(self):
+
+    def test_normalize_filename_invalid_ext(self):
         '''
-        @brief Tests normalize_filename sanitizes Windows invalid filename characters.
+        @brief Tests normalize_filename handles an invalid extension file gracefully.
 
-        @details The function should replace or remove characters that are invalid in Windows filenames.
+        @details Verifies file is not renamed and an appropriate log message is generated when the file has an invalid extension.
 
-        @note Text fixture must have invalid characters in the album artist and/or song title to test sanitization.<br>
-        Function will NOT modify the actual metadata, only sanitize the metadata for constructing the filename.<br>
-        Test is coupled to log file being generated by the rename album directories function.
+        @note Test fixture is not modified and does not require isolation.
 
-        @test Edge case.
+        @test Error case.
+
+        @param self {TestCliNameManagement} The instance of the test class.
+        '''
+
+        # verify log message for invalid extension was generated
+        log_msg = f"{TEST_M3U} is not an audio file"
+        with self.assertLogs() as captured:
+            metadata.normalize_filename(TEST_M3U)
+
+        self.assertEqual(len(captured.records), 1)
+        self.assertEqual(captured.records[0].getMessage(), log_msg)
+
+        # verify test fixture was NOT renamed
+        self.assertTrue(os.path.isfile(TEST_M3U))
+
+
+    def test_normalize_filename_validation_error(self):
+        '''
+        @brief Tests normalize_filename handles a filename validation error.
+
+        @details Verifies that a sanitization validation error is logged and propagated.
+
+        @note The artist name fills the filename length limit with periods, which sanitize to an empty name.<br>
+        Test fixture must be isolated as metadata is modified during the test.<br>
+        Test is coupled to function raised error and error log message.
+
+        @test Error case.
 
         @param self {TestCliNameManagement} The instance of the test class.
         '''
@@ -598,21 +635,26 @@ class TestCliNameManagement(TestCase):
         test_fixtures = [TEST_MP3_10CC]
         copy_fixtures(test_fixtures, self.prepped)
 
+        relative_file_path = os.path.relpath(TEST_MP3_10CC, TESTS_TLD)
+        song_path = Path(self.prepped, relative_file_path)
+        album_artist = "." * 255
+        title = "title"
+        id3_tags = ID3(str(song_path))
+        id3_tags["TIT2"] = TIT2(encoding=1, text=[title])
+        id3_tags["TPE2"] = TPE2(encoding=1, text=[album_artist])
+        id3_tags.save(v2_version=3)
 
-        expected_file = os.path.join(self.prepped, "10cc", "10cc", "10cc-Donna" + MP3_EXT)
-        # normalized_name = f"?10cc-?Donna.{MP3_EXT}"
-        # sanitized_name = f"{TEST_MP3_10CC_ALBUM_ARTIST}-{TEST_MP3_10CC_TITLE}{MP3_EXT}"
-        # relative_file_path = os.path.relpath(TEST_MP3_10CC, TESTS_TLD)
-        # file_path = os.path.join(self.prepped, relative_file_path)
+        with self.assertLogs("src.models.audio_info.audio_metadata", level="ERROR") as captured:
+            with self.assertRaises(ValidationError) as cm:
+                metadata.normalize_filename(song_path)
 
-        # log_msg = f"Filename sanitized: '{normalized_name}' -> '{sanitized_name}' for file {file_path}"
+        err_msg = f"ValidationError sanitizing artist album {album_artist} and/or title {title} for file renaming"
+        self.assertEqual(cm.exception.reason, ErrorReason.INVALID_AFTER_SANITIZE)
+        self.assertEqual(captured.records[0].getMessage(), err_msg)
+        self.assertIs(captured.records[0].exc_info[1], cm.exception)
+        self.assertIsNotNone(captured.records[0].stack_info)
+        self.assertTrue(song_path.is_file())
 
-        # with self.assertLogs(level="INFO") as captured:
-        #     metadata.normalize_filename(file_path)
-        # self.assertIn(log_msg, captured.output[0])
-
-    # @todo write test for normalize_filename validation error
-    # @todo couple to the expected ValidationError reason
 
     def test_normalize_filename_wo_metadata(self):
         '''
@@ -620,7 +662,8 @@ class TestCliNameManagement(TestCase):
 
         @details The function should raise a MusicProcessingError when attempting to normalize an MP3 file that lacks ID3v2.3 metadata.
 
-        @note ipsum lorem
+        @note Test fixture must be valid type without metadata, but isolation is not required.<br>
+        Test is coupled to function raised error and error message.
 
         @test Error case.
 
@@ -634,9 +677,70 @@ class TestCliNameManagement(TestCase):
         self.assertEqual(str(cm.exception), err_msg)
 
 
-    # @todo need test fixture/test case for missing album_artist metadata
+    def test_normalize_filename_missing_album_artist(self):
+        '''
+        @brief Tests normalize_filename raises ValidationError for MP3 missing album artist metadata.
 
-    # @todo need test fixture/test case for missing title metadata
+        @details The function should raise a ValidationError when attempting to normalize an MP3 file that lacks album artist metadata.
+
+        @note Test fixture must be valid type with metadata, and test fixture isolation is required<br>
+        Test is coupled to function raised error and error message.
+
+        @test Error case.
+
+        @param self {TestCliNameManagement} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_MP3_10CC]
+        copy_fixtures(test_fixtures, self.prepped)
+
+        # now normalize the filename according to metadata
+        relative_file_path = os.path.relpath(TEST_MP3_10CC, TESTS_TLD)
+        song_path = os.path.join(self.prepped, relative_file_path)
+
+        album_artist = ""
+        id3_tags = ID3(str(song_path))
+        id3_tags["TPE2"] = TPE2(encoding=1, text=[album_artist])
+        id3_tags.save(v2_version=3)
+
+        with self.assertRaises(MetadataTypeError) as cm:
+            metadata.normalize_filename(song_path)
+
+        err_msg = f"MetadataTypeError with file: {song_path} missing album artist metadata"
+        self.assertEqual(str(cm.exception), err_msg)
+
+
+    def test_normalize_filename_missing_title(self):
+        '''
+        @brief Tests normalize_filename raises MetadataTypeError for MP3 missing title metadata.
+
+        @details The function should raise a MetadataTypeError when attempting to normalize an MP3 file that lacks title metadata.
+
+        @note Test fixture must be valid type with metadata, and test fixture isolation is required.<br>
+        Test is coupled to function raised error and error message.
+
+        @test Error case.
+
+        @param self {TestCliNameManagement} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_MP3_10CC]
+        copy_fixtures(test_fixtures, self.prepped)
+
+        # now normalize the filename according to metadata
+        relative_file_path = os.path.relpath(TEST_MP3_10CC, TESTS_TLD)
+        song_path = os.path.join(self.prepped, relative_file_path)
+
+        title = ""
+        id3_tags = ID3(str(song_path))
+        id3_tags["TIT2"] = TIT2(encoding=1, text=[title])
+        id3_tags.save(v2_version=3)
+
+        with self.assertRaises(MetadataTypeError) as cm:
+            metadata.normalize_filename(song_path)
+
+        err_msg = f"MetadataTypeError with file: {song_path} missing title metadata"
+        self.assertEqual(str(cm.exception), err_msg)
 
 
     def test_normalize_filename_walk(self):
@@ -644,10 +748,9 @@ class TestCliNameManagement(TestCase):
         @brief Tests normalizing filenames during a directory walk.
 
         @details Verifies all supported audio files are renamed.<br>
-        Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
-        Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
 
-        @note ipsum lorem
+        @note Test is coupled to fixture's source folder structure, album artist, and song title metadata.
+        Test fixtures must be isolated.
 
         @test Happy path.
 
@@ -671,8 +774,6 @@ class TestCliNameManagement(TestCase):
         assert os.path.exists(adele_file)
         assert os.path.exists(cream_file)
         assert os.path.exists(styx_file)
-
-    # @todo write error & edge cases for normalize filename walk
 
 
 if __name__ == "__main__":

@@ -15,77 +15,37 @@
 
 # Standard Modules
 import copy                                                 # for creating deep copies of objects
-import csv                                                  # for reading CSV files
-import gc                                                   # for releasing transient metadata objects
 import os                                                   # for operating-system path operations
 import json                                                 # for JSON handling
 import re                                                   # for regular expression matching
-import shutil                                               # for test-fixture copying and removal
-import stat                                                 # for modifying file permissions
-import tempfile                                             # for temporary directory structures
 import unittest                                             # for unit testing framework
 from json import JSONDecodeError                            # for handling JSON decode errors
-from pathlib import Path                                    # for object-oriented filesystem paths
 from subprocess import CompletedProcess                     # for handling completed subprocesses
 from subprocess import run                                  # for independently querying ffprobe
 from unittest import TestCase                               # for creating test cases
-from unittest.mock import Mock                              # for mock test doubles
 from unittest.mock import patch                             # for patching objects in tests
 
 # Third Party Modules
 import mutagen                                              # for handling various audio metadata formats
-from mutagen._util import MutagenError                      # for handling mutagen-specific errors
 from mutagen.mp3 import HeaderNotFoundError                 # for handling missing MPEG frames
 
 # Local Module Methods
-from src.cli import progress
 from tests.support import get_method_names                  # for direct test-suite construction
-from tests.support import FakeProgress                      # recording progress reporter
 
 # Local Module Constants
 from src.core.constants import AUDIO_FILES                  # directory containing audio files
-from src.core.constants import CSV_DIR                      # directory containing CSV files
-from src.core.constants import CSV_EXT                      # file extension for CSV files
-from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
-from src.core.constants import FOLDER_ART                   # directory containing folder art images
-from src.core.constants import M3U_EXT                      # file extension for M3U playlist files
-from src.core.constants import MP3_EXT                      # file extension for MP3 audio files
-from src.core.constants import MUSIC_TLD                    # top level directory for music files
-from src.core.constants import PLAYLIST_EXTS                # supported playlist file extensions
-from src.core.constants import RESULT_DIR                   # directory for storing test results
-from src.core.constants import RESULT_EXT                   # file extension for result files
 from src.core.constants import UTF8                         # utf-8 encoding constant
-
-from src.core.paths import GENERATED_PATH                   # path to generated files
 
 from tests import TEST_FLAC_CREAM_BADGE                     # test data for FLAC Cream badge
 from tests import TEST_FLAC_CREAM_POLITICIAN                # test data for FLAC Cream audio file
-from tests import TEST_FLAC_MYLES                           # test data for FLAC Myles audio file
-from tests import TEST_M3U                                  # test data for M3U playlist
-from tests import TEST_M4A_ADELE                            # test data for M4A Adele audio file
 from tests import TEST_M4A_DAVIS                            # test data for M4A Davis audio f
 from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
-from tests import TEST_MP3_10CC                             # test data for MP3 10CC audio f
 from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
 from tests import TEST_MP3_CRUSH                            # test data for MP3 Crush audio file
-from tests import TEST_MP3_DIAMOND_RIO                      # test data for Diamond Rio audio file
-from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
-from tests import TEST_MP3_NO_ART                           # test data for MP3 with no tag
 from tests import TEST_MP3_NO_AUDIO                         # test data for MP3 with no audio content
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 with no metadata
-from tests import TESTS_PATH                                # path directory for tests
-from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
-from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
-from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
-from tests import TEST_TEMP_CONVERTED                       # temporary converted directory for tests
-from tests import TESTS_TLD                                 # top level directory for tests
-from tests import TEST_WAV_NONE                             # test data for WAV with no metadata
 from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
 from tests import TEST_WMA_JOHN                             # test data for WMA John audio file
-from tests import TEST_WMA_STYX                             # test data for WMA Styx audio file
-
-# Local Module Errors
-from src.core.errors import MusicProcessingError            # custom error class for music processing exceptions
 
 # Local Module Classes
 from src.models.audio_info import AudioMetadata             # class for accessing audio metadata
@@ -103,259 +63,6 @@ class TestAudioMetadata(TestCase):
     @details Verifies AudioMetadata underlying helper functions behavior.<br>
     User facing CLI and GUI interactions are tested separately in their respective test suites.
     '''
-
-    # @classmethod
-    # def setUpClass(cls):
-    #     '''
-    #     @brief Initialize data for test suite.
-
-    #     @details Creates & cleanup a temporary root directory for test fixtures.<br>
-    #     The temporary root only needs to be created once for the entire test suite.
-
-    #     @param cls {TestAudioMetadata} Test class receiving shared fixtures.
-    #     '''
-
-    #     # the top level directory path where files will be created - D:\MusicProcessing\src\generated_files\Music
-    #     cls.test_tld = os.path.join(GENERATED_PATH, MUSIC_TLD)
-    #     # directory for text result files - D:\MusicProcessing\src\generated_files\Result
-    #     cls.txt_dir = os.path.join(GENERATED_PATH, RESULT_DIR)
-    #     cls.genre_report = os.path.join(cls.txt_dir, "update_genres" + RESULT_EXT)
-
-    #     # Conversion & Metadata Walk Tests Setup
-    #     # The conversion tests are DESTRUCTIVE, therefore need exact copies of the original files
-    #     # The audio files will change type during conversion, and the art files will be consumed in the process
-
-    #     # directory for conversion & get metadata "walk" type tests: D:\MusicProcessing\tests\ConvertedMusic
-    #     cls.converted = os.path.join(TESTS_PATH, "ConvertedMusic")
-
-    #     # For conversion test that only needs a single mp3 file
-    #     cls.mp3_result = os.path.join(cls.test_tld, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
-
-    #     # audio filenames for conversion tests assertions, no point in duplicating the single mp3 path creation logic
-    #     cream_path = os.path.join(cls.test_tld, "Cream", "Goodbye", "Cream-Badge.mp3")
-    #     eagles_path = os.path.join(cls.test_tld, "The Eagles", "Desperado", "The Eagles-Desperado.mp3")
-    #     ccr_path = os.path.join(cls.test_tld, "Creedence Clearwater Revival", "Chronicle, Vol. 1", "Creedence Clearwater Revival-Fortunate Son.mp3")
-    #     cls.converted_results = [cream_path, eagles_path, cls.mp3_result, ccr_path]
-
-    #     # audio filenames for tag walk tests assertions
-    #     # not in a sequence, different tag walk tests have differing results dependent on the tag retrieval method (Mutagen vs ffprobe)
-    #     cls.mp3_line = os.path.join(cls.converted, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
-    #     cls.wma_line = os.path.join(cls.converted, "Creedence Clearwater Revival", "Chronicle, Vol. 1",
-    #                                 "Creedence Clearwater Revival-Fortunate Son.wma")
-    #     cls.m4a_line = os.path.join(cls.converted, "The Eagles", "Desperado", "The Eagles-Desperado.m4a")
-    #     cls.flac_line = os.path.join(cls.converted, "Cream", "Goodbye", "Cream-Badge.flac")
-
-    #     # copy input files to converted directory
-    #     # these files will be used for tests that walk directories - converting audio files and getting metadata information
-    #     # for the audio file conversion tests, also have to copy the folder art and include it in the converted directory
-    #     cls.converted_file_paths = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
-    #     for src_converted in cls.converted_file_paths:
-    #         # get the audio file name w/o path
-    #         # eg from D:\MusicProcessing\tests\Music\The Eagles\Desperado\The Eagles-Desperado.m4a -> The Eagles-Desperado.m4a
-    #         file_name = os.path.basename(src_converted)
-
-    #         # get audio file parent path parts
-    #         # D:\MusicProcessing\tests\Music\The Eagles\Desperado > D:\, MusicProcessing, tests, Music, The Eagles, Desperado
-    #         file_path = Path(src_converted)
-    #         file_parent = file_path.parent
-    #         path_parts = file_parent.parts
-
-    #         # build up the artist & album path, from last 2 elements of file parent path parts
-    #         # The Eagles, Desperado -> The Eagles\Desperado
-    #         full_len = len(path_parts)
-    #         artist_len = full_len - 2
-    #         artist_album = ""
-    #         for i in range(artist_len, full_len):
-    #             artist_album = os.path.join(artist_album, path_parts[i])
-
-    #         # create the destination directory, create the destination path for the audio file, and copy the file
-    #         # D:\MusicProcessing\tests\ConvertedMusic\The Eagles\Desperado\
-    #         # D:\MusicProcessing\tests\ConvertedMusic\The Eagles\Desperado\The Eagles-Desperado.m4a
-    #         dest_dir = os.path.join(cls.converted, artist_album)
-    #         os.makedirs(dest_dir, exist_ok=True)
-    #         dest_path = os.path.join(dest_dir, file_name)
-    #         shutil.copy(src_converted, dest_path)
-
-    #         # create source and destination Folder.jpg paths for audio file and copy
-    #         # eg D:\MusicProcessing\tests\Music\The Eagles\Desperado\Folder.jpg
-    #         # eg D:\MusicProcessing\tests\ConvertedMusic\The Eagles\Desperado\Folder.jpg
-    #         src_jpg = os.path.join(TESTS_TLD, artist_album, FOLDER_ART)
-    #         if os.path.exists(src_jpg):
-    #             dest_jpg = os.path.join(dest_dir, FOLDER_ART)
-    #             shutil.copy(src_jpg, dest_jpg)
-
-    #     # Create Album Sub-Directory Tests Setup
-    #     # Creating album sub-directories would pollute the test fixture Music directory, so we use a separate directory for these tests
-    #     # We only have to create the artist directories, the album sub-directories will be created by the tests themselves
-
-    #     cls.prepped = os.path.join(TESTS_PATH, "PreppedMusic")
-
-    #     # expected results for create album test assertions
-    #     eagles_album_path = os.path.join(cls.prepped, "The Eagles", "Desperado")
-    #     abba_album_path = os.path.join(cls.prepped, "Abba", "Waterloo")
-    #     ccr_album_path = os.path.join(cls.prepped, "Creedence Clearwater Revival", "Chronicle, Vol. 1")
-    #     genesis_album_path = os.path.join(cls.prepped, "Genesis", "In Too Deep - I'd Rather Be You")
-    #     cls.prepped_results = [eagles_album_path, abba_album_path, ccr_album_path, genesis_album_path]
-
-    #     # copy input files to prepped directory
-    #     # these files will be used for tests that use album metadata to create album sub-directories
-    #     cls.prepped_src_file_paths = [TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_MP3_GENESIS, TEST_MP3_NO_METADATA, TEST_WMA_CCR]
-    #     for src_prepped in cls.prepped_src_file_paths:
-    #         # get audio file name w/o path:
-    #         # D:\MusicProcessing\tests\Music\The Eagles\Desperado\The Eagles-Desperado.m4a > The Eagles-Desperado.m4a
-    #         file_name = os.path.basename(src_prepped)
-
-    #         # get audio file parent path parts
-    #         # D:\MusicProcessing\tests\Music\The Eagles\Desperado > D:\, MusicProcessing, tests, Music, The Eagles, Desperado
-    #         file_path = Path(src_prepped)
-    #         file_parent = file_path.parent
-    #         # don't want album, tests will create those, so trim parts list:
-    #         # D:\, MusicProcessing, tests, Music, The Eagles
-    #         path_parts = file_parent.parts[:-1]
-
-    #         # build up the artist path, from last element of file parent path parts
-    #         # The Eagles -> The Eagles
-    #         full_len = len(path_parts)
-    #         artist_len = full_len - 1
-    #         artist = ""
-    #         for i in range(artist_len, full_len):
-    #             artist = os.path.join(artist, path_parts[i])
-
-    #         # create the destination directory, create the destination path for the audio file, and copy the file
-    #         # D:\MusicProcessing\tests\PreppedMusic\The Eagles
-    #         # D:\MusicProcessing\tests\PreppedMusic\The Eagles\The Eagles-Desperado.m4a
-    #         dest_dir = os.path.join(cls.prepped, artist)
-    #         os.makedirs(dest_dir, exist_ok=True)
-    #         dest_path = os.path.join(dest_dir, file_name)
-    #         shutil.copy(src_prepped, dest_path)
-
-    #     # Artist Genre Update Tests Setup
-    #     # Genre tests modify the genre metadata of the audio files, so we need a separate directory to avoid affecting the original files
-    #     # Easier than restoring the files after each test, or analyzing test interactions for conflicts and curating the test interactions
-    #     # Genre tests also modify the genre csv file, so we need to work on a copy of it as well
-
-    #     # Directory for artist genre update tests: D:\MusicProcessing\tests\GenreMusic
-    #     cls.genre = os.path.join(TESTS_PATH, "GenreMusic")
-
-    #     # Dictionary mapping test case names to their corresponding file paths within the genre test directory
-    #     empty_mp3_path = os.path.join(cls.genre, "38 Special", "Teachers", "38 Special-Teacher Teacher.mp3")
-    #     missing_mp3_path = os.path.join(
-    #         cls.genre, "Bear McCreary", "Battlestar Galactica", "Bear McCreary - BSG Gayatri Mantra Theme Song.mp3"
-    #     )
-    #     multi_flac_path = os.path.join(cls.genre, "Cream", "Goodbye", "Cream-Badge.flac")
-    #     recursive_flac_path = os.path.join(cls.genre, "Cream", "Goodbye", "02. Politician.flac")
-    #     single_m4a_path = os.path.join(cls.genre, "The Eagles", "Desperado", "The Eagles-Desperado.m4a")
-    #     single_wma_path = os.path.join(
-    #         cls.genre, "Creedence Clearwater Revival", "Chronicle, Vol. 1", "Creedence Clearwater Revival-Fortunate Son.wma"
-    #     )
-    #     unmatched_mp3_path = os.path.join(cls.genre, "Daughtry", "Leave This Town", "Daughtry-No Surprise.mp3")
-    #     cls.genre_files = {
-    #         "empty_mp3": empty_mp3_path,
-    #         "missing_mp3": missing_mp3_path,
-    #         "multi_flac": multi_flac_path,
-    #         "recursive_flac": recursive_flac_path,
-    #         "single_m4a": single_m4a_path,
-    #         "single_wma": single_wma_path,
-    #         "unmatched_mp3": unmatched_mp3_path
-    #     }
-
-    #     # copy input files to genre directory
-    #     # these files will be used for tests that update genre metadata from a CSV file
-    #     teachers_path = os.path.join(TESTS_TLD, "38 Special", "Teachers", "38 Special-Teacher Teacher.mp3")
-    #     battlestar_path = os.path.join(TESTS_TLD, "Bear McCreary", "Battlestar Galactica", "Bear McCreary - BSG Gayatri Mantra Theme Song.mp3")
-    #     daughtry_path = os.path.join(TESTS_TLD, "Daughtry", "Leave This Town", "Daughtry-No Surprise.mp3")
-    #     cls.genre_source_file_paths = [
-    #         teachers_path,
-    #         battlestar_path,
-    #         TEST_FLAC_CREAM_POLITICIAN,
-    #         TEST_FLAC_CREAM_BADGE,
-    #         TEST_M4A_EAGLES,
-    #         daughtry_path,
-    #         TEST_WMA_CCR
-    #     ]
-
-    #     # Copy each source file to the genre test directory, preserving the artist/album subdirectory structure
-    #     for src_genre in cls.genre_source_file_paths:
-    #         # get audio filename w/o path
-    #         file_name = os.path.basename(src_genre)
-
-    #         # get audio file parent path parts
-    #         file_parent = Path(src_genre).parent
-    #         path_parts = file_parent.parts
-
-    #         # build up the artist & album path, from last 2 elements of file parent path parts
-    #         full_len = len(path_parts)
-    #         artist_len = full_len - 2
-    #         artist_album = ""
-    #         for i in range(artist_len, full_len):
-    #             artist_album = os.path.join(artist_album, path_parts[i])
-
-    #         # create the destination directory, create the destination path for the audio file, and copy the file
-    #         dest_dir = os.path.join(cls.genre, artist_album)
-    #         os.makedirs(dest_dir, exist_ok=True)
-    #         dest_path = os.path.join(dest_dir, file_name)
-    #         os.makedirs(os.path.dirname(dest_path), exist_ok=True)
-    #         shutil.copy(src_genre, dest_path)
-
-    #     # copy the CSV file for genre update tests
-    #     cls.genre_csv = os.path.join(cls.genre, "artist_genre_test.csv")
-    #     test_csv_path = os.path.join(TESTS_PATH, "artist_genre_test.csv")
-    #     shutil.copy(test_csv_path, cls.genre_csv)
-
-    #     # only need to create temp source folder once and add it to post cleanup
-    #     cls.temp_dir = tempfile.TemporaryDirectory(prefix=TEST_TEMP_ROOT)
-    #     cls.addClassCleanup(cls.temp_dir.cleanup)
-
-
-    # def setUp(self):
-    #     '''
-    #     @brief Sets up the test environment for each test method.
-
-    #     @details Create & cleanup a temporary top level directory for test fixtures.<br>
-    #     Individual test cases will create and use subdirectories within this temporary tld to isolate their artifacts.
-
-    #     @note Not all test cases actually need the prepped, converted, & outputs directories.<br>
-    #     It's just easier to do it for all test cases, the execution hit for test cases not requiring is minimal.
-
-    #     @param self {TestAudioMetadata} Test instance receiving the setup environment.
-    #     '''
-
-    #     # create temp prepped folder for source files and ensure cleanup after the test cases
-    #     self.prepped = os.path.join(self.temp_dir.name, TEST_TEMP_PREPPED)
-    #     os.makedirs(self.prepped, exist_ok=True)
-    #     self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
-
-    #     # create optional target folder for converted files and ensure cleanup after the test cases
-    #     self.target = os.path.join(self.temp_dir.name, TEST_TEMP_CONVERTED)
-    #     os.makedirs(self.target, exist_ok=True)
-    #     self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
-
-    #     # @todo mvc-refactoring will eventually change generated_files
-
-    #     # create temp default output location; cleanup will handle directory itself & all subdirectories within it
-    #     self.generated_files = os.path.join(self.temp_dir.name, TEST_TEMP_GENERATED)
-    #     os.makedirs(self.generated_files, exist_ok=True)
-    #     self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
-
-    #     # create default output music location where converted audio will be stored
-    #     self.music_dir = os.path.join(self.generated_files, MUSIC_TLD)
-    #     os.makedirs(self.music_dir, exist_ok=True)
-
-    #     # create default output result location where csv reports will be stored
-    #     self.csv_files_dir = os.path.join(self.generated_files, CSV_DIR)
-    #     os.makedirs(self.csv_files_dir, exist_ok=True)
-
-    #     # create default output result location where text reports will be stored
-    #     self.result_files_dir = os.path.join(self.generated_files, RESULT_DIR)
-    #     os.makedirs(self.result_files_dir, exist_ok=True)
-
-    #     # @todo mvc-refactoring will eventually change GENERATED_PATH
-
-    #     # patch the GENERATED_PATH constant to point to the temporary generated directory
-    #     # mock requires imported names must be patched where used, not where defined
-    #     generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated_files)
-    #     generated_path_patcher.start()
-    #     self.addCleanup(generated_path_patcher.stop)
 
     ## @name Private Methods
     # @{

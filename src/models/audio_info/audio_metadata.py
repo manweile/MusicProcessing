@@ -1297,7 +1297,7 @@ class AudioMetadata():
             logger.error(f"OSError {(strerror(os_error.errno))} renaming file {file_path} to {sanitized_path}", exc_info=True)
             raise os_error
         except ValidationError as valid_error:
-            logger.exception(f"ValidationError sanitizing artist album {album_artist} and/or title {title} for file: {file_path}", stack_info=True)
+            logger.exception(f"ValidationError sanitizing artist album {album_artist} and/or title {title} for file renaming", stack_info=True)
             raise valid_error
         except ValueError as val_error:
             raise val_error
@@ -1430,7 +1430,7 @@ class AudioMetadata():
             logger.exception(f"OSError creating album directories in {start_path}", stack_info=True)
             raise os_error
         except ValidationError as v_error:
-            logger.exception(f"ValidationError sanitizing album metadata {album}", stack_info=True)
+            logger.exception(f"ValidationError sanitizing album metadata {album} to create folder", stack_info=True)
             raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} creating sub-dirs for {start_path}", stack_info=True)
@@ -1533,7 +1533,7 @@ class AudioMetadata():
             logger.exception(f"OSError renaming {album_path} to {destination_path}", stack_info=True)
             raise os_error
         except ValidationError as v_error:
-            logger.exception(f"ValidationError sanitizing album metadata {album}", stack_info=True)
+            logger.exception(f"ValidationError sanitizing album metadata {album} to rename folder", stack_info=True)
             raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} renaming album directories for {start_path}", stack_info=True)

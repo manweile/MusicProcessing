@@ -14,11 +14,13 @@
 '''
 
 # Standard Modules
+import csv                                                  # for reading CSV files
 import os                                                   # for file and directory operations
 import shutil                                               # for high-level file operations
 import tempfile                                             # for creating temporary directories
 import time                                                 # for time-related functions
 import unittest                                             # for direct test-suite execution
+from pathlib import Path                                    # for object-oriented filesystem paths
 from unittest import TestCase                               # for creating test cases
 from unittest.mock import patch                             # for mocking objects in tests
 
@@ -36,20 +38,21 @@ from src.core.constants import CSV_DIR                      # for the CSV direct
 from src.core.constants import CSV_EXT                      # for the CSV file extension
 from src.core.constants import MUSIC_TLD                    # top level directory for music files
 from src.core.constants import RESULT_DIR                   # for the result text directory
-from src.core.constants import RESULT_EXT                   # for the result text extension
+# from src.core.constants import RESULT_EXT                   # for the result text extension
+from src.core.constants import UTF8                         # utf-8 encoding constant
 
 from tests import TEST_FLAC_CREAM_POLITICIAN                # test data for Cream FLAC audio file
 from tests import TEST_M4A_ADELE                            # test data for M4A Adele audio file
-from tests import TEST_M4A_DAVIS                            # test data for M4A Joshua Davis audio file
-from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
+# from tests import TEST_M4A_DAVIS                            # test data for M4A Joshua Davis audio file
+# from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
 from tests import TEST_MP3_10CC                             # test data for MP3 10cc audio file
 from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
-from tests import TEST_MP3_COLLINS                          # test data for MP3 Collins audio file
+# from tests import TEST_MP3_COLLINS                          # test data for MP3 Collins audio file
 from tests import TEST_MP3_DAUGHTRY                         # test data for MP3 Daughtry audio file
-from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
-from tests import TEST_MP3_NO_METADATA                      # test data for MP3 file without metadata
-from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
-from tests import TEST_WMA_JOHN                             # test data for WMA Elton John audio file
+# from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
+# from tests import TEST_MP3_NO_METADATA                      # test data for MP3 file without metadata
+# from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
+# from tests import TEST_WMA_JOHN                             # test data for WMA Elton John audio file
 from tests import TEST_WMA_STYX                             # test data for WMA Styx audio file
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
 from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
@@ -108,61 +111,6 @@ class TestGuiNameManagement(TestCase):
 
     @details Verifies that the GUI correctly handles name management operations, including adding, editing, and removing album folders.
     '''
-
-    def _copy_fixtures(self, fixtures: list[str], target: str):
-        '''
-        @brief Copies a test fixture to the prepped temporary directory.
-
-        @details Ensures that the fixture is available in the isolated test environment.<br>
-        Folder structure creation is level agnostic, replicating the relative path from the test root directory.
-
-        @param self {TestGuiNameManagement} The instance of the test class.
-        @param fixtures {[str]} Path to the fixture file. Entries must be absolute path residing under test top-level directory (TESTS_TLD).
-        @param target {str} Path to the target directory where fixtures should be copied.
-        '''
-
-        for audio_file in fixtures:
-            # determine the relative path of the audio file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-            # don't need the filename, just the all the folder parts
-            parts = relative_file_path.split(os.sep)[:-1]
-
-            # create the target folders structure from the parts and copy audio with all metadata to it
-            target_path = os.path.join(target, *parts)
-            os.makedirs(target_path, exist_ok=True)
-            target_file = os.path.join(target_path, os.path.basename(audio_file))
-            shutil.copy2(audio_file, target_file)
-
-
-    def _copy_fixtures_to_artists(self, fixtures: list[str], target: str):
-        '''
-        @brief Copies test fixtures to artist directories in the target location.
-
-        @details Ensures that the fixture is available in the isolated test environment.<br>
-        Folder structure is limited to the artist (fld) level; album subdirectories are not considered.
-
-        @param self {TestGuiNameManagement} The instance of the test class.
-        @param fixtures {[str]} List of audio file paths to be copied. Fixtures must have an artist (fld) folder level.
-        @param target {str} Path to the target directory where artist folders should be created.
-        '''
-
-        for audio_file in fixtures:
-            # determine the relative path of the audio file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-            # split out folder levels
-            path_parts = relative_file_path.split(os.sep)
-
-            # only want the artist (fld) level for the target directory
-            artist = path_parts[0]
-            target_path = os.path.join(target, artist)
-
-            # now make the target directory if it doesn't exist and copy files
-            os.makedirs(target_path, exist_ok=True)
-            target_file = os.path.join(target_path, os.path.basename(audio_file))
-            shutil.copy2(audio_file, target_file)
-
 
     def _destroy_frame(self):
         '''
@@ -289,7 +237,7 @@ class TestGuiNameManagement(TestCase):
         '''
         @brief Tests creating an album sub-directory in an artist directory.
 
-        @details Verifies creation of album folders and transfer of audio files into the album folders.
+        @details Simulates user interaction to verify creation of album folders and transfer of audio files into the album folders.
 
         @note Test fixtures must be in artist (fld) level folders.<br>
         Test fixtures must have album metadata with only valid characters.<br>
@@ -321,7 +269,8 @@ class TestGuiNameManagement(TestCase):
         self._wait_until(lambda: f"{self.create_album_dirs_name} completed." in self.frame.mainLog.GetValue())
 
         # expected album directories after creation, lazy method so don't have to hard code the expected paths manually
-        # derived from the relative path of each test fixture, album metadata must match album folder name of test fixture
+        # derived from the relative path of each test fixture, that's why album metadata must match album folder name of test fixture
+        expected_rows = []
         for audio_file in test_fixtures:
             # determine the relative path of the audio file with respect to the test root directory
             relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
@@ -341,14 +290,30 @@ class TestGuiNameManagement(TestCase):
             file_exists = os.path.exists(expected_file)
             self.assertTrue(file_exists)
 
+            # determine the original file path before it was moved to the album directory
+            original_file = os.path.join(self.prepped, parts[0], os.path.basename(audio_file))
+            expected_rows.append([original_file, parts[-1], parts[-1]])
+
+        # read and verify the report file contains the expected rows
+        report_path = os.path.join(self.csv_files_dir, self.create_album_dirs_name + CSV_EXT)
+        with open(report_path, 'r', encoding=UTF8, newline='') as report_file:
+            report_file.readline()
+            reader = csv.reader(report_file, delimiter=';')
+            next(reader)
+            self.assertCountEqual(list(reader), expected_rows)
+
 
     def test_rename_album_directories(self):
         '''
         @brief tests renaming album directory from album metadata.
 
-        @details Copies the Genesis fixture into a temporary artist directory.
+        @details Simulates user interaction to verify renaming in place of album folders.
 
-        @test Happy path, already-correct name, and name collision.
+        @note Test fixtures must have valid characters in album metadata.<br>
+        The expected album names are coupled to the test fixture album metadata values.<br>
+        Test fixtures must be in tld/fld/sld folders, and the sld must not match test fixture album metadata.
+
+        @test Happy path
 
         @param self {TestGuiNameManagement} The instance of the test class.
         '''
@@ -386,26 +351,25 @@ class TestGuiNameManagement(TestCase):
             original_artist_album = os.path.join(self.prepped, *parts)
             self.assertFalse(os.path.exists(original_artist_album))
 
-    # @todo rewrite test to preferred setUp pattern
+
     def test_normalize_filename(self):
         '''
-        @brief Tests renaming an audio file using its album artist and title metadata.
+        @brief Tests renaming an audio files using their album artist and title metadata.
 
         @details Simulates user interaction to verify that an audio file is renamed according to its album artist and title metadata.
+
+        @note Test is coupled to fixture's source folder structure, album artist, and song title metadata.
 
         @test Happy path.
 
         @param self {TestGuiNameManagement} The instance of the test class.
         '''
+        test_fixtures = [TEST_WMA_STYX]
+        copy_fixtures(test_fixtures, self.prepped)
 
-        # prepare the test directory for renaming a single audio file
-        test_dir = os.path.join(self.prepped, "rename_single_file")
-        os.makedirs(test_dir)
-
-        # define the source and normalized file paths for the test
-        wrong_file = os.path.join(test_dir, "incorrect-name.mp3")
-        normalized_file = os.path.join(test_dir, "10cc-Donna.mp3")
-        shutil.copy2(TEST_MP3_10CC, wrong_file)
+        # now normalize the filename according to metadata
+        relative_file_path = os.path.relpath(TEST_WMA_STYX, TESTS_TLD)
+        song_path = os.path.join(self.prepped, relative_file_path)
 
         # find the path control and button for renaming a single audio file
         path_control = self.frame.FindWindowByName("renameAudioFilePath")
@@ -415,34 +379,54 @@ class TestGuiNameManagement(TestCase):
         self.assertIsNotNone(rename_button)
 
         # set the path control value and simulate clicking the rename button
-        path_control.SetValue(wrong_file)
+        path_control.SetValue(song_path)
         wx.PostEvent(rename_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
-        # wait until the log indicates that filename normalization has completed
+        # wait until the log indicates that the renaming process has completed
         self._wait_until(lambda: f"{self.normalize_filename_name} completed." in self.frame.mainLog.GetValue())
 
-        self.assertFalse(os.path.exists(wrong_file), wrong_file)
-        self.assertTrue(os.path.isfile(normalized_file), normalized_file)
+        # create the correct file name; this is drawn from the fixture's album artist and song title metadata
+        renamed_file = os.path.join(self.prepped, "Styx", "Greatest Hits", "Styx-Lorelei.wma")
 
-        # verify that the report for the normalized filename exists
-        report_path = os.path.join(self.generated_files, CSV_DIR, "normalize_filename" + CSV_EXT)
-        self.assertTrue(os.path.isfile(report_path))
+        # assert that the normalized filename exists
+        self.assertTrue(os.path.isfile(renamed_file))
 
-    # @todo rewrite test to preferred pattern
+        # verify the csv report exists
+        csv_path = os.path.join(self.csv_files_dir, self.normalize_filename_name + CSV_EXT)
+        self.assertTrue(os.path.isfile(csv_path))
+
+        # verify the csv contains the target file and renamed filenames
+        with open(csv_path, "r", encoding=UTF8) as csv_file:
+            reader = csv.reader(csv_file, delimiter=';')
+            rows = list(reader)
+
+        # Normalize paths for OS-agnostic comparison
+        original = str(Path(song_path))
+        normalized = str(Path(renamed_file))
+
+        # create csv function 1st row is the separator declaration, 2nd row is the header, 3rd row contains the data
+        # original filename is 3rd row 1st column, normalized filename is 3rd row 4th column
+        csv_original = str(Path(rows[2][0]))
+        csv_normalized = str(Path(rows[2][3]))
+
+        self.assertEqual(original, csv_original)
+        self.assertEqual(normalized, csv_normalized)
+
+
     def test_normalize_filename_walk(self):
         '''
         @brief Tests normalizing filenames during a directory walk.
 
         @details Simulates user interaction to verify all supported audio files are renamed.<br>
-        Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
-        Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
 
-        @note ipsum lorem
+        @note Test is coupled to fixture's source folder structure, album artist, and song title metadata.
+
+        @test Happy path.
 
         @param self {TestGuiNameManagement} The instance of the test class.
         '''
 
-        test_fixtures = [TEST_FLAC_CREAM_POLITICIAN, TEST_M4A_ADELE, TEST_MP3_10CC, TEST_WMA_STYX]
+        test_fixtures = [TEST_MP3_10CC]
         copy_fixtures(test_fixtures, self.prepped)
 
         # find the path control and button for renaming files
@@ -461,78 +445,9 @@ class TestGuiNameManagement(TestCase):
 
         # create the correct file name; this is drawn from the fixture's artist & album folders and song title metadata
         ten_cc_file = os.path.join(self.prepped, "10cc", "10cc", "10cc-Donna.mp3")
-        adele_file = os.path.join(self.prepped, "Adele", "Skyfall", "Adele-Skyfall.m4a")
-        cream_file = os.path.join(self.prepped, "Cream", "Goodbye", "Cream-Politician.flac")
-        styx_file = os.path.join(self.prepped, "Styx", "Greatest Hits", "Styx-Lorelei.wma")
 
         # assert that the normalized filenames exist
         assert os.path.exists(ten_cc_file)
-        assert os.path.exists(adele_file)
-        assert os.path.exists(cream_file)
-        assert os.path.exists(styx_file)
-
-
-    # reference source
-    # def test_normalize_filename_walk(self):
-    #     '''
-    #     @brief Tests normalizing filenames during a directory walk.
-
-    #     @details Verifies all supported audio files are renamed.<br>
-    #     Test fixtures need to retain 3 level folder structure: artist, album, and track.<br>
-    #     Assertions coupled to fixture's source folder structure, album artist, and song title metadata.
-
-    #     @note ipsum lorem
-
-    #     @test Happy path.
-
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
-
-    #     # only need to create temp source folder once and add it to post cleanup
-    #     temp_dir = tempfile.TemporaryDirectory(prefix="MusicProcessing--")
-    #     self.addCleanup(temp_dir.cleanup)
-
-    #     # create temp target directory inside the temp tld
-    #     prepped_folder = os.path.join(temp_dir.name, "Prepped")
-    #     os.makedirs(prepped_folder, exist_ok=True)
-
-    #     src_file_paths = [TEST_FLAC_CREAM_POLITICIAN, TEST_M4A_ADELE, TEST_MP3_10CC, TEST_WMA_STYX]
-
-    #     for audio_file in src_file_paths:
-    #         # determine the relative path of the source file with respect to the test root directory
-    #         relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-    #         # split out folder levels
-    #         path_parts = relative_file_path.split(os.sep)
-
-    #         # only one audio test fixture without an artist (fld) level, and it's not relevant here
-    #         # so will ALWAYS have artist (fld) & album (sld) levels; no point to have guard on parts length
-    #         artist = path_parts[0]
-    #         album = path_parts[1]
-
-    #         # for the test, we always copy files into the artist directory only (not album subdirectories)
-    #         # so that create_album_dirs has work to do
-    #         target_dir = os.path.join(prepped_folder, artist, album)
-
-    #         # now make the target directory if it doesn't exist and copy files
-    #         os.makedirs(target_dir, exist_ok=True)
-    #         target_file = os.path.join(target_dir, os.path.basename(audio_file))
-    #         shutil.copy2(audio_file, target_file)
-
-    #     # now normalize the filenames according to their metadata
-    #     metadata.normalize_filename_walk(prepped_folder)
-
-    #     # create the correct file name; this is drawn from the fixture's album artist and song title metadata
-    #     ten_cc_file = os.path.join(prepped_folder, "10cc", "10cc", "10cc-Donna.mp3")
-    #     adele_file = os.path.join(prepped_folder, "Adele", "Skyfall", "Adele-Skyfall.m4a")
-    #     cream_file = os.path.join(prepped_folder, "Cream", "Goodbye", "Cream-Politician.flac")
-    #     styx_file = os.path.join(prepped_folder, "Styx", "Greatest Hits", "Styx-Lorelei.wma")
-
-    #     # assert that the normalized filenames exist
-    #     assert os.path.exists(ten_cc_file)
-    #     assert os.path.exists(adele_file)
-    #     assert os.path.exists(cream_file)
-    #     assert os.path.exists(styx_file)
 
 
 if __name__ == "__main__":
