@@ -19,6 +19,13 @@ PROJECT WIDE:
       ii) removes generated_files mocking requirement from model & gui tests
   TODO
 
+  2) look at if can populate all empty __init__.py to export classes
+    a) makes import statements shorter
+    b) but can't introduce circular references
+    c) src\controllers\__init__.py, src\gui\__init__.py
+  TODO
+TODO
+
 ------------------------------------------------------------------------------------------------------------------------------------------------------
 
 DOXYGEN:

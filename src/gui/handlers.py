@@ -24,17 +24,12 @@ from src.controllers.validation import validate_dir         # for checking direc
 from src.controllers.validation import validate_file        # for checking file paths
 
 # Local Module Classes
-from src.models.audio_info.audio_art import AudioArt        # audio art handling class
-# audio metadata handling class
-from src.models.audio_info.audio_metadata import AudioMetadata
-# audio playlist handling class
-from src.models.audio_info.audio_playlist import AudioPlaylist
-# audio utilities handling class
-from src.models.audio_info.audio_utilities import AudioUtilities
-# normalization handling class
-from src.models.audio_normalize.audio_normalization import AudioNormalization
-# directory processing class
-from src.models.dir_processing.directory_processing import DirectoryProcessing
+from src.models.audio_info import AudioArt                  # audio art handling class
+from src.models.audio_info import AudioMetadata             # audio metadata handling class
+from src.models.audio_info import AudioPlaylist             # audio playlist handling class
+from src.models.audio_info import AudioUtilities            # audio utilities handling class
+from src.models.audio_normalize import AudioNormalization   # normalization handling class
+from src.models.dir_processing import DirectoryProcessing   # directory processing class
 
 if TYPE_CHECKING:
     from wx_app import MainFrame
@@ -669,7 +664,7 @@ class EventHandlers:
                 return
 
             # get the optional target path from the GUI and validate it if provided
-            dest = self.mainFrame.updatePlaylistDestPath.GetValue().strip()
+            dest = self.mainFrame.updatePlaylistFileDestPath.GetValue().strip()
 
             # not a valid directory, return early
             if dest and not self._validate_dir(dest):
@@ -733,7 +728,7 @@ class EventHandlers:
 
         try:
             # get the top-level directory and validate it before removing albums
-            tld = self.mainFrame.removeAlbumsWalkTld.GetValue().strip()
+            tld = self.mainFrame.removeAlbumsPath.GetValue().strip()
 
             # not a valid directory, return early
             if not self._validate_dir(tld):
@@ -792,11 +787,11 @@ class EventHandlers:
                 return
 
             # get the file type pattern selection from the GUI
-            selection = self.mainFrame.convertAudioChoice.GetSelection()
+            selection = self.mainFrame.mediaInfoChoice.GetSelection()
             if selection == 0:
                 pattern = None
             else:
-                pattern = self.mainFrame.convertAudioChoice.GetString(selection)
+                pattern = self.mainFrame.mediaInfoChoice.GetString(selection)
 
             self.mainFrame.taskRunner.run_task(self.metadata.get_media_info_walk, tld, pattern)
 
@@ -804,7 +799,7 @@ class EventHandlers:
             wx.MessageBox(f"An error occurred: {e_error}", "Error", wx.ICON_ERROR)
 
 
-    def on_get_media_tags_walk(self, event):
+    def on_get_tags_walk(self, event):
         '''
         @brief Handle the event for retrieving media tags from a directory walk.
 
@@ -827,16 +822,13 @@ class EventHandlers:
                 return
 
             # get the file type pattern selection from the GUI
-            selection = self.mainFrame.mediaTagChoice.GetSelection()
+            selection = self.mainFrame.mediaTagsChoice.GetSelection()
             if selection == 0:
                 pattern = None
             else:
-                pattern = self.mainFrame.mediaTagChoice.GetString(selection)
+                pattern = self.mainFrame.mediaTagsChoice.GetString(selection)
 
-            # ffprobe flag set to false pending implementation of removal from get_tags_walk function
-            ffprobe = False
-
-            self.mainFrame.taskRunner.run_task(self.metadata.get_tags_walk, tld, pattern, ffprobe)
+            self.mainFrame.taskRunner.run_task(self.metadata.get_tags_walk, tld, pattern)
 
         except Exception as e_error:
             wx.MessageBox(f"An error occurred: {e_error}", "Error", wx.ICON_ERROR)

@@ -19,7 +19,6 @@ import shutil                                               # for high-level fil
 import tempfile                                             # for creating temporary directories
 import time                                                 # for time-related functions
 import unittest                                             # for direct test-suite execution
-# from pathlib import Path                                    # for test-fixture path manipulation
 from unittest import TestCase                               # for creating test cases
 from unittest.mock import patch                             # for patched subprocess calls
 
@@ -33,7 +32,6 @@ from tests.support import get_wx_app                        # for shared wx appl
 # Local Module Constants
 from src.core.constants import MUSIC_TLD                    # for the default music target location
 from src.core.constants import RESULT_DIR                   # for result text directory
-# from src.core.constants import RESULT_EXT                   # for result text extension
 
 from tests import TEST_MP3_ABBA                             # for dynamic normalization tests
 from tests import TEST_MP3_CRUSH                            # for linear normalization tests
@@ -43,17 +41,12 @@ from tests import TESTS_TLD                                 # for audio utility 
 # Local Module Classes
 from src.gui.wx_app import MainFrame                        # for the main GUI frame class
 
-from src.models.audio_info.audio_art import AudioArt        # for audio-art operations
-# for handling audio metadata
-from src.models.audio_info.audio_metadata import AudioMetadata
-# for handling audio playlists
-from src.models.audio_info.audio_playlist import AudioPlaylist
-# for audio utility functions
-from src.models.audio_info.audio_utilities import AudioUtilities
-# for audio normalization
-from src.models.audio_normalize.audio_normalization import AudioNormalization
-# for directory processing
-from src.models.dir_processing.directory_processing import DirectoryProcessing
+from src.models.audio_info import AudioArt                  # for handling audio artwork
+from src.models.audio_info import AudioMetadata             # for handling audio metadata
+from src.models.audio_info import AudioPlaylist             # for handling audio playlists
+from src.models.audio_info import AudioUtilities            # for audio utility functions
+from src.models.audio_normalize import AudioNormalization   # for audio normalization
+from src.models.dir_processing import DirectoryProcessing   # for directory processing
 
 ## @var art
 # @brief AudioArt instance under test.
@@ -90,7 +83,9 @@ class TestGuiAudioLeveling(TestCase):
     '''
     @brief Tests the GUI audio-leveling controls.
 
-    @details Verifies that leveling controls respond to user interactions.
+    @details Verifies the GUI correctly handles audio leveling operations.<br>
+    Consequently, suite only needs minimal test cases & fixtures to verify GUI behavior.<br>
+    The audio leveling model testing is handled in the corresponding cli and model helper tests.
     '''
 
     def _destroy_frame(self):

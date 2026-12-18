@@ -19,7 +19,6 @@ import shutil                                               # for high-level fil
 import tempfile                                             # for creating temporary directories
 import time                                                 # for time-related functions
 import unittest                                             # for direct test-suite execution
-# from pathlib import Path                                    # for test-fixture path manipulation
 from unittest import TestCase                               # for creating test cases
 from unittest.mock import patch                             # for patched subprocess calls
 
@@ -36,25 +35,17 @@ from src.core.constants import RESULT_DIR                   # for result text di
 from src.core.constants import RESULT_EXT                   # for result text extension
 
 from tests import TEST_MP3_DIAMOND_RIO                      # for no-headroom clip-check input
-from tests import TEST_MP3_LENNOX                           # for at-target-peak clip-check input
-from tests import TEST_MP3_10CC                             # for EBU dynamic leveling test input
-from tests import TEST_MP3_SHORE                            # for RMS leveling test input
 from tests import TESTS_TLD                                 # for audio utility fixture paths
 
 # Local Module Classes
 from src.gui.wx_app import MainFrame                        # for the main GUI frame class
 
-from src.models.audio_info.audio_art import AudioArt        # for audio-art operations
-# for handling audio metadata
-from src.models.audio_info.audio_metadata import AudioMetadata
-# for handling audio playlists
-from src.models.audio_info.audio_playlist import AudioPlaylist
-# for audio utility functions
-from src.models.audio_info.audio_utilities import AudioUtilities
-# for audio normalization
-from src.models.audio_normalize.audio_normalization import AudioNormalization
-# for directory processing
-from src.models.dir_processing.directory_processing import DirectoryProcessing
+from src.models.audio_info import AudioArt                  # for handling audio artwork
+from src.models.audio_info import AudioMetadata             # for handling audio metadata
+from src.models.audio_info import AudioPlaylist             # for handling audio playlists
+from src.models.audio_info import AudioUtilities            # for audio utility functions
+from src.models.audio_normalize import AudioNormalization   # for audio normalization
+from src.models.dir_processing import DirectoryProcessing   # for directory processing
 
 ## @var art
 # @brief AudioArt instance under test.
@@ -91,7 +82,9 @@ class TestGuiClipCheck(TestCase):
     '''
     @brief Tests the GUI clip-check controls.
 
-    @details Verifies that clip-check controls respond to user interactions.
+    @details Verifies that clip-check controls respond to user interactions.<br>
+    Consequently, suite only needs minimal test cases & fixtures to verify GUI behavior.<br>
+    The clip-check model testing is handled in the corresponding cli and model helper tests.
     '''
 
     def _destroy_frame(self):
@@ -115,7 +108,7 @@ class TestGuiClipCheck(TestCase):
         @details Continuously checks the provided predicate function until it returns True or the timeout is reached.<br>
         Yields to the GUI event loop to keep the interface responsive.
 
-        @param self {TestGuiAudioLeveling} Test instance invoking the wait.
+        @param self {TestGuiClipCheck} Test instance invoking the wait.
         @param predicate {Callable} Function that returns a boolean indicating if the condition is met.
         @param timeout {int} Maximum time to wait in seconds (default is 10).
         '''
@@ -135,11 +128,11 @@ class TestGuiClipCheck(TestCase):
     @classmethod
     def setUpClass(cls):
         '''
-        @brief Initializes data for for the GUI audio leveling tests.
+        @brief Initializes data for for the GUI clip-check tests.
 
         @details Initializes the wx.App instance and sets up the list of source file paths to be used in the test suite.
 
-        @param cls {TestGuiAudioLeveling} Test class receiving shared fixtures.
+        @param cls {TestGuiClipCheck} Test class receiving shared fixtures.
         '''
 
         # reuse the wx.App instance for the GUI tests, else could get a segmentation fault due to multiple wx.App instances
@@ -160,7 +153,7 @@ class TestGuiClipCheck(TestCase):
 
         @details Specific test case setup, initialization, yielding to the GUI event loop, and cleanup of GUI components for each test method.
 
-        @param self {TestGuiAudioLeveling} Test instance receiving the setup environment.
+        @param self {TestGuiClipCheck} Test instance receiving the setup environment.
         '''
 
         # create source folder for converted files and ensure cleanup after the test cases

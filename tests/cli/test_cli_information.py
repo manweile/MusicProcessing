@@ -27,7 +27,6 @@ from tests.support import copy_fixtures                     # for copying test f
 from tests.support import get_method_names                  # for direct test-suite construction
 
 # Local Module Constants
-from src.core.constants import CSV_DIR                      # for the CSV directory path
 from src.core.constants import M3U_EXT                      # for the M3U playlist file extension
 from src.core.constants import MP3_EXT                      # for the generic file extension
 from src.core.constants import MUSIC_TLD                    # top level directory for music files
@@ -100,14 +99,6 @@ class TestCliInformation(TestCase):
         os.makedirs(self.generated_files, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
 
-        # create default output music location where converted audio will be stored
-        self.music = os.path.join(self.generated_files, MUSIC_TLD)
-        os.makedirs(self.music, exist_ok=True)
-
-        # create default output CSV location where CSV reports will be stored
-        self.csv_files_dir = os.path.join(self.generated_files, CSV_DIR)
-        os.makedirs(self.csv_files_dir, exist_ok=True)
-
         # create default output result location where reports will be stored
         self.result_files_dir = os.path.join(self.generated_files, RESULT_DIR)
         os.makedirs(self.result_files_dir, exist_ok=True)
@@ -131,7 +122,8 @@ class TestCliInformation(TestCase):
         @details The function should correctly retrieve media information for all audio files in specified path.
 
         @note Ffmpeg version may affect the number of keys returned by ffprobe, so minimum key counts are used for validation.<br>
-        Test is coupled to expected manual ffprobe key counts for test fixtures.
+        Test is coupled to expected manual ffprobe key counts for test fixtures.<br>
+        Test is couple to isolated test fixture paths.
 
         @test Happy path.
 
@@ -143,11 +135,13 @@ class TestCliInformation(TestCase):
 
         metadata.get_media_info_walk(self.converted, None)
 
+        # set expected file paths for comparison in the output text file
         mp3_line = os.path.join(self.converted, os.path.relpath(TEST_MP3_ABBA, TESTS_TLD))
         wma_line = os.path.join(self.converted, os.path.relpath(TEST_WMA_CCR, TESTS_TLD))
         m4a_line = os.path.join(self.converted, os.path.relpath(TEST_M4A_EAGLES, TESTS_TLD))
         flac_line = os.path.join(self.converted, os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD))
 
+        # verify report file exists
         txt_filename = self.get_media_info_walk_name + RESULT_EXT
         txt_path = os.path.join(self.result_files_dir, txt_filename)
         output_exists = os.path.exists(txt_path)
@@ -158,10 +152,10 @@ class TestCliInformation(TestCase):
             lines = f.readlines()
 
         # Check that files are processed (file paths appear in output)
-        self.assertTrue(any(mp3_line in line for line in lines), f"File not found in output: {mp3_line}")
-        self.assertTrue(any(wma_line in line for line in lines), f"File not found in output: {wma_line}")
-        self.assertTrue(any(m4a_line in line for line in lines), f"File not found in output: {m4a_line}")
-        self.assertTrue(any(flac_line in line for line in lines), f"File not found in output: {flac_line}")
+        self.assertTrue(any(mp3_line in line for line in lines))
+        self.assertTrue(any(wma_line in line for line in lines))
+        self.assertTrue(any(m4a_line in line for line in lines))
+        self.assertTrue(any(flac_line in line for line in lines))
 
         # Check for minimum acceptable key counts (allowing for ffprobe version differences)
         # Older ffprobe versions output fewer fields so we check for minimum rather than exact counts
@@ -182,15 +176,14 @@ class TestCliInformation(TestCase):
                     matching_output_line = output_line
                     break
 
-            self.assertIsNotNone(matching_output_line, f"File not found in output: {expected_file_path}")
+            self.assertIsNotNone(matching_output_line)
 
             # Extract key count from line like "path/to/file.ext has 37 keys"
             key_count_match = re.search(r'has (\d+) keys', matching_output_line)
-            self.assertIsNotNone(key_count_match, f"Could not parse key count from: {matching_output_line}")
+            self.assertIsNotNone(key_count_match)
 
             key_count = int(key_count_match.group(1))
-            result_text = f"File has {key_count} keys, expected at least {minimum_key_count}: {expected_file_path}"
-            self.assertGreaterEqual(key_count, minimum_key_count, result_text)
+            self.assertGreaterEqual(key_count, minimum_key_count)
 
 
     def test_get_media_info_walk_pattern(self):
@@ -210,15 +203,17 @@ class TestCliInformation(TestCase):
         test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
         copy_fixtures(test_fixtures, self.converted)
 
-        metadata.get_media_info_walk(self.converted, None)
-
-        mp3_line = os.path.join(self.converted, os.path.relpath(TEST_MP3_ABBA, TESTS_TLD))
-
         metadata.get_media_info_walk(self.converted, MP3_EXT)
 
+        # set expected file paths for comparison in the output text file
+        mp3_line = os.path.join(self.converted, os.path.relpath(TEST_MP3_ABBA, TESTS_TLD))
+        wma_line = os.path.join(self.converted, os.path.relpath(TEST_WMA_CCR, TESTS_TLD))
+        m4a_line = os.path.join(self.converted, os.path.relpath(TEST_M4A_EAGLES, TESTS_TLD))
+        flac_line = os.path.join(self.converted, os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD))
+
+        # verify report file exists
         txt_filename = self.get_media_info_walk_name + RESULT_EXT
         txt_path = os.path.join(self.result_files_dir, txt_filename)
-
         output_exists = os.path.exists(txt_path)
         self.assertTrue(output_exists)
 
@@ -227,7 +222,12 @@ class TestCliInformation(TestCase):
             lines = f.readlines()
 
         # Check that files are processed (file paths appear in output)
-        self.assertTrue(any(mp3_line in line for line in lines), f"File not found in output: {mp3_line}")
+        self.assertTrue(any(mp3_line in line for line in lines))
+
+        # check that non-pattern files are not included in the report
+        self.assertFalse(any(flac_line in line for line in lines))
+        self.assertFalse(any(m4a_line in line for line in lines))
+        self.assertFalse(any(wma_line in line for line in lines))
 
         # Check for minimum acceptable key counts (allowing for ffprobe version differences)
         # Older ffprobe versions output fewer fields so we check for minimum rather than exact counts
@@ -243,15 +243,14 @@ class TestCliInformation(TestCase):
                     matching_output_line = output_line
                     break
 
-            self.assertIsNotNone(matching_output_line, f"File not found in output: {expected_file_path}")
+            self.assertIsNotNone(matching_output_line)
 
             # Extract key count from line like "path/to/file.ext has 37 keys"
             key_count_match = re.search(r'has (\d+) keys', matching_output_line)
-            self.assertIsNotNone(key_count_match, f"Could not parse key count from: {matching_output_line}")
+            self.assertIsNotNone(key_count_match)
 
             key_count = int(key_count_match.group(1))
-            result_text = f"File has {key_count} keys, expected at least {minimum_key_count}: {expected_file_path}"
-            self.assertGreaterEqual(key_count, minimum_key_count, result_text)
+            self.assertGreaterEqual(key_count, minimum_key_count)
 
 
     def test_get_media_info_walk_invalid_pattern(self):

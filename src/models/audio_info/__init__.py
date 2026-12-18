@@ -15,12 +15,9 @@
 
 # Local Module Classes
 from src.models.audio_info.audio_art import AudioArt               # exposes audio artwork operations
-# exposes audio metadata operations
-from src.models.audio_info.audio_metadata import AudioMetadata
-# exposes audio playlist operations
-from src.models.audio_info.audio_playlist import AudioPlaylist
-# exposes audio utility operations
-from src.models.audio_info.audio_utilities import AudioUtilities
+from src.models.audio_info.audio_metadata import AudioMetadata     # exposes audio metadata operations
+from src.models.audio_info.audio_playlist import AudioPlaylist     # exposes audio playlist operations
+from src.models.audio_info.audio_utilities import AudioUtilities   # exposes audio utility operations
 
 ## @var __all__
 # @brief Exposes class for importing by other modules.

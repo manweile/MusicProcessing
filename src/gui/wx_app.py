@@ -9,7 +9,6 @@
 # Standard Modules
 import logging                                              # for logging
 import os                                                   # for operating system interfaces
-import shutil                                               # for high-level file operations
 from datetime import datetime                               # for handling date and time
 
 # Third Party Modules
@@ -24,8 +23,6 @@ from src.core.constants import AUDIO_EXTS                   # for audio file ext
 from src.core.constants import AUDIO_WILDCARD               # for audio file wildcard string
 from src.core.constants import MP3_EXT                      # file extension for MP3 files
 from src.core.constants import LEVEL_TYPES                  # Supported loudness level types
-from src.core.constants import MUSIC_TLD                    # top level directory for music files
-from src.core.constants import PLAYLIST_EXTS                # supported playlist file extensions
 from src.core.constants import PLAYLIST_WILDCARD            # playlist file wildcard pattern
 from src.core.constants import RESULT_DIR                   # directory for storing test results
 from src.core.constants import RESULT_EXT                   # file extension for result files
@@ -40,12 +37,12 @@ bootstrap_logging()
 # Local Module Classes
 from src.controllers.task_runner import TaskRunner          # noqa: E402, for running tasks outside the GUI thread
 from src.gui.handlers import EventHandlers                  # noqa: E402, event handlers for the GUI
-from src.models.audio_info.audio_art import AudioArt        # noqa: E402, for GUI audio-art operations
-from src.models.audio_info.audio_metadata import AudioMetadata  # noqa: E402, for GUI audio-metadata operations
-from src.models.audio_info.audio_playlist import AudioPlaylist  # noqa: E402, for GUI playlist operations
-from src.models.audio_info.audio_utilities import AudioUtilities  # noqa: E402, for GUI audio utility operations
-from src.models.audio_normalize.audio_normalization import AudioNormalization  # noqa: E402, for GUI normalization
-from src.models.dir_processing.directory_processing import DirectoryProcessing  # noqa: E402, for GUI directory operations
+from src.models.audio_info import AudioArt                  # noqa: E402, for GUI audio-art operations
+from src.models.audio_info import AudioMetadata             # noqa: E402, for GUI audio-metadata operations
+from src.models.audio_info import AudioPlaylist             # noqa: E402, for GUI playlist operations
+from src.models.audio_info import AudioUtilities            # noqa: E402, for GUI audio utility operations
+from src.models.audio_normalize import AudioNormalization   # noqa: E402, for GUI normalization
+from src.models.dir_processing import DirectoryProcessing   # noqa: E402, for GUI directory operations
 
 ## @var logger
 # @brief Logger instance for the module.
@@ -249,7 +246,7 @@ class MainFrame(wx.Frame):
     # controls for directory metadata inspection
     mediaTagsPath: wx.TextCtrl                              # Text control input for audio tag walk path
     mediaTagsSource: wx.Button                              # Button control for browsing audio tag walk path
-    mediaTagChoice: wx.Choice                               # Choice control for selecting audio file extension to use in audio tag walk
+    mediaTagsChoice: wx.Choice                              # Choice control for selecting audio file extension to use in audio tag walk
     mediaTagsDir: wx.Button                                 # Button control for directory audio tag
 
 
@@ -1519,7 +1516,7 @@ class MainFrame(wx.Frame):
         self.updatePlaylistFileDestPath, self.updatePlaylistFileTarget = self._make_target_controls(
             filePanel, "updatePlaylistFileDestPath", "updatePlaylistFileTarget")
         self.updatePlaylistFileTarget.Bind(
-            wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_file(evt, self.updatePlaylistFileDestPath)
+            wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_dir(evt, self.updatePlaylistFileDestPath)
         )
 
         # create the update playlist fille button
@@ -1683,13 +1680,13 @@ class MainFrame(wx.Frame):
 
         # file type drop list for bulk tag information
         file_types = ["Any file type"] + AUDIO_EXTS
-        self.mediaTagChoice = wx.Choice(bulkPanel, choices=file_types, name="mediaTagChoice")
-        self.mediaTagChoice.SetSelection(0)
-        self.mediaTagChoice.SetToolTip("Select audio file type or 'Any file type' to process all supported audio files")
+        self.mediaTagsChoice = wx.Choice(bulkPanel, choices=file_types, name="mediaTagsChoice")
+        self.mediaTagsChoice.SetSelection(0)
+        self.mediaTagsChoice.SetToolTip("Select audio file type or 'Any file type' to process all supported audio files")
 
         # create the get media tags button
         self.mediaTagsDir = wx.Button(bulkPanel, label="Get Media Tags", name="mediaTagsDir")
-        self.mediaTagsDir.Bind(wx.EVT_BUTTON, self.eventHandlers.on_get_media_tags_walk)
+        self.mediaTagsDir.Bind(wx.EVT_BUTTON, self.eventHandlers.on_get_tags_walk)
 
         # add info text controls to the grid layout
         bulkGrid.Add(briefDesc, pos=(0, 0), span=(1, 3), flag=wx.EXPAND)
@@ -1702,7 +1699,7 @@ class MainFrame(wx.Frame):
 
         # order the file type pattern controls in the bulk directory tag information subpanel grid
         bulkGrid.Add(fileTypeLabel, pos=(3, 0), flag=wx.ALIGN_CENTER_VERTICAL)
-        bulkGrid.Add(self.mediaTagChoice, pos=(3, 1), span=(1, 2), flag=wx.EXPAND)
+        bulkGrid.Add(self.mediaTagsChoice, pos=(3, 1), span=(1, 2), flag=wx.EXPAND)
         bulkGrid.Add(self.mediaTagsDir, pos=(3, 3))
 
         # make the second column growable to allow the controls to expand properly

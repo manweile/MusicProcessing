@@ -26,6 +26,7 @@ from unittest.mock import patch                             # for mocking object
 import wx                                                   # for wxPython GUI components
 
 # Local Module Methods
+from tests.support import copy_fixtures                     # for copying test fixtures to temporary directories
 from tests.support import get_method_names                  # for direct test-suite construction
 from tests.support import get_wx_app                        # for shared wx application instance
 
@@ -48,16 +49,12 @@ from src.core.constants import CSV_EXT                      # for the CSV file e
 from src.gui.wx_app import MainFrame                        # for the main GUI frame class
 
 from src.models.audio_info.audio_art import AudioArt        # for handling audio artwork
-# for handling audio metadata
-from src.models.audio_info.audio_metadata import AudioMetadata
-# for handling audio playlists
-from src.models.audio_info.audio_playlist import AudioPlaylist
-# for audio utility functions
-from src.models.audio_info.audio_utilities import AudioUtilities
-# for audio normalization
-from src.models.audio_normalize.audio_normalization import AudioNormalization
-# for directory processing
-from src.models.dir_processing.directory_processing import DirectoryProcessing
+from src.models.audio_info import AudioArt                  # for handling audio artwork
+from src.models.audio_info import AudioMetadata             # for handling audio metadata
+from src.models.audio_info import AudioPlaylist             # for handling audio playlists
+from src.models.audio_info import AudioUtilities            # for audio utility functions
+from src.models.audio_normalize import AudioNormalization   # for audio normalization
+from src.models.dir_processing import DirectoryProcessing   # for directory processing
 
 ## @var art
 # @brief AudioArt instance under test.
@@ -94,7 +91,9 @@ class TestGuiRemovalProcessing(TestCase):
     ''''
     @brief Tests for the GUI removal processing functionality.
 
-    @details Verifies that the GUI correctly handles removal processing operations.
+    @details Verifies that the GUI correctly handles removal processing operations.<br>
+    Consequently, suite only needs minimal test cases & fixtures to verify GUI behavior.<br>
+    The removal processing model testing is handled in the corresponding cli and model helper tests.
     '''
 
     def _destroy_frame(self):
@@ -183,7 +182,25 @@ class TestGuiRemovalProcessing(TestCase):
         self.addCleanup(self._destroy_frame)
 
 
-    # @todo add test case here
+    def test_remove_empty_albums_uses_selected_directory(self):
+        '''
+        @brief Tests the remove empty albums action.
+
+        @details Verifies the selected directory is passed to the removal task.
+
+        @test Happy path.
+
+        @param self {TestGuiRemovalProcessing} Test instance.
+        '''
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            self.frame.removeAlbumsPath.SetValue(temp_dir)
+            with patch.object(self.frame.taskRunner, "run_task") as run_task, patch("src.gui.handlers.wx.MessageBox") as message_box:
+                event = wx.CommandEvent(wx.EVT_BUTTON.typeId, self.frame.removeAlbumsDir.GetId())
+                self.frame.removeAlbumsDir.GetEventHandler().ProcessEvent(event)
+
+            message_box.assert_not_called()
+            run_task.assert_called_once_with(self.frame.eventHandlers.directory.remove_empty_albums, temp_dir)
 
 
 if __name__ == "__main__":

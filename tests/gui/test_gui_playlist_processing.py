@@ -26,6 +26,7 @@ from unittest.mock import patch                             # for mocking object
 import wx                                                   # for wxPython GUI components
 
 # Local Module Methods
+from tests.support import copy_fixtures                     # for copying test fixtures to temporary directories
 from tests.support import get_method_names                  # for direct test-suite construction
 from tests.support import get_wx_app                        # for shared wx application instance
 
@@ -47,17 +48,12 @@ from src.core.constants import CSV_EXT                      # for the CSV file e
 # Local Module Classes
 from src.gui.wx_app import MainFrame                        # for the main GUI frame class
 
-from src.models.audio_info.audio_art import AudioArt        # for handling audio artwork
-# for handling audio metadata
-from src.models.audio_info.audio_metadata import AudioMetadata
-# for handling audio playlists
-from src.models.audio_info.audio_playlist import AudioPlaylist
-# for audio utility functions
-from src.models.audio_info.audio_utilities import AudioUtilities
-# for audio normalization
-from src.models.audio_normalize.audio_normalization import AudioNormalization
-# for directory processing
-from src.models.dir_processing.directory_processing import DirectoryProcessing
+from src.models.audio_info import AudioArt                  # for handling audio artwork
+from src.models.audio_info import AudioMetadata             # for handling audio metadata
+from src.models.audio_info import AudioPlaylist             # for handling audio playlists
+from src.models.audio_info import AudioUtilities            # for audio utility functions
+from src.models.audio_normalize import AudioNormalization   # for audio normalization
+from src.models.dir_processing import DirectoryProcessing   # for directory processing
 
 ## @var art
 # @brief AudioArt instance under test.
@@ -94,7 +90,9 @@ class TestGuiPlaylistProcessing(TestCase):
     ''''
     @brief Tests for the GUI playlist processing functionality.
 
-    @details Verifies that the GUI correctly handles playlist processing operations, including parsing and updating playlist paths.
+    @details Verifies that the GUI correctly handles playlist processing operations.<br>
+    Consequently, suite only needs minimal test cases & fixtures to verify GUI behavior.<br>
+    The playlist processing model testing is handled in the corresponding cli and model helper tests.
     '''
 
     def _destroy_frame(self):
@@ -183,7 +181,58 @@ class TestGuiPlaylistProcessing(TestCase):
         self.addCleanup(self._destroy_frame)
 
 
-    # @todo add test case here
+    def test_update_playlist_file_uses_its_destination(self):
+        '''
+        @brief Tests the destination passed when updating a playlist file.
+
+        @details Verifies the file-specific destination is used instead of the directory-walk destination.
+
+        @test Happy path and default destination.
+
+        @param self {TestGuiPlaylistProcessing} Test instance.
+        '''
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            playlist_file = os.path.join(temp_dir, "playlist.m3u")
+            file_destination = os.path.join(temp_dir, "file-destination")
+            os.mkdir(file_destination)
+            with open(playlist_file, "w"):
+                pass
+
+            self.frame.updatePlaylistFileSrcPath.SetValue(playlist_file)
+            self.frame.updatePlaylistDestPath.SetValue(temp_dir)
+
+            for destination in (file_destination, ""):
+                with self.subTest(destination=destination):
+                    self.frame.updatePlaylistFileDestPath.SetValue(destination)
+                    with patch.object(self.frame.taskRunner, "run_task") as run_task:
+                        event = wx.CommandEvent(wx.EVT_BUTTON.typeId, self.frame.updatePlaylistFile.GetId())
+                        self.frame.updatePlaylistFile.GetEventHandler().ProcessEvent(event)
+
+                    run_task.assert_called_once_with(
+                        self.frame.eventHandlers.playlist.update_playlist, playlist_file, destination or None
+                    )
+
+
+    def test_update_playlist_file_destination_browses_for_directory(self):
+        '''
+        @brief Tests the playlist file destination browse button.
+
+        @details Verifies the button opens the directory browser for the file-specific destination.
+
+        @test Happy path.
+
+        @param self {TestGuiPlaylistProcessing} Test instance.
+        '''
+
+        with patch.object(self.frame.eventHandlers, "on_browse_dir") as browse_dir, \
+                patch.object(self.frame.eventHandlers, "on_browse_file") as browse_file:
+            event = wx.CommandEvent(wx.EVT_BUTTON.typeId, self.frame.updatePlaylistFileTarget.GetId())
+            self.frame.updatePlaylistFileTarget.GetEventHandler().ProcessEvent(event)
+
+        browse_file.assert_not_called()
+        browse_dir.assert_called_once()
+        self.assertIs(browse_dir.call_args.args[1], self.frame.updatePlaylistFileDestPath)
 
 
 if __name__ == "__main__":

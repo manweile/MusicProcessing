@@ -38,21 +38,12 @@ from src.core.constants import CSV_DIR                      # for the CSV direct
 from src.core.constants import CSV_EXT                      # for the CSV file extension
 from src.core.constants import MUSIC_TLD                    # top level directory for music files
 from src.core.constants import RESULT_DIR                   # for the result text directory
-# from src.core.constants import RESULT_EXT                   # for the result text extension
 from src.core.constants import UTF8                         # utf-8 encoding constant
 
 from tests import TEST_FLAC_CREAM_POLITICIAN                # test data for Cream FLAC audio file
-from tests import TEST_M4A_ADELE                            # test data for M4A Adele audio file
-# from tests import TEST_M4A_DAVIS                            # test data for M4A Joshua Davis audio file
-# from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
 from tests import TEST_MP3_10CC                             # test data for MP3 10cc audio file
 from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
-# from tests import TEST_MP3_COLLINS                          # test data for MP3 Collins audio file
 from tests import TEST_MP3_DAUGHTRY                         # test data for MP3 Daughtry audio file
-# from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
-# from tests import TEST_MP3_NO_METADATA                      # test data for MP3 file without metadata
-# from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
-# from tests import TEST_WMA_JOHN                             # test data for WMA Elton John audio file
 from tests import TEST_WMA_STYX                             # test data for WMA Styx audio file
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
 from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
@@ -62,17 +53,12 @@ from tests import TESTS_TLD                                 # test music directo
 # Local Module Classes
 from src.gui.wx_app import MainFrame                        # for the main GUI frame class
 
-from src.models.audio_info.audio_art import AudioArt        # for handling audio artwork
-# for handling audio metadata
-from src.models.audio_info.audio_metadata import AudioMetadata
-# for handling audio playlists
-from src.models.audio_info.audio_playlist import AudioPlaylist
-# for audio utility functions
-from src.models.audio_info.audio_utilities import AudioUtilities
-# for audio normalization
-from src.models.audio_normalize.audio_normalization import AudioNormalization
-# for directory processing
-from src.models.dir_processing.directory_processing import DirectoryProcessing
+from src.models.audio_info import AudioArt                  # for handling audio artwork
+from src.models.audio_info import AudioMetadata             # for handling audio metadata
+from src.models.audio_info import AudioPlaylist             # for handling audio playlists
+from src.models.audio_info import AudioUtilities            # for audio utility functions
+from src.models.audio_normalize import AudioNormalization   # for audio normalization
+from src.models.dir_processing import DirectoryProcessing   # for directory processing
 
 ## @var art
 # @brief AudioArt instance under test.
@@ -109,7 +95,9 @@ class TestGuiNameManagement(TestCase):
     '''
     @brief Tests for the GUI name management functionality.
 
-    @details Verifies that the GUI correctly handles name management operations, including adding, editing, and removing album folders.
+    @details Verifies that the GUI correctly handles name management operations.<br>
+    Consequently, suite only needs minimal test cases & fixtures to verify GUI behavior.<br>
+    The name management model testing is handled in the corresponding cli and model helper tests.
     '''
 
     def _destroy_frame(self):

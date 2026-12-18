@@ -283,7 +283,6 @@ class TestGuiArtProcessing(TestCase):
         path_control.SetValue(self.prepped)
         wx.PostEvent(extract_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
-        # @todo get the func name instead
         # wait until the log indicates that walk extraction has completed
         self._wait_until(lambda: f"{self.extract_walk_name} completed." in self.frame.mainLog.GetValue())
 
@@ -327,7 +326,6 @@ class TestGuiArtProcessing(TestCase):
         pattern_choice.SetStringSelection(MP3_EXT)
         wx.PostEvent(extract_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
-        # @todo get the func name instead
         # wait until the log indicates that walk extraction has completed
         self._wait_until(lambda: f"{self.extract_walk_name} completed." in self.frame.mainLog.GetValue())
 
