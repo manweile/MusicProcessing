@@ -1,6 +1,6 @@
 '''
 @class TestCliNameManagement
-@file test_models_name_management.py
+@file tests/cli/test_cli_name_management.py
 @author Gerald Manweiler
 
 @brief Defines the CLI tests for name management.
@@ -58,7 +58,6 @@ from tests import TEST_MP3_DAUGHTRY                         # test data for MP3 
 from tests import TEST_MP3_DIAMOND_RIO                      # test data for Diamond Rio audio file
 from tests import TEST_MP3_GENESIS                          # test data for MP3 Genesis audio file
 from tests import TEST_MP3_NO_METADATA                      # test data for MP3 file without metadata
-from tests import TEST_WAV_NONE                             # test data for WAV file without metadata
 from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
 from tests import TEST_WMA_STYX                             # test data for WMA Styx audio file
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests

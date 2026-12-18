@@ -14,7 +14,6 @@
 '''
 
 # Standard Modules
-import csv                                                  # for CSV mapping input
 import fnmatch                                              # for filename pattern matching
 import inspect                                              # for inspecting live objects
 import json                                                 # for JSON handling
@@ -32,17 +31,13 @@ import mutagen                                              # for audio metadata
 import pathvalidate                                         # for validating filesystem paths
 from mutagen import FileType                                # for handling different audio file types
 from mutagen._util import MutagenError                      # for handling mutagen errors
-from mutagen.asf import ASF                                 # for handling ASF audio files
-from mutagen.asf import ASFUnicodeAttribute                 # for setting ASF Unicode metadata
 from mutagen.asf import ASFTags                             # for handling ASF tags
 from mutagen.flac import FLAC                               # for handling FLAC audio files
 from mutagen.flac import VCFLACDict                         # for handling FLAC dictionaries
 from mutagen.id3 import APIC                                # for handling ID3 APIC frames
 from mutagen.id3 import ID3                                 # for handling ID3 tags
 from mutagen.id3 import ID3TimeStamp                        # for handling ID3 timestamps
-from mutagen.id3 import TCON                                # for setting ID3 genre tags
 from mutagen.mp3 import MP3                                 # for handling MP3 audio files
-from mutagen.mp4 import MP4                                 # for handling MP4 audio files
 from mutagen.mp4 import MP4FreeForm                         # for handling MP4 freeform atoms
 from mutagen.mp4 import MP4Tags                             # for handling MP4 tags
 from pathvalidate import ValidationError                    # for handling path validation errors
@@ -53,13 +48,9 @@ from src.core.logging_config import add_module_handler      # for adding module-
 # Local Module Constants
 from src.core.constants import AUDIO_EXTS                   # for audio file extensions
 from src.core.constants import AUDIO_FILES                  # for audio file paths
-# from src.core.constants import ASF_TYPE                     # for ASF audio file type
-# from src.core.constants import FLAC_TYPE                    # for FLAC audio file type
 from src.core.constants import FOLDER_ART                   # for folder artwork paths
 from src.core.constants import FLAC_EXT                     # for FLAC file extension
 from src.core.constants import MP3_EXT                      # for MP3 file extension
-# from src.core.constants import MP3_TYPE                     # for MP3 audio file type
-# from src.core.constants import MP4_TYPE                     # for MP4 audio file type
 
 # Local Module Errors
 from src.core.errors import MetadataTypeError               # for handling metadata type errors

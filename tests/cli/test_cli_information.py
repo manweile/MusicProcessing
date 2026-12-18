@@ -1,205 +1,399 @@
-    # @todo fix errors
-    # @todo rewrite test to preferred setUp pattern;
-    # def test_get_media_info_walk(self):
-    #     '''
-    #     @brief Tests getting media info (codec, duration, size, bitrate...) for audio files in top level directory.
+'''
+@class TestCliInformation
+@file tests/cli/test_cli_information.py
+@author Gerald Manweiler
 
-    #     @details The function should correctly retrieve media information for all audio files located in top level directory of the specified path.
+@brief Defines the CLI tests for information retrieval.
 
-    #     @note ipsum lorem
-    #     Ffmpeg version may affect the number of keys returned by ffprobe, so minimum key counts are used for validation.
+@details Verifies the behavior of the CLI for retrieving media information.
 
-    #     @test Happy path.
+@version 1.0.0
+@date 2026-11-09
 
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
+@copyright @showdate "%Y" GWN Software. All rights reserved.
+'''
 
-    #     # use the ConvertedMusic dir
-    #     metadata.get_media_info_walk(self.converted, None)
+# Standard Modules
+import os                                                   # for operating-system path operations
+import re                                                   # for regular expression operations
+import shutil                                               # for test-fixture copying and removal
+import tempfile                                             # for temporary directory structures
+import unittest                                             # for unit testing framework
+from unittest import TestCase                               # for creating test cases
+from unittest.mock import patch                             # for patching objects in tests
 
-    #     txt_filename = "get_media_info_walk" + RESULT_EXT
-    #     txt_path = os.path.join(self.txt_dir, txt_filename)
+# Local Module Methods
+from tests.support import copy_fixtures                     # for copying test fixtures to temporary directories
+from tests.support import get_method_names                  # for direct test-suite construction
 
-    #     output_exists = os.path.exists(txt_path)
-    #     self.assertTrue(output_exists)
+# Local Module Constants
+from src.core.constants import CSV_DIR                      # for the CSV directory path
+from src.core.constants import M3U_EXT                      # for the M3U playlist file extension
+from src.core.constants import MP3_EXT                      # for the generic file extension
+from src.core.constants import MUSIC_TLD                    # top level directory for music files
+from src.core.constants import RESULT_DIR                   # for the result text directory
+from src.core.constants import RESULT_EXT                   # for the result text file extension
 
-    #     # check for major values in the output text file
-    #     with open(txt_path, "r") as f:
-    #         lines = f.readlines()
+from tests import TEST_FLAC_CREAM_BADGE                     # test data for FLAC Cream badge audio file
+from tests import TEST_M4A_EAGLES                           # test data for M4A Eagles audio file
+from tests import TEST_MP3_ABBA                             # test data for MP3 ABBA audio file
+from tests import TEST_WMA_CCR                              # test data for WMA CCR audio file
+from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
+from tests import TEST_TEMP_CONVERTED                       # temporary prepped directory for tests
+from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
+from tests import TESTS_TLD                                 # top level directory for tests
 
-    #     # Check that files are processed (file paths appear in output)
-    #     self.assertTrue(any(self.mp3_line in line for line in lines), f"File not found in output: {self.mp3_line}")
-    #     self.assertTrue(any(self.wma_line in line for line in lines), f"File not found in output: {self.wma_line}")
-    #     self.assertTrue(any(self.m4a_line in line for line in lines), f"File not found in output: {self.m4a_line}")
-    #     self.assertTrue(any(self.flac_line in line for line in lines), f"File not found in output: {self.flac_line}")
+# Local Module Classes
+from src.models.audio_info import AudioMetadata             # for handling audio metadata
 
-    #     # Check for minimum acceptable key counts (allowing for ffprobe version differences)
-    #     # Older ffprobe versions output fewer fields so we check for minimum rather than exact counts
-    #     file_key_thresholds = [
-    #         (self.mp3_line, 37),
-    #         (self.wma_line, 36),
-    #         (self.m4a_line, 54),                            # Was 56 on Windows ffprobe; 54+ on Ubuntu is acceptable
-    #         (self.flac_line, 54)                            # Was 56 on Windows ffprobe; 54+ on Ubuntu is acceptable
-    #     ]
-
-    #     # Check each expected file's key count against the minimum threshold
-    #     for expected_file_path, minimum_key_count in file_key_thresholds:
-    #         matching_output_line = None
-
-    #         # Find the line in the output that corresponds to the expected file path
-    #         for output_line in lines:
-    #             if expected_file_path in output_line:
-    #                 matching_output_line = output_line
-    #                 break
-
-    #         self.assertIsNotNone(matching_output_line, f"File not found in output: {expected_file_path}")
-
-    #         # Extract key count from line like "path/to/file.ext has 37 keys"
-    #         key_count_match = re.search(r'has (\d+) keys', matching_output_line)
-    #         self.assertIsNotNone(key_count_match, f"Could not parse key count from: {matching_output_line}")
-
-    #         key_count = int(key_count_match.group(1))
-    #         result_text = f"File has {key_count} keys, expected at least {minimum_key_count}: {expected_file_path}"
-    #         self.assertGreaterEqual(key_count, minimum_key_count, result_text)
+## @var metadata
+# @brief AudioMetadata instance under test.
+# @details Provides access to audio metadata functionality.
+metadata = AudioMetadata()
 
 
-    # @todo move to cli information
-    # @todo rewrite test to preferred setUp pattern;
-    # def test_get_media_info_walk_pattern(self):
-    #     '''
-    #     @brief Tests getting media info (codec, duration, size, bitrate...) for audio files pattern.
+class TestCliInformation(TestCase):
+    '''
+    @brief Test suite for CLI information retrieval.
 
-    #     @details The function should correctly retrieve media information for all audio files matching the specified pattern
-    #     within the top level directory of the specified path.
+    @details Verifies CLI information operations.
+    '''
 
-    #     @note ipsum lorem
+    @classmethod
+    def setUpClass(cls):
+        '''
+        @brief Initializes data for test suite.
 
-    #     @test Happy path.
+        @details Creates & cleanup a temporary root directory for test fixtures.<br>
+        The temporary root only needs to be created once for the entire test suite.
 
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
+        @param cls {TestCliInformation} Test class receiving shared fixtures.
+        '''
 
-    #     # use the ConvertedMusic dir
-    #     metadata.get_media_info_walk(self.converted, MP3_EXT)
-
-    #     txt_filename = "get_media_info_walk" + RESULT_EXT
-    #     txt_path = os.path.join(self.txt_dir, txt_filename)
-    #     output_exists = os.path.exists(txt_path)
-
-    #     self.assertTrue(output_exists)
-
-    #     # check for major values in the output text file
-    #     with open(txt_path, "r") as f:
-    #         lines = f.readlines()
-
-    #     # Check that files are processed (file paths appear in output)
-    #     self.assertTrue(any(self.mp3_line in line for line in lines), f"File not found in output: {self.mp3_line}")
-
-    #     # Check for minimum acceptable key counts (allowing for ffprobe version differences)
-    #     # Older ffprobe versions output fewer fields so we check for minimum rather than exact counts
-    #     file_key_thresholds = [(self.mp3_line, 37)]
-
-    #     # Check each expected file's key count against the minimum threshold
-    #     for expected_file_path, minimum_key_count in file_key_thresholds:
-    #         matching_output_line = None
-
-    #         # Find the line in the output that corresponds to the expected file path
-    #         for output_line in lines:
-    #             if expected_file_path in output_line:
-    #                 matching_output_line = output_line
-    #                 break
-
-    #         self.assertIsNotNone(matching_output_line, f"File not found in output: {expected_file_path}")
-
-    #         # Extract key count from line like "path/to/file.ext has 37 keys"
-    #         key_count_match = re.search(r'has (\d+) keys', matching_output_line)
-    #         self.assertIsNotNone(key_count_match, f"Could not parse key count from: {matching_output_line}")
-
-    #         key_count = int(key_count_match.group(1))
-    #         result_text = f"File has {key_count} keys, expected at least {minimum_key_count}: {expected_file_path}"
-    #         self.assertGreaterEqual(key_count, minimum_key_count, result_text)
+        # only need to create temp source folder once and add it to post cleanup
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix=TEST_TEMP_ROOT)
+        cls.addClassCleanup(cls.temp_dir.cleanup)
 
 
-    # @todo fix errors
-    # @todo rewrite test to preferred setUp pattern;
-    # def test_get_media_info_walk_invalid_pattern(self):
-    #     '''
-    #     @brief Tests getting media info with an invalid pattern.
+    def setUp(self):
+        '''
+        @brief Sets up the test environment for each test method.
 
-    #     @details The function should handle cases where the specified file pattern does not match any audio files.
+        @details Creates & cleanups temporary top level directories for test fixtures and outputs.<br>
+        Individual test cases will use temporary top level directories to isolate their artifacts.<br>
 
-    #     @note ipsum lorem
-    #     Extant result files must be overwritten to empty for the assertions to work correctly.<br>
+        @note Not all test cases actually need all of the temporary top level directories.<br>
+        It's just easier to do it for all test cases, the execution hit for test cases not requiring is minimal.
 
-    #     @test Error case.
+        @param self {TestCliInformation} Test instance receiving the setup environment.
+        '''
 
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
+        # create temp prepped folder for source files and ensure cleanup after the test cases
+        self.converted = os.path.join(self.temp_dir.name, TEST_TEMP_CONVERTED)
+        os.makedirs(self.converted, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.converted, ignore_errors=True)
 
-    #     # use the ConvertedMusic dir
-    #     metadata.get_media_info_walk(self.converted, M3U_EXT)
+        # @todo mvc-refactoring will eventually change generated_files
 
-    #     txt_filename = "get_media_info_walk" + RESULT_EXT
-    #     # @todo got a problem here; extant result files MUST be overwritten for the assertions to work correctly
-    #     # would actually be better to do temp output location mocking like some of the GUI tests do
-    #     # which will ensure only 1 result file is created per test run
-    #     txt_path = os.path.join(self.txt_dir, txt_filename)
-    #     output_exists = os.path.exists(txt_path)
-    #     file_size = os.path.getsize(txt_path)
+        # create temp default output location; cleanup will handle directory itself & all subdirectories within it
+        self.generated_files = os.path.join(self.temp_dir.name, TEST_TEMP_GENERATED)
+        os.makedirs(self.generated_files, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
 
-    #     self.assertTrue(output_exists)
-    #     self.assertEqual(file_size, 0)
+        # create default output music location where converted audio will be stored
+        self.music = os.path.join(self.generated_files, MUSIC_TLD)
+        os.makedirs(self.music, exist_ok=True)
 
+        # create default output CSV location where CSV reports will be stored
+        self.csv_files_dir = os.path.join(self.generated_files, CSV_DIR)
+        os.makedirs(self.csv_files_dir, exist_ok=True)
 
-    # @todo fix errors
-    # @todo rewrite test to preferred setUp pattern;
-    # def test_get_tags_walk(self):
-    #     '''
-    #     @brief Tests getting tags for audio files.
+        # create default output result location where reports will be stored
+        self.result_files_dir = os.path.join(self.generated_files, RESULT_DIR)
+        os.makedirs(self.result_files_dir, exist_ok=True)
 
-    #     @details The function should correctly retrieve all mutagen metadata tags for audio files in the specified path.
+        # @todo mvc-refactoring will eventually change GENERATED_PATH
 
-    #     @note ipsum lorem
-    #     @test Happy path.
+        # patch the GENERATED_PATH constant to point to the temporary generated directory
+        # mock requires imported names must be patched where used, not where defined
+        generated_path_patcher = patch("src.models.dir_processing.directory_processing.GENERATED_PATH", self.generated_files)
+        generated_path_patcher.start()
+        self.addCleanup(generated_path_patcher.stop)
 
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
-
-    #     txt_filename = "get_tags_walk" + RESULT_EXT
-    #     txt_path = os.path.join(self.txt_dir, txt_filename)
-
-    #     metadata.get_tags_walk(self.converted, None)
-
-    #     with open(txt_path, "r") as f:
-    #         lines = f.readlines()
-
-    #     self.assertIn(f"{self.mp3_line} has 9 MP3 tags\n", lines)
-    #     self.assertIn(f"{self.wma_line} has 31 ASF tags\n", lines)
-    #     self.assertIn(f"{self.m4a_line} has 32 MP4 tags\n", lines)
-    #     self.assertIn(f"{self.flac_line} has 22 FLAC tags\n", lines)
+        self.get_media_info_walk_name = metadata.get_media_info_walk.__name__
+        self.get_tags_walk_name = metadata.get_tags_walk.__name__
 
 
-    # @todo rewrite test to preferred setUp pattern;
-    # def test_get_tags_walk_pattern(self):
-    #     '''
-    #     @brief Tests getting tags for audio files with input pattern.
+    def test_get_media_info_walk(self):
+        '''
+        @brief Tests getting media info (codec, duration, size, bitrate...) for audio files in top level directory.
 
-    #     @details The function should correctly retrieve all metadata tags for audio files in the specified path.
+        @details The function should correctly retrieve media information for all audio files in specified path.
 
-    #     @note ipsum lorem
+        @note Ffmpeg version may affect the number of keys returned by ffprobe, so minimum key counts are used for validation.<br>
+        Test is coupled to expected manual ffprobe key counts for test fixtures.
 
-    #     @test Happy path.
+        @test Happy path.
 
-    #     @param self {TestAudioMetadata} The instance of the test class.
-    #     '''
+        @param self {TestCliInformation} The instance of the test class.
+        '''
 
-    #     txt_filename = "get_tags_walk" + RESULT_EXT
-    #     txt_path = os.path.join(self.txt_dir, txt_filename)
+        test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+        copy_fixtures(test_fixtures, self.converted)
 
-    #     metadata.get_tags_walk(self.converted, MP3_EXT)
+        metadata.get_media_info_walk(self.converted, None)
 
-    #     with open(txt_path, "r") as f:
-    #         lines = f.readlines()
+        mp3_line = os.path.join(self.converted, os.path.relpath(TEST_MP3_ABBA, TESTS_TLD))
+        wma_line = os.path.join(self.converted, os.path.relpath(TEST_WMA_CCR, TESTS_TLD))
+        m4a_line = os.path.join(self.converted, os.path.relpath(TEST_M4A_EAGLES, TESTS_TLD))
+        flac_line = os.path.join(self.converted, os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD))
 
-    #     self.assertIn(f"{self.mp3_line} has 9 MP3 tags\n", lines)
+        txt_filename = self.get_media_info_walk_name + RESULT_EXT
+        txt_path = os.path.join(self.result_files_dir, txt_filename)
+        output_exists = os.path.exists(txt_path)
+        self.assertTrue(output_exists)
+
+        # check for major values in the output text file
+        with open(txt_path, "r") as f:
+            lines = f.readlines()
+
+        # Check that files are processed (file paths appear in output)
+        self.assertTrue(any(mp3_line in line for line in lines), f"File not found in output: {mp3_line}")
+        self.assertTrue(any(wma_line in line for line in lines), f"File not found in output: {wma_line}")
+        self.assertTrue(any(m4a_line in line for line in lines), f"File not found in output: {m4a_line}")
+        self.assertTrue(any(flac_line in line for line in lines), f"File not found in output: {flac_line}")
+
+        # Check for minimum acceptable key counts (allowing for ffprobe version differences)
+        # Older ffprobe versions output fewer fields so we check for minimum rather than exact counts
+        file_key_thresholds = [
+            (mp3_line, 37),
+            (wma_line, 36),
+            (m4a_line, 54),                            # Was 56 on Windows ffprobe; 54+ on Ubuntu is acceptable
+            (flac_line, 54)                            # Was 56 on Windows ffprobe; 54+ on Ubuntu is acceptable
+        ]
+
+        # Check each expected file's key count against the minimum threshold
+        for expected_file_path, minimum_key_count in file_key_thresholds:
+            matching_output_line = None
+
+            # Find the line in the output that corresponds to the expected file path
+            for output_line in lines:
+                if expected_file_path in output_line:
+                    matching_output_line = output_line
+                    break
+
+            self.assertIsNotNone(matching_output_line, f"File not found in output: {expected_file_path}")
+
+            # Extract key count from line like "path/to/file.ext has 37 keys"
+            key_count_match = re.search(r'has (\d+) keys', matching_output_line)
+            self.assertIsNotNone(key_count_match, f"Could not parse key count from: {matching_output_line}")
+
+            key_count = int(key_count_match.group(1))
+            result_text = f"File has {key_count} keys, expected at least {minimum_key_count}: {expected_file_path}"
+            self.assertGreaterEqual(key_count, minimum_key_count, result_text)
+
+
+    def test_get_media_info_walk_pattern(self):
+        '''
+        @brief Tests getting media info (codec, duration, size, bitrate...) for audio files pattern.
+
+        @details The function should correctly retrieve media information for all audio files matching the specified pattern in specified path.
+
+        @note Ffmpeg version may affect the number of keys returned by ffprobe, so minimum key counts are used for validation.<br>
+        Test is coupled to expected manual ffprobe key counts for test fixtures.
+
+        @test Happy path.
+
+        @param self {TestCliInformation} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+        copy_fixtures(test_fixtures, self.converted)
+
+        metadata.get_media_info_walk(self.converted, None)
+
+        mp3_line = os.path.join(self.converted, os.path.relpath(TEST_MP3_ABBA, TESTS_TLD))
+
+        metadata.get_media_info_walk(self.converted, MP3_EXT)
+
+        txt_filename = self.get_media_info_walk_name + RESULT_EXT
+        txt_path = os.path.join(self.result_files_dir, txt_filename)
+
+        output_exists = os.path.exists(txt_path)
+        self.assertTrue(output_exists)
+
+        # check for major values in the output text file
+        with open(txt_path, "r") as f:
+            lines = f.readlines()
+
+        # Check that files are processed (file paths appear in output)
+        self.assertTrue(any(mp3_line in line for line in lines), f"File not found in output: {mp3_line}")
+
+        # Check for minimum acceptable key counts (allowing for ffprobe version differences)
+        # Older ffprobe versions output fewer fields so we check for minimum rather than exact counts
+        file_key_thresholds = [(mp3_line, 37)]
+
+        # Check each expected file's key count against the minimum threshold
+        for expected_file_path, minimum_key_count in file_key_thresholds:
+            matching_output_line = None
+
+            # Find the line in the output that corresponds to the expected file path
+            for output_line in lines:
+                if expected_file_path in output_line:
+                    matching_output_line = output_line
+                    break
+
+            self.assertIsNotNone(matching_output_line, f"File not found in output: {expected_file_path}")
+
+            # Extract key count from line like "path/to/file.ext has 37 keys"
+            key_count_match = re.search(r'has (\d+) keys', matching_output_line)
+            self.assertIsNotNone(key_count_match, f"Could not parse key count from: {matching_output_line}")
+
+            key_count = int(key_count_match.group(1))
+            result_text = f"File has {key_count} keys, expected at least {minimum_key_count}: {expected_file_path}"
+            self.assertGreaterEqual(key_count, minimum_key_count, result_text)
+
+
+    def test_get_media_info_walk_invalid_pattern(self):
+        '''
+        @brief Tests getting media info with an invalid pattern.
+
+        @details The function should handle cases where the specified file pattern does not match any audio files.
+
+        @note Test is coupled to results file being empty.
+
+        @test Error case.
+
+        @param self {TestCliInformation} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+        copy_fixtures(test_fixtures, self.converted)
+
+        metadata.get_media_info_walk(self.converted, M3U_EXT)
+
+        txt_filename = self.get_media_info_walk_name + RESULT_EXT
+        txt_path = os.path.join(self.result_files_dir, txt_filename)
+        output_exists = os.path.exists(txt_path)
+        file_size = os.path.getsize(txt_path)
+
+        self.assertTrue(output_exists)
+        self.assertEqual(file_size, 0)
+
+
+    def test_get_tags_walk(self):
+        '''
+        @brief Tests getting tags for audio files.
+
+        @details The function should correctly retrieve all mutagen metadata tags for audio files in the specified path.
+
+        @note Test fixture tag counts coupled to test fixtures.
+
+        @test Happy path.
+
+        @param self {TestCliInformation} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+        copy_fixtures(test_fixtures, self.converted)
+
+        metadata.get_tags_walk(self.converted, None)
+
+        mp3_line = os.path.join(self.converted, os.path.relpath(TEST_MP3_ABBA, TESTS_TLD))
+        wma_line = os.path.join(self.converted, os.path.relpath(TEST_WMA_CCR, TESTS_TLD))
+        m4a_line = os.path.join(self.converted, os.path.relpath(TEST_M4A_EAGLES, TESTS_TLD))
+        flac_line = os.path.join(self.converted, os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD))
+
+        txt_filename = self.get_tags_walk_name + RESULT_EXT
+        txt_path = os.path.join(self.result_files_dir, txt_filename)
+        output_exists = os.path.exists(txt_path)
+        self.assertTrue(output_exists)
+
+        with open(txt_path, "r") as f:
+            lines = f.readlines()
+
+        self.assertIn(f"{mp3_line} has 9 MP3 tags\n", lines)
+        self.assertIn(f"{wma_line} has 31 ASF tags\n", lines)
+        self.assertIn(f"{m4a_line} has 32 MP4 tags\n", lines)
+        self.assertIn(f"{flac_line} has 22 FLAC tags\n", lines)
+
+
+    def test_get_tags_walk_pattern(self):
+        '''
+        @brief Tests getting tags for audio files with input pattern.
+
+        @details The function should correctly retrieve all metadata tags for audio files in the specified path.
+
+        @note Test fixture tag counts coupled to test fixtures.
+
+        @test Happy path.
+
+        @param self {TestCliInformation} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+        copy_fixtures(test_fixtures, self.converted)
+
+        mp3_line = os.path.join(self.converted, os.path.relpath(TEST_MP3_ABBA, TESTS_TLD))
+
+        metadata.get_tags_walk(self.converted, MP3_EXT)
+
+        txt_filename = self.get_tags_walk_name + RESULT_EXT
+        txt_path = os.path.join(self.result_files_dir, txt_filename)
+        output_exists = os.path.exists(txt_path)
+        self.assertTrue(output_exists)
+
+        with open(txt_path, "r") as f:
+            lines = f.readlines()
+
+        self.assertIn(f"{mp3_line} has 9 MP3 tags\n", lines)
+
+
+    def test_get_tags_walk_invalid_pattern(self):
+        '''
+        @brief Tests getting tags with an invalid pattern.
+
+        @details The function should handle cases where the specified file pattern does not match any audio files.
+
+        @note Test is coupled to results file being empty.
+
+        @test Error case.
+
+        @param self {TestCliInformation} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_FLAC_CREAM_BADGE, TEST_M4A_EAGLES, TEST_MP3_ABBA, TEST_WMA_CCR]
+        copy_fixtures(test_fixtures, self.converted)
+
+        metadata.get_tags_walk(self.converted, M3U_EXT)
+
+        txt_filename = self.get_tags_walk_name + RESULT_EXT
+        txt_path = os.path.join(self.result_files_dir, txt_filename)
+        output_exists = os.path.exists(txt_path)
+        file_size = os.path.getsize(txt_path)
+
+        self.assertTrue(output_exists)
+        self.assertEqual(file_size, 0)
+
+
+
+if __name__ == "__main__":
+    '''
+    @brief Run the TestCliInformation test suite directly.
+
+    @details Collects test methods, adds them to a suite, and executes the suite with a text runner.
+
+    @note This test module can be run directly with `python tests/test_models_name_management.py`.
+
+    @test Execution of the test suite.
+    '''
+
+    methods = get_method_names(TestCliInformation)
+
+    suite = unittest.TestSuite()
+    for name in methods:
+        suite.addTest(TestCliInformation)
+
+    runner = unittest.TextTestRunner(verbosity=2)
+    runner.run(suite)
 
