@@ -96,11 +96,6 @@ normalization = AudioNormalization()
 # @details Provides audio playlist handling functionality.
 playlist = AudioPlaylist()
 
-## @var utilities
-# @brief Utility functions instance.
-# @details Provides various utility functions for the application.
-utilities = AudioUtilities()
-
 
 ## @name Application Entry Point
 # @{

@@ -14,14 +14,10 @@
 '''
 
 # Standard Modules
-import logging                                              # for warning-log assertions
 import math                                                 # for bitrate comparison rounding
-import os                                                   # for file-system path operations
-import shutil                                               # for test-fixture copying and removal
-import tempfile                                             # for temporary directory structures
+import re                                                   # for regex error simulation
 import unittest                                             # for direct test-suite execution
 from json import JSONDecodeError                            # for JSON parsing error assertions
-from pathlib import Path                                    # for test-fixture path manipulation
 from subprocess import CompletedProcess                     # for subprocess result fixtures
 from unittest import TestCase                               # for test-case assertions and lifecycle hooks
 from unittest.mock import Mock                              # for mock test doubles
@@ -31,21 +27,8 @@ from unittest.mock import patch                             # for patched subpro
 from tests.support import get_method_names                  # for direct test-suite construction
 
 # Local Module Constants
-from src.core.constants import ILT                          # for loudness normalization targets
-from src.core.constants import LEVEL_EBU                    # for EBU normalization target
-from src.core.constants import LEVEL_PEAK                   # for peak-level normalization target
-from src.core.constants import LEVEL_RMS                    # for RMS normalization target
-from src.core.constants import LRA                          # for loudness-range normalization target
-from src.core.constants import MUSIC_TLD                    # for generated music directory paths
-from src.core.constants import TP                           # for true-peak normalization target
-
-from src.core.paths import GENERATED_PATH                   # for generated output paths
-
-from tests import TEST_M3U                                  # for invalid audio input tests
 from tests import TEST_MP3_ABBA                             # for dynamic normalization tests
 from tests import TEST_MP3_CRUSH                            # for linear normalization tests
-from tests import TEST_MP3_SHORE                            # for RMS normalization tests
-from tests import TEST_MP3_X                                # for max-volume tests
 
 # Local Module Errors
 from src.core.errors import JSONOutputError                 # for loudnorm output parsing errors
@@ -67,6 +50,8 @@ class TestAudioNormalization(TestCase):
     User facing CLI and GUI interactions are tested separately in their respective test suites.
     '''
 
+    ## @name Private Methods
+    # @{
     def test_loudnorm_json_parse(self):
         '''
         @brief Test parsing loudnorm JSON from ffmpeg stderr.
@@ -203,8 +188,10 @@ class TestAudioNormalization(TestCase):
         err_msg = f"JSONOutputError could not find JSON output in subprocess stderr\n{json_input}"
         self.assertEqual(err_msg, cm.exception.message)
         self.assertEqual([err_msg], [record.getMessage() for record in logs.records])
+    # @}
 
-
+    ## @name Public Helper Methods
+    # @{
     def test_get_bit_rate(self):
         '''
         @brief Test audio bitrate retrieval.
@@ -294,10 +281,24 @@ class TestAudioNormalization(TestCase):
         self.assertEqual([err_msg], [record.getMessage() for record in logs.records])
 
 
-    # @todo need a happy path test for get_ebu_loudness_info
+    def test_get_ebu_loudness_info(self):
+        '''
+        @brief Test EBU loudness statistics retrieval.
 
+        @details Verifies the input loudness statistics are present and finite for a valid audio file.
 
-    # @todo need error case tests for get_ebu_loudness_info
+        @note Test fixture is valid audio file with acceptable loudness characteristics.
+
+        @test Happy path.
+
+        @param self {TestAudioNormalization} The instance of the class.
+        '''
+
+        stats = normalization.get_ebu_loudness_info(TEST_MP3_CRUSH, show_spinner=False)
+
+        for key in ('input_i', 'input_tp', 'input_lra', 'input_thresh'):
+            self.assertIn(key, stats)
+            self.assertTrue(math.isfinite(float(stats[key])))
 
 
     def test_get_sample_rate(self):
@@ -401,7 +402,51 @@ class TestAudioNormalization(TestCase):
         self.maxDiff = None
         self.assertDictEqual(volumes, vol_info_res)
 
-    # @todo need a regex error test for volume info parsing
+
+    @patch('src.models.audio_normalize.audio_normalization.SubprocessUtilities.subprocess_run')
+    @patch('src.models.audio_normalize.audio_normalization.re.search')
+    def test_get_volume_info_re_error(self, mock_search, mock_subprocess_run):
+        '''
+        @brief Test volume info retrieval with a regex error.
+
+        @details Mocks ffmpeg stderr and regex errors in both volume searches, then verifies each exception is raised and logged.
+
+        @note Test is coupled to expected error and exception message.<br>
+        Test is coupled to ffmpeg volumedetect filter output format.
+        Patch the subprocess runner and regex search to simulate output and a parsing error.
+
+        @test Error case.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        @param mock_search {Mock} Patched regex search raising a parsing error.
+        @param mock_subprocess_run {Mock} Patched subprocess runner returning simulated stderr.
+
+        @exception re.error Mocked regex parsing error.
+        '''
+
+        # simulate ffmpeg output and regex error for volume info retrieval
+        output_str = '[Parsed_volumedetect_0] mean_volume: -19.9 dB\n[Parsed_volumedetect_0] max_volume: -6.7 dB'
+        regex_error = re.error('simulated regex error')
+
+        mock_subprocess_run.return_value = CompletedProcess(args=[], returncode=0, stderr=output_str)
+        err_msg = f"Regex error processing {output_str}"
+
+        # iterate over scenarios where regex error occurs for mean_volume and max_volume
+        for prior_results, failed_volume in (([], 'mean_volume'), ([Mock()], 'max_volume')):
+            mock_search.reset_mock()
+            mock_search.side_effect = [*prior_results, regex_error]
+
+            with self.assertLogs('src.models.audio_normalize.audio_normalization', level='ERROR') as logs:
+                with self.assertRaises(re.error) as cm:
+                    normalization.get_volume_info(TEST_MP3_CRUSH)
+
+            mock_search.assert_any_call(r'mean_volume: ([-]?\d+\.\d+) dB', output_str)
+            mock_search.assert_called_with(rf'{failed_volume}: ([-]?\d+\.\d+) dB', output_str)
+
+            self.assertEqual(mock_search.call_count, len(prior_results) + 1)
+            self.assertIs(cm.exception, regex_error)
+            self.assertEqual([err_msg], [record.getMessage() for record in logs.records])
+    # @}
 
 
 if __name__ == "__main__":

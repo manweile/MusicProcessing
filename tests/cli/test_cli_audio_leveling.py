@@ -44,6 +44,8 @@ from src.core.constants import TP                           # target peak level 
 from tests import TEST_MP3_ABBA                             # for dynamic normalization tests
 from tests import TEST_MP3_CRUSH                            # for linear normalization tests
 from tests import TEST_MP3_SHORE                            # for RMS leveling test input
+from tests import TEST_MP3_DIAMOND_RIO                      # for additional test coverage
+from tests import TEST_WAV_NONE                             # for extant test input
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
 from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
 from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
@@ -317,6 +319,22 @@ class TestCliAudioLeveling(TestCase):
         self.assertIn("peak leveling adjustment", content)
         self.assertIn("rms clipping amount", content)
         self.assertIn("ebu linear leveling adjustment", content)
+
+
+    def test_clip_check_file_rejects_non_mp3(self):
+        '''
+        @brief Tests clip checking rejects files that are not MP3s.
+
+        @details Verifies unsupported input raises ValueError before analysis begins.
+
+        @note Test is coupled to function raised error message containing "is not an mp3"
+        @test Error case.
+
+        @param self {TestCliAudioLeveling} The instance of the test class.
+        '''
+
+        with self.assertRaisesRegex(ValueError, "is not an mp3"):
+            normalization.clip_check_file(TEST_WAV_NONE)
 
     # @todo use fixtures pattern
     def test_ebu_normalize_dynamic(self):
