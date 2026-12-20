@@ -1,7 +1,4 @@
 GUI/CLI-facing model methods
-AudioUtilities:
-  clip_check_file
-  clip_check_walk
 AudioArt:
   extract_album_art
   extract_walk
@@ -16,6 +13,8 @@ AudioMetadata:
   normalize_filename_walk
   rename_album_directories
 AudioNormalization:
+  clip_check_file
+  clip_check_walk
   ebu_normalize_file
   level_normalize_walk
   peak_normalize_file

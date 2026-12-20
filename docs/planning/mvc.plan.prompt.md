@@ -69,7 +69,7 @@ Key goals of this plan:
 
 1. Models, flat by area:
 
-- `src/audio_info/` (`AudioArt`, `AudioMetadata`, `AudioPlaylist`, `AudioUtilities`)
+- `src/audio_info/` (`AudioArt`, `AudioMetadata`, `AudioPlaylist`)
 - `src/audio_normalize/audio_normalization.py`
 - `src/dir_processing/directory_processing.py`.
 
@@ -153,7 +153,7 @@ MusicProcessing/
 │   │   └── subprocess_utils.py       # run(cmd, progress=None); no yaspin import
 │   │
 │   ├── models/                       # New, domain logic; no wx, argparse, tqdm or yaspin imports
-│   │   ├── __init__.py               # Re-exports: AudioArt, AudioMetadata, AudioPlaylist, AudioUtilities,
+│   │   ├── __init__.py               # Re-exports: AudioArt, AudioMetadata, AudioPlaylist
 │   │   │                             #   AudioNormalization, DirectoryProcessing
 │   │   ├── audio_art.py
 │   │   ├── audio_metadata.py         # create_album_dirs(tld, progress=None)

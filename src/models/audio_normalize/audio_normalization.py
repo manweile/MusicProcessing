@@ -418,7 +418,7 @@ class AudioNormalization():
         @details Analyzes the specified MP3 file and records volume-normalization information.<br>
         Creates a text file in the specified or default directory to store the analysis results.
 
-        @param self {AudioUtilities} The instance of the class.
+        @param self {AudioNormalization} The instance of the class.
         @param file_path {str} The path to the audio file.
         @param text_mode {str} Optional text mode for writing the file.
         @param progress {ProgressReporter | None} Optional progress reporter.
@@ -556,7 +556,7 @@ class AudioNormalization():
         @details Walks the input directory, calls `clip_check_file` to analyze & record what leveling techniques can be used for each MP3 file.<br>
         Will append the analysis results to any extant `clip_check_file.txt` for each MP3 file encountered.
 
-        @param self {AudioUtilities} The instance of the class.
+        @param self {AudioNormalization} The instance of the class.
         @param tld_path {str} The starting path that contains all the music files.<br>
         The starting path can be the top level directory (tld), an artist folder (fld), but not an album folder (sld).
         @param progress {ProgressReporter | None} Optional progress reporter.

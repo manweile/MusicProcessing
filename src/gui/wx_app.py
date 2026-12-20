@@ -2174,7 +2174,6 @@ def run_gui():
         directory=DirectoryProcessing(),
         metadata=AudioMetadata(),
         normalization=AudioNormalization(),
-        utilities=AudioUtilities(),
         playlist=AudioPlaylist()
     )
     frame.Show()

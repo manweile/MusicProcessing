@@ -117,7 +117,7 @@ def clip_check_file(file_path: str):
     @param file_path {str} The full path to the audio file.
     '''
 
-    utilities.clip_check_file(file_path, progress=SpinnerProgress())
+    normalization.clip_check_file(file_path, progress=SpinnerProgress())
 
 
 def clip_check_walk(tld_path: str):
@@ -129,7 +129,7 @@ def clip_check_walk(tld_path: str):
     @param tld_path {str} The directory containing audio files.
     '''
 
-    utilities.clip_check_walk(tld_path, progress=SpinnerProgress())
+    normalization.clip_check_walk(tld_path, progress=SpinnerProgress())
 
 
 def convert_file(file_path: str, target: str | None):
