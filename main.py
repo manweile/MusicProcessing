@@ -39,7 +39,6 @@ bootstrap_logging()
 from src.audio_info import AudioArt                         # noqa: E402, audio art handling class
 from src.audio_info import AudioMetadata                    # noqa: E402, audio metadata handling class
 from src.audio_info import AudioPlaylist                    # noqa: E402, audio playlist handling class
-from src.audio_info import AudioUtilities                   # noqa: E402, audio utility functions class
 from src.audio_normalize import AudioNormalization          # noqa: E402, audio normalization handling class
 from src.dir_processing import DirectoryProcessing          # noqa: E402, directory processing handling class
 

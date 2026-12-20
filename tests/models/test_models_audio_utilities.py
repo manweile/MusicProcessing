@@ -38,14 +38,15 @@ from tests import TESTS_PATH                                # for test fixture d
 from tests import TESTS_TLD                                 # for audio utility fixture paths
 
 # Local Module Classes
-from src.models.audio_info import AudioUtilities            # for utility functionality under test
+# from src.models.audio_info import AudioUtilities            # for utility functionality under test
+from src.models.audio_normalize import AudioNormalization   # for audio normalization
 # for test-specific loudness configuration
 # from src.models.audio_info.audio_utilities import normalization
 
 ## @var utilities
 # @brief AudioUtilities instance under test.
 # @details Provides access to audio utility functionality.
-utilities = AudioUtilities()
+utilities = AudioNormalization()
 
 
 class TestAudioUtilities(TestCase):
@@ -55,6 +56,8 @@ class TestAudioUtilities(TestCase):
     @details Verifies audio utility behavior using music test fixtures.
     '''
 
+    # @todo port to test cli audio leveling
+    # @todo port to test gui audio leveling
     @classmethod
     def setUpClass(cls):
         '''

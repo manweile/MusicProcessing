@@ -27,7 +27,6 @@ from src.controllers.validation import validate_file        # for checking file 
 from src.models.audio_info import AudioArt                  # audio art handling class
 from src.models.audio_info import AudioMetadata             # audio metadata handling class
 from src.models.audio_info import AudioPlaylist             # audio playlist handling class
-from src.models.audio_info import AudioUtilities            # audio utilities handling class
 from src.models.audio_normalize import AudioNormalization   # normalization handling class
 from src.models.dir_processing import DirectoryProcessing   # directory processing class
 
@@ -50,7 +49,6 @@ class EventHandlers:
         directory: DirectoryProcessing,
         metadata: AudioMetadata,
         normalization: AudioNormalization,
-        utilities: AudioUtilities,
         playlist: AudioPlaylist
     ):
         '''
@@ -64,7 +62,6 @@ class EventHandlers:
         @param directory {DirectoryProcessing} The directory-processing model instance.
         @param metadata {AudioMetadata} The audio-metadata model instance.
         @param normalization {AudioNormalization} The audio-normalization model instance.
-        @param utilities {AudioUtilities} The audio-utilities model instance.
         @param playlist {AudioPlaylist} The audio-playlist model instance.
         '''
 
@@ -73,7 +70,6 @@ class EventHandlers:
         self.directory = directory
         self.metadata = metadata
         self.normalization = normalization
-        self.utilities = utilities
         self.playlist = playlist
 
 

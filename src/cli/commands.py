@@ -29,7 +29,6 @@ bootstrap_logging()
 from src.audio_info import AudioArt                         # noqa: E402, for audio artwork operations
 from src.audio_info import AudioMetadata                    # noqa: E402, for audio metadata operations
 from src.audio_info import AudioPlaylist                    # noqa: E402, for playlist operations
-from src.audio_info import AudioUtilities                   # noqa: E402, for audio utility operations
 from src.audio_normalize import AudioNormalization          # noqa: E402, for audio normalization operations
 from src.cli.progress import SpinnerProgress                # noqa: E402, for command-line spinner display
 from src.cli.progress import TqdmProgress                   # noqa: E402, for command-line progress bars
@@ -64,11 +63,6 @@ normalization = AudioNormalization()
 # @brief Playlist handler.
 # @details Provides playlist operations for CLI commands.
 playlist = AudioPlaylist()
-
-## @var utilities
-# @brief Audio utilities handler.
-# @details Provides audio utility operations for CLI commands.
-utilities = AudioUtilities()
 
 ## @var _COMMAND_ARGUMENTS
 # @brief Argument names passed to each command handler.

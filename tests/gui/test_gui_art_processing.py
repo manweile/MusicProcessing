@@ -53,7 +53,6 @@ from src.gui.wx_app import MainFrame                        # for the main GUI f
 from src.models.audio_info import AudioArt                  # for handling audio artwork
 from src.models.audio_info import AudioMetadata             # for handling audio metadata
 from src.models.audio_info import AudioPlaylist             # for handling audio playlists
-from src.models.audio_info import AudioUtilities            # for audio utility functions
 from src.models.audio_normalize import AudioNormalization   # for audio normalization
 from src.models.dir_processing import DirectoryProcessing   # for directory processing
 
@@ -77,10 +76,6 @@ normalization = AudioNormalization()
 # @details Provides access to playlist parsing and path-update functionality.
 playlist = AudioPlaylist()
 
-## @var utilities
-# @brief AudioUtilities instance under test.
-# @details Provides access to audio utility functionality.
-utilities = AudioUtilities()
 
 ## @var directory
 # @brief DirectoryProcessing instance under test.
@@ -203,7 +198,6 @@ class TestGuiArtProcessing(TestCase):
             directory=DirectoryProcessing(),
             metadata=AudioMetadata(),
             normalization=AudioNormalization(),
-            utilities=AudioUtilities(),
             playlist=AudioPlaylist(),
         )
 

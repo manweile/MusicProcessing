@@ -40,7 +40,6 @@ from src.gui.handlers import EventHandlers                  # noqa: E402, event 
 from src.models.audio_info import AudioArt                  # noqa: E402, for GUI audio-art operations
 from src.models.audio_info import AudioMetadata             # noqa: E402, for GUI audio-metadata operations
 from src.models.audio_info import AudioPlaylist             # noqa: E402, for GUI playlist operations
-from src.models.audio_info import AudioUtilities            # noqa: E402, for GUI audio utility operations
 from src.models.audio_normalize import AudioNormalization   # noqa: E402, for GUI normalization
 from src.models.dir_processing import DirectoryProcessing   # noqa: E402, for GUI directory operations
 
@@ -258,7 +257,6 @@ class MainFrame(wx.Frame):
         directory: DirectoryProcessing,
         metadata: AudioMetadata,
         normalization: AudioNormalization,
-        utilities: AudioUtilities,
         playlist: AudioPlaylist
     ):
         '''
@@ -272,7 +270,6 @@ class MainFrame(wx.Frame):
         @param directory {DirectoryProcessing} The directory-processing model instance.
         @param metadata {AudioMetadata} The audio-metadata model instance.
         @param normalization {AudioNormalization} The audio-normalization model instance.
-        @param utilities {AudioUtilities} The audio-utilities model instance.
         @param playlist {AudioPlaylist} The audio-playlist model instance.
         '''
 
@@ -280,7 +277,7 @@ class MainFrame(wx.Frame):
         super().__init__(parent, title="Music Processing", size=(960, 760), name="mainFrame")
 
         # Initialize event handlers
-        self.eventHandlers = EventHandlers(self, art, directory, metadata, normalization, utilities, playlist)
+        self.eventHandlers = EventHandlers(self, art, directory, metadata, normalization, playlist)
 
         # create the background task runner with callbacks for GUI updates
         self.taskRunner = TaskRunner(log=self.log, call_after=wx.CallAfter, set_busy_state=self.set_busy, show_error=self.show_error)

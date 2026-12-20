@@ -361,12 +361,10 @@ Always use [python doc strings](https://doxygen.nl/manual/docblocks.html#pythonb
   # @details  In modules needing the class, add `from src.audio_info.audio_art import AudioArt`
   # @details  In modules needing the class, add `from src.audio_info.audio_metadata import AudioMetadata`
   # @details  In modules needing the class, add `from src.audio_info.audio_playlist import AudioPlaylist`
-  # @details  In modules needing the class, add `from src.audio_info.audio_utilities import AudioUtilities`
   __all__ = [
       "AudioArt",
       "AudioMetadata",
-      "AudioPlaylist",
-      "AudioUtilities"
+      "AudioPlaylist"
   ]
 
   ```

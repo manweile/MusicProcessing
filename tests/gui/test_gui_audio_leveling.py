@@ -44,7 +44,6 @@ from src.gui.wx_app import MainFrame                        # for the main GUI f
 from src.models.audio_info import AudioArt                  # for handling audio artwork
 from src.models.audio_info import AudioMetadata             # for handling audio metadata
 from src.models.audio_info import AudioPlaylist             # for handling audio playlists
-from src.models.audio_info import AudioUtilities            # for audio utility functions
 from src.models.audio_normalize import AudioNormalization   # for audio normalization
 from src.models.dir_processing import DirectoryProcessing   # for directory processing
 
@@ -67,11 +66,6 @@ normalization = AudioNormalization()
 # @brief AudioPlaylist instance under test.
 # @details Provides access to playlist parsing and path-update functionality.
 playlist = AudioPlaylist()
-
-## @var utilities
-# @brief AudioUtilities instance under test.
-# @details Provides access to audio utility functionality.
-utilities = AudioUtilities()
 
 ## @var directory
 # @brief DirectoryProcessing instance under test.
@@ -147,6 +141,91 @@ class TestGuiAudioLeveling(TestCase):
         # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
         cls.converted_src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
 
+        # @todo original source from test models audio normalization suite
+        # directory for "walk" type tests: D:\MusicProcessing\tests\NormalizedMusic
+        # cls.normalized = os.path.join(TESTS_PATH, "NormalizedMusic")
+        # @todo remove superseded by fixtures pattern
+        # the path where converted files will be created D:\MusicProcessing\src\generated_files\Music
+        # cls.norm_path = os.path.join(GENERATED_PATH, MUSIC_TLD)
+
+        # @todo remove superseded by fixtures pattern
+        # audio source files for walk tests; MUST have artist (fld) level in their directory structure; album (sld) is optional
+        # cls.src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
+
+        # @todo remove superseded by fixtures pattern
+        #  for ebu normalization walk top level directory test
+        # cls.normalized_results = []
+        # cls.normalized_results.append(os.path.join(cls.norm_path, "Abba", "Waterloo", "ABBA-Waterloo.mp3"))
+        # cls.normalized_results.append(os.path.join(cls.norm_path, "Crush", "Here", "Crush-Live.mp3"))
+        # cls.normalized_results.append(
+        #     os.path.join(
+        #         cls.norm_path,
+        #         "The Lord of the Rings",
+        #         "The Two Towers",
+        #         "Howard Shore-The Taming Of Smeagol.mp3",
+        #     )
+        # )
+
+        # @todo remove superseded by fixtures pattern
+        # copy input files to converted "walk" directory
+        # for src_normalized in cls.src_file_paths:
+        #     # get the audio file name w/o path
+        #     # eg from D:\MusicProcessing\tests\Music\Abba\Waterloo\ABBA-Waterloo.mp3 -> ABBA-Waterloo.mp3
+        #     file_name = os.path.basename(src_normalized)
+
+        #     # get audio file parent path parts
+        #     # eg D:\MusicProcessing\tests\Music\Abba\Waterloo
+        #     # D:\, MusicProcessing, tests, Music, Abba, Waterloo
+        #     file_path = Path(src_normalized)
+        #     file_parent = file_path.parent
+        #     path_parts = file_parent.parts
+
+        #     # build up the artist & album path, from last 2 elements of file parent path parts
+        #     # eg Abba, Waterloo -> Abba\Waterloo
+        #     full_len = len(path_parts)
+        #     artist_len = full_len - 2
+        #     artist_album = ""
+        #     for i in range(artist_len, full_len):
+        #         artist_album = os.path.join(artist_album, path_parts[i])
+
+        #     # create the destination directory
+        #     # D:\MusicProcessing\tests\NormalizedMusic\Abba\Waterloo\
+        #     dest_dir = os.path.join(cls.normalized, artist_album)
+        #     os.makedirs(dest_dir, exist_ok=True)
+
+        #     # create dest: D:\MusicProcessing\tests\NormalizedMusic\Abba\Waterloo\ABBA-Waterloo.mp3
+        #     dest_path = os.path.join(dest_dir, file_name)
+
+        #     # and copy
+        #     shutil.copy(src_normalized, dest_path)
+
+        # @todo remove moving to cli
+        # cls.ebu_dynamic_src = TEST_MP3_ABBA
+        # cls.ebu_dynamic_res = os.path.join(cls.norm_path, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
+
+        # @todo remove moving to cli
+        # cls.ebu_linear_src = TEST_MP3_CRUSH
+        # cls.ebu_linear_res = os.path.join(cls.norm_path, "Crush", "Here", "Crush-Live.mp3")
+
+        # @todo remove moving to cli
+        # cls.max_vol_src = TEST_MP3_X
+        # cls.peak_max_vol_res = "X Ambassadors-Renegades.mp3 is already at target peak: -3.00 dB, peak normalization not needed"
+        # cls.rms_max_vol_res = f"X Ambassadors-Renegades.mp3 is already at target rms: {float(TP):.2f} dB, rms normalization not needed"
+
+        # @todo remove moving to cli/gui
+        # cls.peak_src = TEST_MP3_CRUSH
+        # cls.peak_res = os.path.join(cls.norm_path, "Crush", "Here", "Crush-Live.mp3")
+        # cls.peak_clipping_res = f"clips by 1.0 dB in {cls.peak_res}"
+
+        # @todo remove moving to cli
+        # cls.rms_clipping_src = TEST_MP3_CRUSH
+        # rms_clipping_path = os.path.join(cls.norm_path, "Crush", "Here", "Crush-Live.mp3")
+        # cls.rms_clipping_res = f"clips by 11.00 dB in {rms_clipping_path}"
+
+        # @todo remove both, moving to cli/gui
+        # cls.rms_src = TEST_MP3_SHORE
+        # cls.rms_res = os.path.join(cls.norm_path, "The Lord of the Rings", "The Two Towers", "Howard Shore-The Taming Of Smeagol.mp3")
+
 
     def setUp(self):
         '''
@@ -185,42 +264,6 @@ class TestGuiAudioLeveling(TestCase):
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 
-        # copy in the fixtures
-        for audio_file in self.converted_src_file_paths:
-            # determine the relative path of the source file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-            # split out folder levels
-            # path_parts = relative_file_path.split(os.sep)
-
-            # # only one audio test fixture without an artist (fld) level, and it's not relevant here
-            # # so will ALWAYS have artist (fld) level; no point to have guard on parts length
-            # artist = path_parts[0]
-
-            # # album (sld) is optional; still need proper target directory structure
-            # if len(path_parts) == 3:
-            #     album = path_parts[1]
-            #     target_dir = os.path.join(self.converted, artist, album)
-            # elif len(path_parts) == 2:
-            #     target_dir = os.path.join(self.converted, artist)
-
-            # # now make the target directory if it doesn't exist and copy files
-            # os.makedirs(target_dir, exist_ok=True)
-            # target_file = os.path.join(target_dir, os.path.basename(audio_file))
-            # shutil.copy2(audio_file, target_file)
-
-            # determine the relative path of the audio file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-
-            # don't need the filename, just the all the folder parts
-            parts = relative_file_path.split(os.sep)[:-1]
-
-            # create the target folders structure from the parts and copy audio with all metadata to it
-            target_path = os.path.join(self.prepped, *parts)
-            os.makedirs(target_path, exist_ok=True)
-            target_file = os.path.join(target_path, os.path.basename(audio_file))
-            shutil.copy2(audio_file, target_file)
-
         # initialize the MainFrame instance for the GUI tests
         self.frame = MainFrame(
             None,
@@ -228,7 +271,6 @@ class TestGuiAudioLeveling(TestCase):
             directory=DirectoryProcessing(),
             metadata=AudioMetadata(),
             normalization=AudioNormalization(),
-            utilities=AudioUtilities(),
             playlist=AudioPlaylist(),
         )
 
@@ -236,6 +278,282 @@ class TestGuiAudioLeveling(TestCase):
         wx.YieldIfNeeded()
         # add cleanup to destroy the frame after the test completes
         self.addCleanup(self._destroy_frame)
+
+
+    # @todo use fixtures pattern
+    def test_clip_check_file(self):
+        '''
+        @brief Test for potential clipping and headroom analysis on a single file.
+
+        @details Verifies the utility processes an individual audio fixture in the top-level music directory.
+
+        @test Happy path.
+
+        @param self {TestGuiClipCheck} The instance of the test class.
+        '''
+
+        # find the source path controls for the test
+        path_control = self.frame.FindWindowByName("clipCheckFilePath")
+        clip_check_button = self.frame.FindWindowByName("clipCheckFile")
+
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(clip_check_button)
+
+        # set the source path in the GUI
+        converted_file = os.path.join(self.converted, "Diamond Rio", "Diamond Rio-Lyin' Eyes.mp3")
+        path_control.SetValue(converted_file)
+        # trigger the clip check by simulating a button click
+        wx.PostEvent(clip_check_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
+        # @todo get the func name instead
+        # wait until the log indicates that clip check has completed
+        self._wait_until(lambda: "clip_check_file completed." in self.frame.mainLog.GetValue(), timeout=20)
+
+        # report path to the output file
+        report_path = os.path.join(self.result_files_dir, f"clip_check_file{RESULT_EXT}")
+
+        # verify output txt file exists
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify file contains expected leveling information
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn("no headroom", content)
+        self.assertIn("peak leveling adjustment", content)
+        self.assertIn("rms clipping amount", content)
+        self.assertIn("ebu linear leveling adjustment", content)
+
+
+    # @todo port to gui audio leveling
+    # @todo use fixtures pattern
+    def test_clip_check_walk(self):
+        '''
+        @brief Test for potential clipping and headroom analysis over a directory walk.
+
+        @details Verifies the utility processes all audio fixtures in the top-level music directory.
+
+        @test Happy path.
+
+        @param self {TestGuiAudioLeveling} The instance of the test class.
+        '''
+
+        # find the source path controls for the test
+        path_control = self.frame.FindWindowByName("clipCheckPath")
+        clip_check_button = self.frame.FindWindowByName("clipCheckDir")
+
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(clip_check_button)
+
+        # set the source path in the GUI
+        path_control.SetValue(self.converted)
+        # trigger the clip check by simulating a button click
+        wx.PostEvent(clip_check_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
+        # @todo get the func name instead
+        # wait until the log indicates that clip check has completed
+        self._wait_until(lambda: "clip_check_walk completed." in self.frame.mainLog.GetValue(), timeout=20)
+
+        # report path to the output file
+        report_path = os.path.join(self.result_files_dir, f"clip_check_file{RESULT_EXT}")
+
+        # verify output txt file exists
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify file contains expected leveling information
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn("no headroom", content)
+        self.assertIn("peak leveling adjustment", content)
+        self.assertIn("rms clipping amount", content)
+        self.assertIn("ebu linear leveling adjustment", content)
+
+
+    # @todo use fixtures pattern
+    def test_normalize_file_with_target(self):
+        '''
+        @brief Test normalization for an audio file with a specified target directory.
+
+        @details Verifies that normalization correctly exports the file to the target directory.
+
+        @test Happy path.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        '''
+
+        # create temp tld and add it to post cleanup
+        temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-unittest--")
+        self.addCleanup(temp_dir.cleanup)
+
+        # create temp target directory inside the temp tld
+        temp_target = os.path.join(temp_dir.name, "Leveled")
+        os.makedirs(temp_target, exist_ok=True)
+
+        normalization.peak_normalize_file(self.peak_src, temp_target, show_spinner=False)
+
+        leveled_file = os.path.join(temp_target, "Crush", "Here", "Crush-Live.mp3")
+        audio_exists = os.path.exists(leveled_file)
+        self.assertTrue(audio_exists)
+
+
+    # @todo use fixtures pattern
+    def test_normalize_walk_with_target(self):
+        '''
+        @brief Test normalization for all audio files in a directory with a specified target directory.
+
+        @details Verifies that three source files are exported under their artist and album directories.
+
+        @test Happy path.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        '''
+
+        # create temp directory and add it to post cleanup
+        temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-unittest--")
+        self.addCleanup(temp_dir.cleanup)
+
+        # create temp source directory inside the temp tld
+        converted_src = os.path.join(temp_dir.name, "Converted")
+        os.makedirs(converted_src, exist_ok=True)
+
+        # populate the converted source directory with the source files and track expected files and directories paths
+        expected_files = set()
+        expected_dirs = set()
+
+        for audio_file in self.src_file_paths:
+            # determine the relative path of the source file with respect to the test root directory
+            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
+            # track the expected files
+            expected_files.add(Path(relative_file_path))
+
+            # split out folder levels
+            path_parts = relative_file_path.split(os.sep)
+
+            # only one audio test fixture without an artist (fld) level, and it's not relevant here
+            # so will ALWAYS have artist (fld) level; no point to have guard on parts length
+            artist = path_parts[0]
+            expected_dirs.add(Path(artist))
+
+            # album (sld) is optional; still need proper target directory structure
+            if len(path_parts) == 3:
+                album = path_parts[1]
+                expected_dirs.add(Path(os.path.join(artist, album)))
+                target_dir = os.path.join(converted_src, artist, album)
+            elif len(path_parts) == 2:
+                target_dir = os.path.join(converted_src, artist)
+
+            # now make the target directory if it doesn't exist
+            os.makedirs(target_dir, exist_ok=True)
+            shutil.copy2(audio_file, os.path.join(target_dir, os.path.basename(audio_file)))
+
+        # create temp target directory inside the temp tld
+        temp_target = os.path.join(temp_dir.name, "Leveled")
+        os.makedirs(temp_target, exist_ok=True)
+
+        normalization.level_normalize_walk(converted_src, LEVEL_PEAK, temp_target, show_spinner=False)
+
+        # collect all files and directories under the target path after normalization
+        target_path = Path(temp_target)
+        # list all entries under the target path recursively
+        entries = list(target_path.rglob("*"))
+        # separate the entries into files and directories relative to the target path
+        leveled_files = {entry.relative_to(target_path) for entry in entries if entry.is_file()}
+        leveled_dirs = {entry.relative_to(target_path) for entry in entries if entry.is_dir()}
+
+        # verify the number of files and directories matches the expected count
+        self.assertEqual(len(leveled_files), len(expected_files))
+        self.assertEqual(len(leveled_dirs), len(expected_dirs))
+        # verify the actual files and directories match the expected ones
+        self.assertEqual(leveled_files, expected_files)
+        self.assertEqual(leveled_dirs, expected_dirs)
+
+
+    # @todo use fixtures pattern
+    def test_normalize_walk_ebu(self):
+        '''
+        @brief Test EBU normalization for all audio files in a directory.
+
+        @details Verifies directory-walk EBU normalization creates every expected output file.
+
+        @test Happy path.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        '''
+
+        normalization.level_normalize_walk(self.normalized, LEVEL_EBU, None, show_spinner=False)
+
+        for audio_file in self.normalized_results:
+            audio_exists = os.path.exists(audio_file)
+            self.assertTrue(audio_exists)
+
+
+    # @todo use fixtures pattern
+    def test_normalize_walk_peak(self):
+        '''
+        @brief Test peak normalization for all audio files in a directory.
+
+        @details Verifies directory-walk peak normalization creates the expected output file.
+
+        @test Happy path.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        '''
+
+        normalization.level_normalize_walk(self.normalized, LEVEL_PEAK, None, show_spinner=False)
+
+        audio_exists = os.path.exists(self.peak_res)
+        self.assertTrue(audio_exists)
+
+
+    # @todo use fixtures pattern
+    def test_normalize_walk_rms(self):
+        '''
+        @brief Test RMS normalization for all audio files in a directory.
+
+        @details Verifies directory-walk RMS normalization creates the expected output file.
+
+        @test Happy path.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        '''
+
+        normalization.level_normalize_walk(self.normalized, LEVEL_RMS, None, show_spinner=False)
+
+        audio_exists = os.path.exists(self.rms_res)
+        self.assertTrue(audio_exists)
+
+
+    # @todo use fixtures pattern
+    def test_peak_normalize_file(self):
+        '''
+        @brief Test peak normalization for an audio file.
+
+        @details Verifies peak normalization creates the expected output file.
+
+        @test Happy path.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        '''
+
+        normalization.peak_normalize_file(self.peak_src, None, show_spinner=False)
+        self.assertTrue(os.path.exists(self.peak_res))
+
+
+    # @todo use fixtures pattern
+    def test_rms_normalize_file(self):
+        '''
+        @brief Test RMS normalization for an audio file.
+
+        @details Verifies RMS normalization creates the expected output file.
+
+        @test Happy path.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        '''
+
+        normalization.rms_normalize_file(self.rms_src, None, show_spinner=False)
+        self.assertTrue(os.path.exists(self.rms_res))
 
 
 if __name__ == "__main__":
