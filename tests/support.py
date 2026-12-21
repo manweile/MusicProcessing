@@ -17,6 +17,7 @@
 import inspect                                              # for test method discovery
 import os                                                   # for file and directory operations
 import shutil                                               # for high-level file operations
+from pathlib import Path                                    # for filesystem path manipulations
 
 # Third-Party Modules
 import wx                                                   # for wxPython GUI components
@@ -192,6 +193,56 @@ def copy_fixtures_to_artists(fixtures: list[str], target: str):
         os.makedirs(target_path, exist_ok=True)
         target_file = os.path.join(target_path, os.path.basename(fixture))
         shutil.copy2(fixture, target_file)
+
+
+def copy_fixtures_with_sets(fixtures: list[str], target: str) -> tuple[set[Path], set[Path]]:
+    '''
+    @brief Copies test fixtures to the target directory while tracking expected files and directories.
+
+    @details Ensures that the fixture is available in the isolated test environment.<br>
+    Folder structure is limited to the artist (fld) level; album subdirectories are optional.
+
+    @note Test fixtures must have an artist (fld) folder level.<br>
+    The fixture root is assumed to be TESTS_TLD; therefore all fixture paths must reside under this directory.<br>
+    Function is coupled to temporary folder structures established in setUp method of the test class that calls function.
+
+    @param fixtures {[str]} Path to the fixture files residing under test top-level directory.
+    @param target {str} Path to the target directory where artist folders should be created.
+
+    @retval tuple[set[Path], set[Path]] Expected files and directories relative to the target directory.
+    '''
+
+    # populate the converted source directory with the source files and track expected files and directories paths
+    expected_files = set()
+    expected_dirs = set()
+
+    for fixture in fixtures:
+        # determine the relative path of the source file with respect to the test root directory
+        relative_file_path = os.path.relpath(fixture, TESTS_TLD)
+        # track the expected files
+        expected_files.add(Path(relative_file_path))
+
+        # split out folder levels
+        path_parts = relative_file_path.split(os.sep)
+
+        # only one audio test fixture without an artist (fld) level, and it's not relevant here
+        # so will ALWAYS have artist (fld) level; no point to have guard on parts length
+        artist = path_parts[0]
+        expected_dirs.add(Path(artist))
+
+        # album (sld) is optional; still need proper target directory structure
+        if len(path_parts) == 3:
+            album = path_parts[1]
+            expected_dirs.add(Path(os.path.join(artist, album)))
+            target_dir = os.path.join(target, artist, album)
+        elif len(path_parts) == 2:
+            target_dir = os.path.join(target, artist)
+
+        # now make the target directory if it doesn't exist
+        os.makedirs(target_dir, exist_ok=True)
+        shutil.copy2(fixture, os.path.join(target_dir, os.path.basename(fixture)))
+
+    return expected_files, expected_dirs
 
 
 def get_method_names(cls) -> list[str]:

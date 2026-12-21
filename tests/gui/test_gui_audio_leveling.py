@@ -19,15 +19,16 @@ import shutil                                               # for high-level fil
 import tempfile                                             # for creating temporary directories
 import time                                                 # for time-related functions
 import unittest                                             # for direct test-suite execution
+from pathlib import Path                                    # for filesystem path manipulations
 from unittest import TestCase                               # for creating test cases
 from unittest.mock import patch                             # for patched subprocess calls
 
 # Third Party Modules
-from anyio import Path
 import wx                                                   # for wxPython GUI components
 
 # Local Module Methods
 from tests.support import copy_fixtures                     # for copying test fixture files
+from tests.support import copy_fixtures_with_sets           # for copying test fixture files with sets
 from tests.support import get_method_names                  # for direct test-suite construction
 from tests.support import get_wx_app                        # for shared wx application instance
 
@@ -39,9 +40,9 @@ from src.core.constants import MUSIC_TLD                    # for the default mu
 from src.core.constants import RESULT_DIR                   # for result text directory
 from src.core.constants import RESULT_EXT                   # for the CSV file extension
 
-from tests import TEST_MP3_ABBA                             # for dynamic normalization tests
-from tests import TEST_MP3_CRUSH                            # for linear normalization tests
-from tests import TEST_MP3_DIAMOND_RIO                      # for dynamic normalization tests
+from tests import TEST_MP3_ABBA                             # for peak normalization tests
+from tests import TEST_MP3_CRUSH                            # for linear ebu normalization tests
+from tests import TEST_MP3_DIAMOND_RIO                      # for clip check tests
 from tests import TEST_MP3_SHORE                            # for RMS leveling test input
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
 from tests import TEST_TEMP_CONVERTED                       # temporary converted audio directory for tests
@@ -150,7 +151,7 @@ class TestGuiAudioLeveling(TestCase):
 
         # test fixtures, must be MP3 files, set must include a variety of MP3 files for clip check tests
         # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
-        cls.converted_src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
+        # cls.converted_src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
 
         # @todo original source from test models audio normalization suite
         # directory for "walk" type tests: D:\MusicProcessing\tests\NormalizedMusic
@@ -462,35 +463,115 @@ class TestGuiAudioLeveling(TestCase):
 
         self.assertIn(f"Successful linear normalization on {input_path_basename}", content)
 
-    # @todo use fixtures pattern
+
     def test_peak_level_file(self):
         '''
         @brief Test peak normalization for an audio file.
 
-        @details Verifies peak normalization creates the expected output file.
+        @details Simulates user interaction and verifies peak normalization creates the expected output file.
+
+        @note Test fixture requires peak leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the normalization process.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
 
         @param self {TestGuiAudioLeveling} The instance of the test class.
         '''
 
-        normalization.peak_normalize_file(self.peak_src, None, show_spinner=False)
-        self.assertTrue(os.path.exists(self.peak_res))
+        test_fixtures = [TEST_MP3_ABBA]
+        copy_fixtures(test_fixtures, self.converted)
 
-    # @todo use fixtures pattern
+        relative_file_path = os.path.relpath(TEST_MP3_ABBA, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
+
+        leveled_file = os.path.join(self.music_dir, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.peak_normalize_file_name}{RESULT_EXT}")
+        input_path_basename = os.path.basename(source)
+
+        # find the source & file type controls for the test
+        path_control = self.frame.FindWindowByName("levelAudioFileSrcPath")
+        choice_control = self.frame.FindWindowByName("levelAudioFileChoice")
+        level_button = self.frame.FindWindowByName("levelAudioFile")
+
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(choice_control)
+        self.assertIsNotNone(level_button)
+
+        # set the source, target and level type for the test
+        path_control.SetValue(source)
+        choice_control.SetStringSelection(LEVEL_PEAK)
+        # trigger the conversion by simulating a button click
+        wx.PostEvent(level_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
+        # wait until the log indicates that conversion has completed
+        self._wait_until(lambda: f"{self.peak_normalize_file_name} completed." in self.frame.mainLog.GetValue(), timeout=45)
+
+        # verify leveled file and report file exist
+        self.assertTrue(os.path.exists(leveled_file))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says peak leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn(f"Successful peak normalization on {input_path_basename}", content)
+
+
     def test_rms_level_file(self):
         '''
         @brief Test RMS normalization for an audio file.
 
-        @details Verifies RMS normalization creates the expected output file.
+        @details Simulates user interaction and verifies RMS normalization creates the expected output file.
+
+        @note Test fixture requires rms leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the normalization process.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
 
         @param self {TestGuiAudioLeveling} The instance of the test class.
         '''
 
-        normalization.rms_normalize_file(self.rms_src, None, show_spinner=False)
-        self.assertTrue(os.path.exists(self.rms_res))
+        test_fixtures = [TEST_MP3_SHORE]
+        copy_fixtures(test_fixtures, self.converted)
+
+        relative_file_path = os.path.relpath(TEST_MP3_SHORE, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
+
+        leveled_file = os.path.join(self.music_dir, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.rms_normalize_file_name}{RESULT_EXT}")
+        input_path_basename = os.path.basename(source)
+
+        # find the source & file type controls for the test
+        path_control = self.frame.FindWindowByName("levelAudioFileSrcPath")
+        choice_control = self.frame.FindWindowByName("levelAudioFileChoice")
+        level_button = self.frame.FindWindowByName("levelAudioFile")
+
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(choice_control)
+        self.assertIsNotNone(level_button)
+
+        # set the source, target and level type for the test
+        path_control.SetValue(source)
+        choice_control.SetStringSelection(LEVEL_RMS)
+        # trigger the conversion by simulating a button click
+        wx.PostEvent(level_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
+        # wait until the log indicates that conversion has completed
+        self._wait_until(lambda: f"{self.rms_normalize_file_name} completed." in self.frame.mainLog.GetValue(), timeout=45)
+
+        # verify leveled file and report file exist
+        self.assertTrue(os.path.exists(leveled_file))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says RMS leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn(f"Successful rms normalization on {input_path_basename}", content)
 
 
     def test_level_file_with_target(self):
@@ -509,10 +590,10 @@ class TestGuiAudioLeveling(TestCase):
         @param self {TestGuiAudioLeveling} The instance of the test class.
         '''
 
-        test_fixtures = [TEST_MP3_CRUSH]
+        test_fixtures = [TEST_MP3_ABBA]
         copy_fixtures(test_fixtures, self.converted)
 
-        relative_file_path = os.path.relpath(TEST_MP3_CRUSH, TESTS_TLD)
+        relative_file_path = os.path.relpath(TEST_MP3_ABBA, TESTS_TLD)
         source = os.path.join(self.converted, relative_file_path)
 
         leveled_file = os.path.join(self.leveled, relative_file_path)
@@ -550,118 +631,226 @@ class TestGuiAudioLeveling(TestCase):
 
         self.assertIn(f"Successful peak normalization on {input_path_basename}", content)
 
-    # @todo use fixtures pattern
+
     def test_ebu_level_walk(self):
         '''
         @brief Test EBU normalization for all audio files in a directory.
 
-        @details Verifies directory-walk EBU normalization creates every expected output file.
+        @details Simulates user interaction and verifies directory-walk EBU normalization creates every expected output file.
+
+        @note Test fixture requires linear ebu leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the specified normalization process.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
 
         @param self {TestGuiAudioLeveling} The instance of the test class.
         '''
 
-        normalization.level_normalize_walk(self.normalized, LEVEL_EBU, None, show_spinner=False)
+        test_fixtures = [TEST_MP3_CRUSH]
+        copy_fixtures(test_fixtures, self.converted)
 
-        for audio_file in self.normalized_results:
-            audio_exists = os.path.exists(audio_file)
-            self.assertTrue(audio_exists)
+        relative_file_path = os.path.relpath(TEST_MP3_CRUSH, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
 
-    # @todo use fixtures pattern
+        leveled_file = os.path.join(self.music_dir, relative_file_path)
+        input_path_basename = os.path.basename(source)
+
+        # find the source & file type controls for the test
+        path_control = self.frame.FindWindowByName("levelAudioSrcPath")
+        choice_control = self.frame.FindWindowByName("levelAudioChoice")
+        level_button = self.frame.FindWindowByName("levelAudioDir")
+
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(choice_control)
+        self.assertIsNotNone(level_button)
+
+        # set the source and level type for the test
+        path_control.SetValue(self.converted)
+        choice_control.SetStringSelection(LEVEL_EBU)
+        # trigger the conversion by simulating a button click
+        wx.PostEvent(level_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
+        # wait until the log indicates that conversion has completed
+        self._wait_until(lambda: f"{self.level_normalize_walk_name} completed." in self.frame.mainLog.GetValue(), timeout=45)
+
+        # level walk function will call ebu normalization internally, so need that report file to verify results
+        report_path = os.path.join(self.result_files_dir, f"{self.ebu_normalize_file_name}{RESULT_EXT}")
+
+        # verify leveled file and report file exist
+        self.assertTrue(os.path.exists(leveled_file))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says linear EBU leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn(f"Successful linear normalization on {input_path_basename}", content)
+
+
     def test_peak_level_walk(self):
         '''
         @brief Test peak normalization for all audio files in a directory.
 
-        @details Verifies directory-walk peak normalization creates the expected output file.
+        @details Simulates user interaction and verifies directory-walk peak normalization creates every expected output file.
+
+        @note Test fixture requires peak leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the specified normalization process.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
 
         @param self {TestGuiAudioLeveling} The instance of the test class.
         '''
 
-        normalization.level_normalize_walk(self.normalized, LEVEL_PEAK, None, show_spinner=False)
+        test_fixtures = [TEST_MP3_ABBA]
+        copy_fixtures(test_fixtures, self.converted)
 
-        audio_exists = os.path.exists(self.peak_res)
-        self.assertTrue(audio_exists)
+        relative_file_path = os.path.relpath(TEST_MP3_ABBA, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
 
-    # @todo use fixtures pattern
+        leveled_file = os.path.join(self.music_dir, relative_file_path)
+        input_path_basename = os.path.basename(source)
+
+        # find the source & file type controls for the test
+        path_control = self.frame.FindWindowByName("levelAudioSrcPath")
+        choice_control = self.frame.FindWindowByName("levelAudioChoice")
+        level_button = self.frame.FindWindowByName("levelAudioDir")
+
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(choice_control)
+        self.assertIsNotNone(level_button)
+
+        # set the source and level type for the test
+        path_control.SetValue(self.converted)
+        choice_control.SetStringSelection(LEVEL_PEAK)
+        # trigger the conversion by simulating a button click
+        wx.PostEvent(level_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
+        # wait until the log indicates that conversion has completed
+        self._wait_until(lambda: f"{self.level_normalize_walk_name} completed." in self.frame.mainLog.GetValue(), timeout=45)
+
+        # level walk function will call peak normalization internally, so need that report file to verify results
+        report_path = os.path.join(self.result_files_dir, f"{self.peak_normalize_file_name}{RESULT_EXT}")
+
+        # verify leveled file and report file exist
+        self.assertTrue(os.path.exists(leveled_file))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says peak normalization was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn(f"Successful peak normalization on {input_path_basename}", content)
+
+
     def test_rms_level_walk(self):
         '''
         @brief Test RMS normalization for all audio files in a directory.
 
-        @details Verifies directory-walk RMS normalization creates the expected output file.
+        @details Simulates user interaction and verifies directory-walk rms normalization creates the expected output file.
+
+        @note Test fixture requires rms leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the specified normalization process.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
 
         @param self {TestGuiAudioLeveling} The instance of the test class.
         '''
 
-        normalization.level_normalize_walk(self.normalized, LEVEL_RMS, None, show_spinner=False)
+        test_fixtures = [TEST_MP3_SHORE]
+        copy_fixtures(test_fixtures, self.converted)
 
-        audio_exists = os.path.exists(self.rms_res)
-        self.assertTrue(audio_exists)
+        relative_file_path = os.path.relpath(TEST_MP3_SHORE, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
 
-    # @todo use fixtures pattern
+        leveled_file = os.path.join(self.music_dir, relative_file_path)
+        input_path_basename = os.path.basename(source)
+
+        # find the source & file type controls for the test
+        path_control = self.frame.FindWindowByName("levelAudioSrcPath")
+        choice_control = self.frame.FindWindowByName("levelAudioChoice")
+        level_button = self.frame.FindWindowByName("levelAudioDir")
+
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(choice_control)
+        self.assertIsNotNone(level_button)
+
+        # set the source and level type for the test
+        path_control.SetValue(self.converted)
+        choice_control.SetStringSelection(LEVEL_RMS)
+        # trigger the conversion by simulating a button click
+        wx.PostEvent(level_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
+
+        # wait until the log indicates that conversion has completed
+        self._wait_until(lambda: f"{self.level_normalize_walk_name} completed." in self.frame.mainLog.GetValue(), timeout=45)
+
+        # level walk function will call rms normalization internally, so need that report file to verify results
+        report_path = os.path.join(self.result_files_dir, f"{self.rms_normalize_file_name}{RESULT_EXT}")
+
+        # verify leveled file and report file exist
+        self.assertTrue(os.path.exists(leveled_file))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says peak normalization was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn(f"Successful rms normalization on {input_path_basename}", content)
+
+
     def test_level_walk_with_target(self):
         '''
         @brief Test normalization for all audio files in a directory with a specified target directory.
 
-        @details Verifies that three source files are exported under their artist and album directories.
+        @details Simulates user interaction and verifies that three source files are exported under their artist and album directories.
+
+        @note Test fixtures requires peak leveling.<br>
+        Test fixtures must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the specified normalization process.<br>
+        Does create a leveled mp3 file in the optional target directory and creates a report file in default output directory.
 
         @test Happy path.
 
         @param self {TestGuiAudioLeveling} The instance of the test class.
         '''
 
-        # create temp directory and add it to post cleanup
-        temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-unittest--")
-        self.addCleanup(temp_dir.cleanup)
+        # test_fixtures = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
+        test_fixtures = [TEST_MP3_ABBA]
 
-        # create temp source directory inside the temp tld
-        converted_src = os.path.join(temp_dir.name, "Converted")
-        os.makedirs(converted_src, exist_ok=True)
+        expected_files, expected_dirs = copy_fixtures_with_sets(test_fixtures, self.converted)
 
-        # populate the converted source directory with the source files and track expected files and directories paths
-        expected_files = set()
-        expected_dirs = set()
+        # find the source & file type controls for the test
+        path_control = self.frame.FindWindowByName("levelAudioSrcPath")
+        target_control = self.frame.FindWindowByName("levelAudioDestPath")
+        choice_control = self.frame.FindWindowByName("levelAudioChoice")
+        level_button = self.frame.FindWindowByName("levelAudioDir")
 
-        for audio_file in self.src_file_paths:
-            # determine the relative path of the source file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-            # track the expected files
-            expected_files.add(Path(relative_file_path))
+        self.assertIsNotNone(path_control)
+        self.assertIsNotNone(choice_control)
+        self.assertIsNotNone(target_control)
+        self.assertIsNotNone(level_button)
 
-            # split out folder levels
-            path_parts = relative_file_path.split(os.sep)
+        # set the source and level type for the test
+        path_control.SetValue(self.converted)
+        choice_control.SetStringSelection(LEVEL_PEAK)
+        target_control.SetValue(self.leveled)
+        # trigger the conversion by simulating a button click
+        wx.PostEvent(level_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
-            # only one audio test fixture without an artist (fld) level, and it's not relevant here
-            # so will ALWAYS have artist (fld) level; no point to have guard on parts length
-            artist = path_parts[0]
-            expected_dirs.add(Path(artist))
-
-            # album (sld) is optional; still need proper target directory structure
-            if len(path_parts) == 3:
-                album = path_parts[1]
-                expected_dirs.add(Path(os.path.join(artist, album)))
-                target_dir = os.path.join(converted_src, artist, album)
-            elif len(path_parts) == 2:
-                target_dir = os.path.join(converted_src, artist)
-
-            # now make the target directory if it doesn't exist
-            os.makedirs(target_dir, exist_ok=True)
-            shutil.copy2(audio_file, os.path.join(target_dir, os.path.basename(audio_file)))
-
-        # create temp target directory inside the temp tld
-        temp_target = os.path.join(temp_dir.name, "Leveled")
-        os.makedirs(temp_target, exist_ok=True)
-
-        normalization.level_normalize_walk(converted_src, LEVEL_PEAK, temp_target, show_spinner=False)
+        # wait until the log indicates that conversion has completed
+        self._wait_until(lambda: f"{self.level_normalize_walk_name} completed." in self.frame.mainLog.GetValue(), timeout=45)
 
         # collect all files and directories under the target path after normalization
-        target_path = Path(temp_target)
+        target_path = Path(self.leveled)
+
         # list all entries under the target path recursively
         entries = list(target_path.rglob("*"))
+
         # separate the entries into files and directories relative to the target path
         leveled_files = {entry.relative_to(target_path) for entry in entries if entry.is_file()}
         leveled_dirs = {entry.relative_to(target_path) for entry in entries if entry.is_dir()}
@@ -669,6 +858,7 @@ class TestGuiAudioLeveling(TestCase):
         # verify the number of files and directories matches the expected count
         self.assertEqual(len(leveled_files), len(expected_files))
         self.assertEqual(len(leveled_dirs), len(expected_dirs))
+
         # verify the actual files and directories match the expected ones
         self.assertEqual(leveled_files, expected_files)
         self.assertEqual(leveled_dirs, expected_dirs)

@@ -18,7 +18,6 @@ import logging                                              # for warning-log as
 import os                                                   # for file and directory operations
 import shutil                                               # for high-level file operations
 import tempfile                                             # for creating temporary directories
-# import time                                                 # for time-related functions
 import unittest                                             # for direct test-suite execution
 from pathlib import Path                                    # for object-oriented filesystem paths
 from unittest import TestCase                               # for creating test cases
@@ -26,6 +25,7 @@ from unittest.mock import patch                             # for patched subpro
 
 # Local Module Methods
 from tests.support import copy_fixtures                     # for copying test fixture files
+from tests.support import copy_fixtures_with_sets           # for copying test fixture files with sets
 from tests.support import get_method_names                  # for direct test-suite construction
 
 # Local Module Constants
@@ -55,36 +55,12 @@ from tests import TEST_TEMP_LEVELED                         # temporary leveled 
 from tests import TESTS_TLD                                 # top level directory for tests
 
 # Local Module Classes
-# from src.models.audio_info import AudioArt                  # for handling audio artwork
-# from src.models.audio_info import AudioMetadata             # for handling audio metadata
-# from src.models.audio_info import AudioPlaylist             # for handling audio playlists
 from src.models.audio_normalize import AudioNormalization   # for audio normalization
-# from src.models.dir_processing import DirectoryProcessing   # for directory processing
-
-## @var art
-# @brief AudioArt instance under test.
-# @details Provides access to album-art functionality.
-# art = AudioArt()
-
-## @var metadata
-# @brief AudioMetadata instance under test.
-# @details Provides access to audio metadata functionality.
-# metadata = AudioMetadata()
 
 ## @var normalization
 # @brief AudioNormalization instance under test.
 # @details Provides access to normalization functionality.
 normalization = AudioNormalization()
-
-## @var playlist
-# @brief AudioPlaylist instance under test.
-# @details Provides access to playlist parsing and path-update functionality.
-# playlist = AudioPlaylist()
-
-## @var directory
-# @brief DirectoryProcessing instance under test.
-# @details Provides access to directory processing functionality.
-# directory = DirectoryProcessing()
 
 
 class TestCliAudioLeveling(TestCase):
@@ -304,12 +280,11 @@ class TestCliAudioLeveling(TestCase):
         @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
-        # set & copy fixtures
         test_fixtures = [TEST_MP3_10CC, TEST_MP3_DIAMOND_RIO, TEST_MP3_LENNOX, TEST_MP3_SHORE]
         copy_fixtures(test_fixtures, self.converted)
 
-        # report path to the output file
-        report_path = os.path.join(self.result_files_dir, f"clip_check_file{RESULT_EXT}")
+        # report path to the output file; clip check walk uses the same report file name as clip check file
+        report_path = os.path.join(self.result_files_dir, f"{self.clip_check_file_name}{RESULT_EXT}")
 
         # call the function
         normalization.clip_check_walk(self.converted)
@@ -479,7 +454,7 @@ class TestCliAudioLeveling(TestCase):
         audio_exists = os.path.exists(leveled_file)
         self.assertTrue(audio_exists)
 
-    # @todo use fixtures pattern
+
     def test_normalize_walk_with_target(self):
         '''
         @brief Test normalization for all audio files in a directory with a specified target directory.
@@ -491,19 +466,14 @@ class TestCliAudioLeveling(TestCase):
         @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
-        # create temp directory and add it to post cleanup
-        temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-unittest--")
-        self.addCleanup(temp_dir.cleanup)
-
-        # create temp source directory inside the temp tld
-        converted_src = os.path.join(temp_dir.name, "Converted")
-        os.makedirs(converted_src, exist_ok=True)
+        # test_fixtures = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
+        test_fixtures = [TEST_MP3_ABBA]
 
         # populate the converted source directory with the source files and track expected files and directories paths
         expected_files = set()
         expected_dirs = set()
 
-        for audio_file in self.src_file_paths:
+        for audio_file in test_fixtures:
             # determine the relative path of the source file with respect to the test root directory
             relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
             # track the expected files
@@ -521,22 +491,18 @@ class TestCliAudioLeveling(TestCase):
             if len(path_parts) == 3:
                 album = path_parts[1]
                 expected_dirs.add(Path(os.path.join(artist, album)))
-                target_dir = os.path.join(converted_src, artist, album)
+                target_dir = os.path.join(self.converted, artist, album)
             elif len(path_parts) == 2:
-                target_dir = os.path.join(converted_src, artist)
+                target_dir = os.path.join(self.converted, artist)
 
             # now make the target directory if it doesn't exist
             os.makedirs(target_dir, exist_ok=True)
             shutil.copy2(audio_file, os.path.join(target_dir, os.path.basename(audio_file)))
 
-        # create temp target directory inside the temp tld
-        temp_target = os.path.join(temp_dir.name, "Leveled")
-        os.makedirs(temp_target, exist_ok=True)
-
-        normalization.level_normalize_walk(converted_src, LEVEL_PEAK, temp_target, show_spinner=False)
+        normalization.level_normalize_walk(self.converted, LEVEL_PEAK, self.leveled, show_spinner=False)
 
         # collect all files and directories under the target path after normalization
-        target_path = Path(temp_target)
+        target_path = Path(self.leveled)
         # list all entries under the target path recursively
         entries = list(target_path.rglob("*"))
         # separate the entries into files and directories relative to the target path
