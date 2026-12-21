@@ -1339,12 +1339,12 @@ class MainFrame(wx.Frame):
             wx.EVT_BUTTON, lambda evt: self.eventHandlers.on_browse_dir(evt, self.levelAudioFileDestPath))
 
         # level type drop list for single file leveling
-        self.levelAudioFileChoice = wx.Choice(filePanel, choices=LEVEL_TYPES, name="levelAudioChoice")
+        self.levelAudioFileChoice = wx.Choice(filePanel, choices=LEVEL_TYPES, name="levelAudioFileChoice")
         self.levelAudioFileChoice.SetSelection(0)
         self.levelAudioFileChoice.SetToolTip("Select normalization type: ebu (loudness), peak (peak level), or rms (RMS level)")
 
         # create the single file leveling button for the level audio file
-        self.levelAudioFile = wx.Button(filePanel, label="Level Audio File")
+        self.levelAudioFile = wx.Button(filePanel, label="Level Audio File", name="levelAudioFile")
         self.levelAudioFile.Bind(wx.EVT_BUTTON, self.eventHandlers.on_level_file)
 
         # add info text controls to the grid layout

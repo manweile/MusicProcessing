@@ -18,21 +18,21 @@ import logging                                              # for warning-log as
 import os                                                   # for file and directory operations
 import shutil                                               # for high-level file operations
 import tempfile                                             # for creating temporary directories
-import time                                                 # for time-related functions
+# import time                                                 # for time-related functions
 import unittest                                             # for direct test-suite execution
 from pathlib import Path                                    # for object-oriented filesystem paths
 from unittest import TestCase                               # for creating test cases
 from unittest.mock import patch                             # for patched subprocess calls
 
 # Local Module Methods
-from tests.support import copy_all_fixtures                 # for copying test fixtures along with co-located folder art
+from tests.support import copy_fixtures                     # for copying test fixture files
 from tests.support import get_method_names                  # for direct test-suite construction
 
 # Local Module Constants
-from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
-from src.core.constants import FOLDER_ART                   # directory containing folder art images
-from src.core.constants import M3U_EXT                      # file extension for M3U playlist files
-from src.core.constants import MP3_EXT                      # file extension for MP3 audio files
+# from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
+# from src.core.constants import FOLDER_ART                   # directory containing folder art images
+# from src.core.constants import M3U_EXT                      # file extension for M3U playlist files
+# from src.core.constants import MP3_EXT                      # file extension for MP3 audio files
 from src.core.constants import MUSIC_TLD                    # top level directory for music files
 from src.core.constants import LEVEL_EBU                    # EBU level for normalization
 from src.core.constants import LEVEL_RMS                    # RMS level for normalization
@@ -41,13 +41,14 @@ from src.core.constants import RESULT_DIR                   # directory for stor
 from src.core.constants import RESULT_EXT                   # file extension for result files
 from src.core.constants import TP                           # target peak level for normalization
 
+from tests import TEST_MP3_10CC                             # for EBU dynamic leveling test input
 from tests import TEST_MP3_ABBA                             # for dynamic normalization tests
 from tests import TEST_MP3_CRUSH                            # for linear normalization tests
-from tests import TEST_MP3_SHORE                            # for RMS leveling test input
 from tests import TEST_MP3_DIAMOND_RIO                      # for additional test coverage
+from tests import TEST_MP3_LENNOX                           # for at-target-peak clip-check input
+from tests import TEST_MP3_SHORE                            # for RMS leveling test input
 from tests import TEST_WAV_NONE                             # for extant test input
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
-from tests import TEST_TEMP_PREPPED                         # temporary prepped directory for tests
 from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
 from tests import TEST_TEMP_CONVERTED                       # temporary converted directory for tests
 from tests import TEST_TEMP_LEVELED                         # temporary leveled directory for tests
@@ -209,12 +210,7 @@ class TestCliAudioLeveling(TestCase):
         @param self {TestCliAudioLeveling} Test instance receiving the setup environment.
         '''
 
-        # # create temp prepped folder for source files and ensure cleanup after the test cases
-        # self.prepped = os.path.join(self.temp_dir.name, TEST_TEMP_PREPPED)
-        # os.makedirs(self.prepped, exist_ok=True)
-        # self.addCleanup(shutil.rmtree, self.prepped, ignore_errors=True)
-
-        # create optional target folder for converted files and ensure cleanup after the test cases
+        # create source folder for converted files and ensure cleanup after the test cases
         self.converted = os.path.join(self.temp_dir.name, TEST_TEMP_CONVERTED)
         os.makedirs(self.converted, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.converted, ignore_errors=True)
@@ -231,11 +227,11 @@ class TestCliAudioLeveling(TestCase):
         os.makedirs(self.generated_files, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.generated_files, ignore_errors=True)
 
-        # create default output music location where converted audio will be stored
-        self.music = os.path.join(self.generated_files, MUSIC_TLD)
-        os.makedirs(self.music, exist_ok=True)
+        # create default output location where converted files will be stored
+        self.music_dir = os.path.join(self.generated_files, MUSIC_TLD)
+        os.makedirs(self.music_dir, exist_ok=True)
 
-        # create default output result location where reports will be stored
+        # create result_files subdirectory where reports will be stored
         self.result_files_dir = os.path.join(self.generated_files, RESULT_DIR)
         os.makedirs(self.result_files_dir, exist_ok=True)
 
@@ -247,35 +243,39 @@ class TestCliAudioLeveling(TestCase):
         generated_path_patcher.start()
         self.addCleanup(generated_path_patcher.stop)
 
-        # get the function names for reporting purposes
-        # self.convert_file_name = metadata.convert_file.__name__
+        self.clip_check_file_name = normalization.clip_check_file.__name__
+        self.clip_check_walk_name = normalization.clip_check_walk.__name__
+        self.ebu_normalize_file_name = normalization.ebu_normalize_file.__name__
+        self.peak_normalize_file_name = normalization.peak_normalize_file.__name__
+        self.rms_normalize_file_name = normalization.rms_normalize_file.__name__
+        self.level_normalize_walk_name = normalization.level_normalize_walk.__name__
 
-    # @todo use fixtures pattern
+
     def test_clip_check_file(self):
         '''
         @brief Test for potential clipping and headroom analysis on a single file.
 
-        @details Verifies the utility processes an individual audio fixture in the top-level music directory.
+        @details Verifies the specified MP3 file is analyzed for potential clipping and headroom.
+
+        @note Test coupled to actual ffmpeg loudnorm and volumedetect filter results for test fixture.<br>
+        Test fixture must be mp3 audio file with valid headroom, leveling, and clipping characteristics.
 
         @test Happy path.
 
-        @param self {TestGuiClipCheck} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
-        # find the source path controls for the test
-        path_control = self.frame.FindWindowByName("clipCheckFilePath")
-        clip_check_button = self.frame.FindWindowByName("clipCheckFile")
+        test_fixture = [TEST_MP3_DIAMOND_RIO]
+        copy_fixtures(test_fixture, self.converted)
 
-        self.assertIsNotNone(path_control)
-        self.assertIsNotNone(clip_check_button)
-
-        # set the source path in the GUI
-        converted_file = os.path.join(self.converted, "Diamond Rio", "Diamond Rio-Lyin' Eyes.mp3")
-
-        # call the function
+        # specify the source path for the test
+        relative_file_path = os.path.relpath(TEST_MP3_DIAMOND_RIO, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
 
         # report path to the output file
-        report_path = os.path.join(self.result_files_dir, f"clip_check_file{RESULT_EXT}")
+        report_path = os.path.join(self.result_files_dir, f"{self.clip_check_file_name}{RESULT_EXT}")
+
+        normalization.clip_check_file(source)
 
         # verify output txt file exists
         self.assertTrue(os.path.exists(report_path))
@@ -289,24 +289,30 @@ class TestCliAudioLeveling(TestCase):
         self.assertIn("rms clipping amount", content)
         self.assertIn("ebu linear leveling adjustment", content)
 
-    # @todo use fixtures pattern
+
     def test_clip_check_walk(self):
         '''
         @brief Test for potential clipping and headroom analysis over a directory walk.
 
         @details Verifies the utility processes all audio fixtures in the top-level music directory.
 
+        @note Test coupled to actual ffmpeg loudnorm and volumedetect filter results for test fixtures.<br>
+        Test fixtures must be mp3 audio files with valid headroom, leveling, and clipping characteristics.
+
         @test Happy path.
 
-        @param self {TestGuiAudioLeveling} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         # set & copy fixtures
-
-        # call the function
+        test_fixtures = [TEST_MP3_10CC, TEST_MP3_DIAMOND_RIO, TEST_MP3_LENNOX, TEST_MP3_SHORE]
+        copy_fixtures(test_fixtures, self.converted)
 
         # report path to the output file
         report_path = os.path.join(self.result_files_dir, f"clip_check_file{RESULT_EXT}")
+
+        # call the function
+        normalization.clip_check_walk(self.converted)
 
         # verify output txt file exists
         self.assertTrue(os.path.exists(report_path))
@@ -315,19 +321,29 @@ class TestCliAudioLeveling(TestCase):
         with open(report_path, "r") as f:
             content = f.read()
 
+        self.assertIn("headroom available", content)
         self.assertIn("no headroom", content)
+
         self.assertIn("peak leveling adjustment", content)
+        self.assertIn("already at target peak", content)
+
+        self.assertIn("rms leveling adjustment", content)
         self.assertIn("rms clipping amount", content)
+
+        self.assertIn("ebu dynamic leveling required", content)
         self.assertIn("ebu linear leveling adjustment", content)
 
 
-    def test_clip_check_file_rejects_non_mp3(self):
+    def test_clip_check_file_non_mp3(self):
         '''
         @brief Tests clip checking rejects files that are not MP3s.
 
         @details Verifies unsupported input raises ValueError before analysis begins.
 
-        @note Test is coupled to function raised error message containing "is not an mp3"
+        @note Test fixture must not be an MP3 file.<br>
+        Test is coupled to function raised error and logged message.<br>
+        Uses assertRaisesRegex to verify the ValueError and expected error message is raised for non-MP3 files.
+
         @test Error case.
 
         @param self {TestCliAudioLeveling} The instance of the test class.
@@ -336,47 +352,94 @@ class TestCliAudioLeveling(TestCase):
         with self.assertRaisesRegex(ValueError, "is not an mp3"):
             normalization.clip_check_file(TEST_WAV_NONE)
 
-    # @todo use fixtures pattern
+
     def test_ebu_normalize_dynamic(self):
         '''
         @brief Test dynamic EBU normalization for an audio file.
 
         @details Verifies dynamic EBU normalization creates the expected output file.
 
+        @note Test fixture must be mp3 file with headroom and leveling characteristics requiring EBU normalization.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
+
         @test Happy path.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
-        normalization.ebu_normalize_file(self.ebu_dynamic_src, None, show_spinner=False)
-        self.assertTrue(os.path.exists(self.ebu_dynamic_res))
+        test_fixtures = [TEST_MP3_10CC]
+        copy_fixtures(test_fixtures, self.converted)
 
-    # @todo use fixtures pattern
+        relative_file_path = os.path.relpath(TEST_MP3_10CC, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
+
+        leveled_file = os.path.join(self.music_dir, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.ebu_normalize_file_name}{RESULT_EXT}")
+        input_path_basename = os.path.basename(source)
+
+        normalization.ebu_normalize_file(source, target=None, show_spinner=False, progress=None)
+
+        # verify leveled file and report file exist
+        self.assertTrue(os.path.exists(leveled_file))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says dynamic EBU leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn(f"Successful dynamic normalization on {input_path_basename}", content)
+
+
     def test_ebu_normalize_linear(self):
         '''
         @brief Test linear EBU normalization for an audio file.
 
         @details Verifies linear EBU normalization creates the expected output file.
 
+        @note Test fixture must be mp3 file with headroom and leveling characteristics requiring linear EBU normalization.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
+
         @test Happy path.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
-        normalization.ebu_normalize_file(self.ebu_linear_src, None, show_spinner=False)
-        self.assertTrue(os.path.exists(self.ebu_linear_res))
+        test_fixtures = [TEST_MP3_CRUSH]
+        copy_fixtures(test_fixtures, self.converted)
 
-    # @todo split into 3
-    # @todo use fixtures pattern
-    def test_normalization_methods_reject_non_mp3_files(self):
+        relative_file_path = os.path.relpath(TEST_MP3_CRUSH, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
+
+        leveled_file = os.path.join(self.music_dir, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.ebu_normalize_file_name}{RESULT_EXT}")
+        input_path_basename = os.path.basename(source)
+
+        normalization.ebu_normalize_file(source, target=None, show_spinner=False, progress=None)
+
+        # verify leveled file and report file exist
+        self.assertTrue(os.path.exists(leveled_file))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says dynamic EBU leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn(f"Successful linear normalization on {input_path_basename}", content)
+
+
+    def test_normalization_methods_non_mp3_files(self):
         '''
-        @brief Tests normalization methods reject files that are not MP3s.
+        @brief Tests all normalization methods reject files that are not MP3s.
 
         @details Verifies each MP3-only normalization method raises ValueError for unsupported input.
 
+        @note Test fixture must not be an MP3 file.<br>
+        Test is coupled to function raised error and logged message.<br>
+        Uses assertRaisesRegex to verify the ValueError and expected error message is raised for non-MP3 files.
+
         @test Error case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         methods = [
@@ -388,7 +451,7 @@ class TestCliAudioLeveling(TestCase):
         for method in methods:
             with self.subTest(method=method.__name__):
                 with self.assertRaisesRegex(ValueError, "is not an mp3"):
-                    method("not-an-mp3.wav", show_spinner=False)
+                    method(TEST_WAV_NONE, show_spinner=False)
 
     # @todo use fixtures pattern
     def test_normalize_file_with_target(self):
@@ -399,7 +462,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Happy path.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         # create temp tld and add it to post cleanup
@@ -425,7 +488,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Happy path.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         # create temp directory and add it to post cleanup
@@ -496,7 +559,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Happy path.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         normalization.level_normalize_walk(self.normalized, LEVEL_EBU, None, show_spinner=False)
@@ -514,7 +577,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Happy path.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         normalization.level_normalize_walk(self.normalized, LEVEL_PEAK, None, show_spinner=False)
@@ -531,7 +594,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Happy path.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         normalization.level_normalize_walk(self.normalized, LEVEL_RMS, None, show_spinner=False)
@@ -548,7 +611,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Happy path.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         normalization.peak_normalize_file(self.peak_src, None, show_spinner=False)
@@ -566,7 +629,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Edge case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         module = f"{normalization.__module__}"
@@ -590,7 +653,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Edge case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         @param mock_get_volume_info {Mock} Mocked volume-information provider returning the target peak.
         '''
 
@@ -612,7 +675,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Happy path.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         normalization.rms_normalize_file(self.rms_src, None, show_spinner=False)
@@ -629,7 +692,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Edge case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
         module = f"{normalization.__module__}"
@@ -653,7 +716,7 @@ class TestCliAudioLeveling(TestCase):
 
         @test Edge case.
 
-        @param self {TestAudioNormalization} The instance of the test class.
+        @param self {TestCliAudioLeveling} The instance of the test class.
         @param mock_get_volume_info {Mock} Mocked volume-information provider.
         '''
 

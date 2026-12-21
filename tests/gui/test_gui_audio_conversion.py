@@ -217,7 +217,7 @@ class TestGuiAudioConversion(TestCase):
         '''
         @brief Test case for converting an audio file.
 
-        @details Verifies audio file was converted to mp3, created in default output location, and report file was generated.
+        @details Simulates user interaction to verify audio file was converted to mp3 in default output location.
 
         @note Test fixture must have a co-located album art file.<br>
         Test fixture audio file type must be supported for conversion.<br>
@@ -254,7 +254,6 @@ class TestGuiAudioConversion(TestCase):
         # trigger the conversion by simulating a button click
         wx.PostEvent(convert_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
-        # @todo get the func name instead
         # wait until the log indicates that conversion has completed
         self._wait_until(lambda: f"{self.convert_file_name} completed." in self.frame.mainLog.GetValue(), timeout=30)
 
@@ -269,7 +268,7 @@ class TestGuiAudioConversion(TestCase):
         '''
         @brief Test case for converting an audio file with a specified target using the GUI.
 
-        @details Verifies audio file was converted to mp3, created in optional output location, and report file was generated.
+        @details Simulates user interaction to verify audio file was converted to mp3 in optional output location.
 
         @note Test fixture must have a co-located album art file.<br>
         Test fixture audio file type must be supported for conversion.<br>
@@ -288,7 +287,7 @@ class TestGuiAudioConversion(TestCase):
         # specify the source, optional target, and expected result files for conversion
         relative_file_path = os.path.relpath(TEST_FLAC_CREAM_BADGE, TESTS_TLD)
         source = os.path.join(self.prepped, relative_file_path)
-        target = os.path.join(self.music)
+        target = os.path.join(self.converted)
 
         # get the artist and album name dynamically, must handle any folder depth
         parts = relative_file_path.split(os.sep)[:-1]
@@ -328,7 +327,7 @@ class TestGuiAudioConversion(TestCase):
         '''
         @brief Test case for converting an entire directory of audio files using the GUI.
 
-        @details Verifies audio files were converted to mp3, created in default output location, and folder/files counts are correct.
+        @details Simulates user interaction to verify audio files were converted to mp3.
 
         @note Test fixture must have a co-located album art file, and file types must be supported for conversion.<br>
         Test fixture audio file and co-located album art files must be copied to the temporary source folder.<br>
@@ -371,7 +370,7 @@ class TestGuiAudioConversion(TestCase):
         '''
         @brief Test case for converting an entire directory of audio files with a specified target using the GUI.
 
-        @details Verifies audio files were converted to mp3, created in optional output location, and folder/files counts are correct.
+        @details Simulates user interaction to verify audio files were converted to mp3 in optional output location.
 
         @note Test fixture must have a co-located album art file, and file types must be supported for conversion.<br>
         Test fixture audio file and co-located album art files must be copied to the temporary source folder.<br>
@@ -416,7 +415,7 @@ class TestGuiAudioConversion(TestCase):
         '''
         @brief Test audio conversion from all valid audio files with a specified type.
 
-        @details Verifies specified audio files were converted to mp3, created in default output location, and folder/files counts are correct.
+        @details Simulates user interaction to verify specified audio files were converted to mp3.
 
         @note Test fixture must have a co-located album art file, and file types must be supported for conversion.<br>
         Test fixture audio file and co-located album art files must be copied to the temporary source folder.<br>

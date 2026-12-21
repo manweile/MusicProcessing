@@ -771,9 +771,10 @@ class AudioNormalization():
 
             normalization_type = normalize_data.get("normalization_type")
             if normalization_type == "dynamic":
-                result_type_text = f"FFMPEG used {normalization_type} normalization on {input_path_basename}"
+                # result_type_text = f"FFMPEG used {normalization_type} normalization on {input_path_basename}"
+                result_type_text = f"Successful {normalization_type} normalization on {input_path_basename}"
             elif normalization_type == "linear":
-                result_type_text = f"Successful linear normalization on {input_path_basename}"
+                result_type_text = f"Successful {normalization_type} normalization on {input_path_basename}"
 
             results_text = result_type_text + total_time_text
 

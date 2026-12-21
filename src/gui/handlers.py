@@ -483,7 +483,7 @@ class EventHandlers:
             if not self._validate_dir(tld):
                 return
 
-            self.mainFrame.taskRunner.run_task(self.utilities.clip_check_walk, tld)
+            self.mainFrame.taskRunner.run_task(self.normalization.clip_check_walk, tld)
 
         except Exception as e_error:
             wx.MessageBox(f"An error occurred: {e_error}", "Error", wx.ICON_ERROR)
@@ -509,7 +509,7 @@ class EventHandlers:
             if not self._validate_file(path):
                 return
 
-            self.mainFrame.taskRunner.run_task(self.utilities.clip_check_file, path)
+            self.mainFrame.taskRunner.run_task(self.normalization.clip_check_file, path)
 
         except Exception as e_error:
             wx.MessageBox(f"An error occurred: {e_error}", "Error", wx.ICON_ERROR)
