@@ -433,6 +433,7 @@ class AudioNormalization():
         true_peak = float(TP)
 
         try:
+            # @todo should log not mp3 error before raising ValueError and needs exception handler; test suite will need change too
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
                 raise ValueError(f"{file_path} is not an mp3")
@@ -654,7 +655,7 @@ class AudioNormalization():
         txt_filename = inspect.currentframe().f_code.co_name
 
         try:
-            # @todo if not mp3, what point is path info call?
+            # @todo should log not mp3 error before raising ValueError and needs exception handler; test suite will need change too
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
                 raise ValueError(f"{file_path} is not an mp3")
@@ -829,6 +830,7 @@ class AudioNormalization():
         txt_filename = inspect.currentframe().f_code.co_name
 
         try:
+            # @todo should log not mp3 error before raising ValueError and needs exception handler; test suite will need change too
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
                 raise ValueError(f"{file_path} is not an mp3")
@@ -959,7 +961,7 @@ class AudioNormalization():
         txt_filename = inspect.currentframe().f_code.co_name
 
         try:
-            # @todo if not mp3, what point is path info call?
+            # @todo should log not mp3 error before raising ValueError and needs exception handler; test suite will need change too
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
                 raise ValueError(f"{file_path} is not an mp3")
@@ -1102,10 +1104,7 @@ class AudioNormalization():
                         self.rms_normalize_file(input_file_path, target, show_spinner, progress)
 
         except Exception as e_error:
-            logger.exception(
-                f"Exception {type(e_error).__name__} on {input_file_path} while walking {tld_path} "
-                f"to {norm_type} normalize audio files",
-                stack_info=True,
-            )
+            err_msg = f"Exception {type(e_error).__name__} on {input_file_path} while walking {tld_path} to {norm_type} normalize audio files"
+            logger.exception(err_msg, stack_info=True)
             raise e_error
     # @}

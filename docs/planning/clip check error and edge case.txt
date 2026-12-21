@@ -1,0 +1,23 @@
+test_clip_check_leveling
+    TEST_MP3_CRUSH alone covers all four outcomes:
+      headroom, peak adjustment +4.00 dB, RMS clipping 11.00 dB, and EBU linear adjustment +0.77 dB.
+      Update the expected values.
+
+test_clip_check_no_headroom
+  TEST_MP3_DIAMOND_RIO:
+    peak adjustment -3.00 dB, RMS clipping 13.00 dB.
+
+test_clip_check_already_at_target
+  TEST_MP3_LENNOX covers peak.
+  No analyzed fixture covers target RMS; mock that case separately.
+
+test_clip_check_ebu_dynamic_required
+  Bear McCreary covers excessive loudness range without excessive true peak; TEST_MP3_10CC covers excessive true peak.
+  Bear McCreary currently has no shared fixture constant
+
+test_clip_check_ebu_already_at_target
+  No analyzed fixture matches; mock EBU measurements.
+
+test_clip_check_bad_target
+  Use a real fixture such as TEST_MP3_CRUSH and patch TP to "2.0".
+

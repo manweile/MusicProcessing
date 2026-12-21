@@ -7,22 +7,56 @@ NOT DISPOSED:
 ------------------------------------------------------------------------------------------------------------------------------------------------------
 
 PROJECT WIDE:
-  1) add input location for albumArt location
-    a) instead of relying on hard coded folder location, add album art folder input entry set_album_art function
-    b) large refactor, means changing:
+  1) add option input location for AlbumArt location
+    a) add optional album art folder input entry set_album_art function
+    b) retain default location
+    c) also change name to album_art
+    d) large refactor, means changing:
       i) model & model unit test
       ii) gui & gui function test
       iii) cli and cli unit test
       iv) workflow markdown
-    c) benefits:
-      i) uncouples from fixed folder structure
-      ii) removes generated_files mocking requirement from model & gui tests
   TODO
 
   2) look at if can populate all empty __init__.py to export classes
     a) makes import statements shorter
     b) but can't introduce circular references
     c) src\controllers\__init__.py, src\gui\__init__.py
+  TODO
+
+  3) modify "walk" type functions that call a single file function with a report write
+    a) modify the walk function & single file function to append write report
+      i) convert_file & convert_walk; normalize_filename & normalize_filename_walk; ebu/peak/rms_normalize_file & level_normalize_walk
+      ii) follow clip_check_file & clip_check_walk pattern
+    b) will mean test case modifications
+  TODO
+
+  4) think about modifying extract_album_art & extract_walk to write a report
+    a) follow clip_check_file & clip_check_walk pattern
+    b) will mean test case modifications
+  TODO
+
+  5) think about modifying set_album_art, rename_album_directories, remove_empty_albums, remove_pattern, and remove_set_list to write a report
+    a) they don't call a single file function, use create_albums_dirs csv report writing pattern
+    b) will mean test case modifications
+  TODO
+
+  6) How do I log warnings?
+    a) warnings are not fatal, but user does need to know.
+      i) currently neither CLI or GUI mode inform user
+    b) test case: run extract art on D:\MusicProcessing\tests\Music\Crush\Here\No_tag_Crush-Live.mp3
+      this file has no art at all, so extract_album_art will log into debug.log, info.log, warning.log, main.log, audio_art.log
+      but the gui will show success!!
+      Need to check on what CLI does.
+      Do I need to throw a MusicProcessing Error in extract_album_art? Note this will probably change tests
+      Also, there are other model functions that have this pattern - write to a log file
+      Basically, have to inspect and think about every logger.info and logger.warning.
+      Some of the logger.warnings may need to be upgraded to actually throwing an exception.
+    c) test_audio_playlist.test_update_playlist has a patch for logger.warning; changes made may impact this
+  TODO
+
+  7) think about renaming Music to music_files
+    a) just to keep things looking clean
   TODO
 TODO
 
@@ -191,28 +225,6 @@ ENVIRONMENT:
           so they just raise the exception up the chain
           Note that this pattern is why almost every function has a generic "except Exception as e_error:"
   TODO
-
-  6) How do I log warnings?
-    a) warnings are not fatal, but user does need to know.
-      i) currently neither CLI or GUI mode inform user
-    b) test case: run extract art on D:\MusicProcessing\tests\Music\Crush\Here\No_tag_Crush-Live.mp3
-      this file has no art at all, so extract_album_art will log into debug.log, info.log, warning.log, main.log, audio_art.log
-      but the gui will show success!!
-      Need to check on what CLI does.
-      Do I need to throw a MusicProcessing Error in extract_album_art? Note this will probably change tests
-      Also, there are other model functions that have this pattern - write to a log file
-      Basically, have to inspect and think about every logger.info and logger.warning.
-      Some of the logger.warnings may need to be upgraded to actually throwing an exception.
-    c) test_audio_playlist.test_update_playlist has a patch for logger.warning; changes made may impact this
-  TODO
-
-  7) think about renaming AlbumArt
-    a) use album_art instead; more in keeping with other resource directory names
-  TODO
-
-  8) think about renaming Music to music_files
-    a) just to keep things looking clean
-  TODO
 TODO
 
 ------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -234,23 +246,17 @@ CI/CD:
   TODO
 IN PROGRESS
 
-
 ------------------------------------------------------------------------------------------------------------------------------------------------------
 
 MODELS:
-  1) rename_album_directories should write a report
-    a) will require changes to test_models_audio_metadata
-    b) will require changes to test_gui_name_management
-  TODO
-
-  2) get_audio_file_list has 1 bug
+  1) get_audio_file_list has 1 bug
     a) file paths with a comma in them are adding a extra column to output csv
     eg:
     d:\MusicProcessing\tests\Music\Albert Collins\Best Of The Blues, Vol. 1\Albert Collins - Trash Talkin'.mp3;.mp3
     d:\MusicProcessing\tests\Music\Creedence Clearwater Revival\Chronicle, Vol. 1\Creedence Clearwater Revival-Fortunate Son.wma;.wma
   TODO
 
-  3) private utilities
+  2) private utilities
     a) think about renaming all private utility functions to _* or __*
       i) remember that _func and __func defs require different unit test handling
     b) only CLI/GUI exposed defs would have *_* name pattern
@@ -263,13 +269,13 @@ MODELS:
     d) does make for cleaner & more readable API structure
   TODO
 
-  4) think about refactoring package naming/structure
+  3) think about refactoring package naming/structure
     a) src.models.audio_info -> audio_info maybe not necessary
     b) src.models.audio_normalize -> audio_normalize maybe not necessary
     c) src.models.dir_processing -> dir_processing maybe not necessary
   TODO
 
-  5) display logger.info messages
+  4) display logger.info messages
     a) go through and remove unnecessary logger.info
     b) some info's user needs to know
     c) in gui mode, need to display in log pane
@@ -284,7 +290,18 @@ MODELS:
     b) also requires get_tags_walk rebuild
   TODO
 
-  7) get copilot to do analysis of functions using os.walk, os.listdir and glob
+  7) think about exposing get_media_info ie for just 1 file
+    a) it returns a dict, relatively easy to save dict in txt or csv File as well
+    b) still don't want terminal output, so CLI usage would have to ignore the output
+    c) GUI usage would also ignore dict, but eventually use csv/txt output
+  TODO
+
+  8) think about adding a get_tags_info ie for just 1 file
+    a) would probably look very similar to an exposed for CLI get_media_info for 1 file
+    b) will require new model def and rework of existing get_tags_walk
+  TODO
+
+  9) get copilot to do analysis of functions using os.walk, os.listdir and glob
     a) i want to know what is fastest and cheapest in resources, especially whn I am get nested 2 or 3 levels
   IN PROGRESS
 IN PROGRESS
@@ -324,17 +341,6 @@ CLI:
       }
     b) change matching function defs
       eg: def convert_walk                                    ->convert_file_walk
-  TODO
-
-  3) think about exposing get_media_info ie for just 1 file
-    a) it returns a dict, relatively easy to save dict in txt or csv File as well
-    b) still don't want terminal output, so CLI usage would have to ignore the output
-    c) GUI usage would also ignore dict, but eventually use csv/txt output
-  TODO
-
-  4) think about adding a get_tags_info ie for just 1 file
-    a) would probably look very similar to an exposed for CLI get_media_info for 1 file
-    b) will require new model def and rework of existing get_tags_walk
   TODO
 TODO
 
@@ -403,10 +409,6 @@ TESTING:
       iii) quite possibly faster test execution time
   IN PROGRESS
 
-  2) add a test for get_ebu_loudness_info
-    a) missed it somehow
-  TODO
-
   3) Think about threading test suite
     a) will require extreme care where test suites create temp directories
       i) may need unique hard coded names in setUpClass functions
@@ -457,26 +459,5 @@ TESTING:
 
   6) determine which tests till need to exist after MVC refactor is done
     a) planning markdown milestone 10 not explicit in that respect
-  IN PROGRESS
-
-  7) consider bringing the nested tests out as main tests
-    a) sometimes they don't run
-    b) minor PITA checking UI count vs terminal count
-      i) 3 in TestAudioArt.test_unpack_asf_image_malformed_data: COMPLETED
-        image payload is truncated
-        MIME type is missing its terminator
-        missing its header
-      ii) 4 in TestAudioMetadata.test_update_genres_from_csv_invalid_input:
-        "blank"
-        "duplicate"
-        "header"
-        "unsorted"
-      iii) 3 in TestAudioNormalization.test_normalization_methods_reject_non_mp3_files:
-        ebu_normalize_file
-        peak_normalize_file
-        rms_normalize_file
-      iv) 2 in TestDirectoryProcessing.test_get_audio_file_rejects_lower_level_paths:
-        start_path = D:\MusicProcessing\tests\Music\Abba
-        start_path = D:\MusicProcessing\tests\Music\Abba\Waterloo
   IN PROGRESS
 IN PROGRESS

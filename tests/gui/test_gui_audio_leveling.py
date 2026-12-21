@@ -149,95 +149,6 @@ class TestGuiAudioLeveling(TestCase):
         cls.temp_dir = tempfile.TemporaryDirectory(prefix=TEST_TEMP_ROOT)
         cls.addClassCleanup(cls.temp_dir.cleanup)
 
-        # test fixtures, must be MP3 files, set must include a variety of MP3 files for clip check tests
-        # GUI tests are about the UI/UX functionality, not the underlying model processing, only need minimal test fixtures
-        # cls.converted_src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
-
-        # @todo original source from test models audio normalization suite
-        # directory for "walk" type tests: D:\MusicProcessing\tests\NormalizedMusic
-        # cls.normalized = os.path.join(TESTS_PATH, "NormalizedMusic")
-        # @todo remove superseded by fixtures pattern
-        # the path where converted files will be created D:\MusicProcessing\src\generated_files\Music
-        # cls.norm_path = os.path.join(GENERATED_PATH, MUSIC_TLD)
-
-        # @todo remove superseded by fixtures pattern
-        # audio source files for walk tests; MUST have artist (fld) level in their directory structure; album (sld) is optional
-        # cls.src_file_paths = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
-
-        # @todo remove superseded by fixtures pattern
-        #  for ebu normalization walk top level directory test
-        # cls.normalized_results = []
-        # cls.normalized_results.append(os.path.join(cls.norm_path, "Abba", "Waterloo", "ABBA-Waterloo.mp3"))
-        # cls.normalized_results.append(os.path.join(cls.norm_path, "Crush", "Here", "Crush-Live.mp3"))
-        # cls.normalized_results.append(
-        #     os.path.join(
-        #         cls.norm_path,
-        #         "The Lord of the Rings",
-        #         "The Two Towers",
-        #         "Howard Shore-The Taming Of Smeagol.mp3",
-        #     )
-        # )
-
-        # @todo remove superseded by fixtures pattern
-        # copy input files to converted "walk" directory
-        # for src_normalized in cls.src_file_paths:
-        #     # get the audio file name w/o path
-        #     # eg from D:\MusicProcessing\tests\Music\Abba\Waterloo\ABBA-Waterloo.mp3 -> ABBA-Waterloo.mp3
-        #     file_name = os.path.basename(src_normalized)
-
-        #     # get audio file parent path parts
-        #     # eg D:\MusicProcessing\tests\Music\Abba\Waterloo
-        #     # D:\, MusicProcessing, tests, Music, Abba, Waterloo
-        #     file_path = Path(src_normalized)
-        #     file_parent = file_path.parent
-        #     path_parts = file_parent.parts
-
-        #     # build up the artist & album path, from last 2 elements of file parent path parts
-        #     # eg Abba, Waterloo -> Abba\Waterloo
-        #     full_len = len(path_parts)
-        #     artist_len = full_len - 2
-        #     artist_album = ""
-        #     for i in range(artist_len, full_len):
-        #         artist_album = os.path.join(artist_album, path_parts[i])
-
-        #     # create the destination directory
-        #     # D:\MusicProcessing\tests\NormalizedMusic\Abba\Waterloo\
-        #     dest_dir = os.path.join(cls.normalized, artist_album)
-        #     os.makedirs(dest_dir, exist_ok=True)
-
-        #     # create dest: D:\MusicProcessing\tests\NormalizedMusic\Abba\Waterloo\ABBA-Waterloo.mp3
-        #     dest_path = os.path.join(dest_dir, file_name)
-
-        #     # and copy
-        #     shutil.copy(src_normalized, dest_path)
-
-        # @todo remove moving to cli
-        # cls.ebu_dynamic_src = TEST_MP3_ABBA
-        # cls.ebu_dynamic_res = os.path.join(cls.norm_path, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
-
-        # @todo remove moving to cli
-        # cls.ebu_linear_src = TEST_MP3_CRUSH
-        # cls.ebu_linear_res = os.path.join(cls.norm_path, "Crush", "Here", "Crush-Live.mp3")
-
-        # @todo remove moving to cli
-        # cls.max_vol_src = TEST_MP3_X
-        # cls.peak_max_vol_res = "X Ambassadors-Renegades.mp3 is already at target peak: -3.00 dB, peak normalization not needed"
-        # cls.rms_max_vol_res = f"X Ambassadors-Renegades.mp3 is already at target rms: {float(TP):.2f} dB, rms normalization not needed"
-
-        # @todo remove moving to cli/gui
-        # cls.peak_src = TEST_MP3_CRUSH
-        # cls.peak_res = os.path.join(cls.norm_path, "Crush", "Here", "Crush-Live.mp3")
-        # cls.peak_clipping_res = f"clips by 1.0 dB in {cls.peak_res}"
-
-        # @todo remove moving to cli
-        # cls.rms_clipping_src = TEST_MP3_CRUSH
-        # rms_clipping_path = os.path.join(cls.norm_path, "Crush", "Here", "Crush-Live.mp3")
-        # cls.rms_clipping_res = f"clips by 11.00 dB in {rms_clipping_path}"
-
-        # @todo remove both, moving to cli/gui
-        # cls.rms_src = TEST_MP3_SHORE
-        # cls.rms_res = os.path.join(cls.norm_path, "The Lord of the Rings", "The Two Towers", "Howard Shore-The Taming Of Smeagol.mp3")
-
 
     def setUp(self):
         '''
@@ -411,7 +322,7 @@ class TestGuiAudioLeveling(TestCase):
 
     def test_ebu_level_file(self):
         '''
-        @brief Test dynamic EBU normalization for an audio file.
+        @brief Test EBU normalization for an audio file.
 
         @details Simulates user interaction and verifies EBU normalization creates the expected output file.
 
@@ -807,10 +718,10 @@ class TestGuiAudioLeveling(TestCase):
         '''
         @brief Test normalization for all audio files in a directory with a specified target directory.
 
-        @details Simulates user interaction and verifies that three source files are exported under their artist and album directories.
+        @details Simulates user interaction and verifies directory-walk normalization creates every expected output file.
 
-        @note Test fixtures requires peak leveling.<br>
-        Test fixtures must be mp3 file with valid headroom and leveling characteristics.<br>
+        @note Using peak leveling for best test case execution time.<br>
+        Test fixtures must be mp3 file with valid peak headroom and leveling characteristics.<br>
         Test report file is coupled to the expected output of the specified normalization process.<br>
         Does create a leveled mp3 file in the optional target directory and creates a report file in default output directory.
 
@@ -819,9 +730,7 @@ class TestGuiAudioLeveling(TestCase):
         @param self {TestGuiAudioLeveling} The instance of the test class.
         '''
 
-        # test_fixtures = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
         test_fixtures = [TEST_MP3_ABBA]
-
         expected_files, expected_dirs = copy_fixtures_with_sets(test_fixtures, self.converted)
 
         # find the source & file type controls for the test

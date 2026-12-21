@@ -1,0 +1,102 @@
+
+d:\MusicProcessing\tests\Music\10cc\10cc\04 - Donna.mp3
+headroom available, max volume: -2.00 dB
+peak leveling adjustment: -1.00 dB to target peak: -3.00 dB
+rms clipping amount: 17.00 dB with mean volume: -21.00 dB, max volume: -2.00 dB and rms adjustment: +19.00 dB
+ebu dynamic leveling required for +2.11 dB adjustment: linear gain would exceed the true-peak target by 2.79 dB
+
+d:\MusicProcessing\tests\Music\38 Special\Teachers\38 Special-Teacher Teacher.mp3
+headroom available, max volume: -4.00 dB
+peak leveling adjustment: +1.00 dB to target peak: -3.00 dB
+rms clipping amount: 15.00 dB with mean volume: -21.00 dB, max volume: -4.00 dB and rms adjustment: +19.00 dB
+ebu linear leveling adjustment: +0.51 dB to target integrated loudness: -16.00 LUFS
+
+d:\MusicProcessing\tests\Music\Abba\Waterloo\ABBA-Waterloo.mp3
+headroom available, max volume: -4.00 dB
+peak leveling adjustment: +1.00 dB to target peak: -3.00 dB
+rms clipping amount: 15.00 dB with mean volume: -21.00 dB, max volume: -4.00 dB and rms adjustment: +19.00 dB
+ebu linear leveling adjustment: +0.52 dB to target integrated loudness: -16.00 LUFS
+
+d:\MusicProcessing\tests\Music\Aerosmith\Devil's Got a New Disguise-The Very Best of Aerosmith\Aerosmith-Dream On.mp3
+headroom available, max volume: -4.00 dB
+peak leveling adjustment: +1.00 dB to target peak: -3.00 dB
+rms clipping amount: 14.00 dB with mean volume: -20.00 dB, max volume: -4.00 dB and rms adjustment: +18.00 dB
+ebu linear leveling adjustment: +0.44 dB to target integrated loudness: -16.00 LUFS
+
+d:\MusicProcessing\tests\Music\Albert Collins\Best Of The Blues, Vol. 1\Albert Collins - Trash Talkin'.mp3
+headroom available, max volume: -4.00 dB
+peak leveling adjustment: +1.00 dB to target peak: -3.00 dB
+rms clipping amount: 17.00 dB with mean volume: -23.00 dB, max volume: -4.00 dB and rms adjustment: +21.00 dB
+ebu dynamic leveling required for +3.18 dB adjustment: linear gain would exceed the true-peak target by 2.01 dB
+
+d:\MusicProcessing\tests\Music\Bear McCreary\Battlestar Galactica\Bear McCreary - BSG Gayatri Mantra Theme Song.mp3
+headroom available, max volume: -1.00 dB
+peak leveling adjustment: -2.00 dB to target peak: -3.00 dB
+rms clipping amount: 13.00 dB with mean volume: -16.00 dB, max volume: -1.00 dB and rms adjustment: +14.00 dB
+ebu dynamic leveling required for -3.20 dB adjustment: input loudness range 15.70 LU exceeds the 11.00 LU target
+
+d:\MusicProcessing\tests\Music\Cream\Goodbye\Cream-I'm So Glad.mp3
+headroom available, max volume: -4.00 dB
+peak leveling adjustment: +1.00 dB to target peak: -3.00 dB
+rms clipping amount: 13.00 dB with mean volume: -19.00 dB, max volume: -4.00 dB and rms adjustment: +17.00 dB
+ebu linear leveling adjustment: +0.43 dB to target integrated loudness: -16.00 LUFS
+
+d:\MusicProcessing\tests\Music\Crush\Here\Crush-Live.mp3
+headroom available, max volume: -7.00 dB
+peak leveling adjustment: +4.00 dB to target peak: -3.00 dB
+rms clipping amount: 11.00 dB with mean volume: -20.00 dB, max volume: -7.00 dB and rms adjustment: +18.00 dB
+ebu linear leveling adjustment: +0.77 dB to target integrated loudness: -16.00 LUFS
+
+d:\MusicProcessing\tests\Music\Crush\Here\No_art_Crush-Live.mp3
+headroom available, max volume: -7.00 dB
+peak leveling adjustment: +4.00 dB to target peak: -3.00 dB
+rms clipping amount: 11.00 dB with mean volume: -20.00 dB, max volume: -7.00 dB and rms adjustment: +18.00 dB
+ebu linear leveling adjustment: +0.77 dB to target integrated loudness: -16.00 LUFS
+
+d:\MusicProcessing\tests\Music\Daughtry\Leave This Town\Daughtry-No Surprise.mp3
+headroom available, max volume: -7.00 dB
+peak leveling adjustment: +4.00 dB to target peak: -3.00 dB
+rms clipping amount: 12.00 dB with mean volume: -21.00 dB, max volume: -7.00 dB and rms adjustment: +19.00 dB
+ebu linear leveling adjustment: +0.56 dB to target integrated loudness: -16.00 LUFS
+
+d:\MusicProcessing\tests\Music\Diamond Rio\Diamond Rio-Lyin' Eyes.mp3
+no headroom (already clipping), max volume: 0.00 dB
+peak leveling adjustment: -3.00 dB to target peak: -3.00 dB
+rms clipping amount: 13.00 dB with mean volume: -15.00 dB, max volume: 0.00 dB and rms adjustment: +13.00 dB
+ebu linear leveling adjustment: -3.43 dB to target integrated loudness: -16.00 LUFS
+
+d:\MusicProcessing\tests\Music\Genesis\In Too Deep - I'd Rather Be You\Genesis-In Too Deep.mp3
+headroom available, max volume: -7.00 dB
+peak leveling adjustment: +4.00 dB to target peak: -3.00 dB
+rms clipping amount: 11.00 dB with mean volume: -20.00 dB, max volume: -7.00 dB and rms adjustment: +18.00 dB
+ebu linear leveling adjustment: +1.53 dB to target integrated loudness: -16.00 LUFS
+
+d:\MusicProcessing\tests\Music\NoMetadata\Here\No_tag_Crush-Live.mp3
+headroom available, max volume: -7.00 dB
+peak leveling adjustment: +4.00 dB to target peak: -3.00 dB
+rms clipping amount: 11.00 dB with mean volume: -20.00 dB, max volume: -7.00 dB and rms adjustment: +18.00 dB
+ebu linear leveling adjustment: +0.77 dB to target integrated loudness: -16.00 LUFS
+
+d:\MusicProcessing\tests\Music\Sawyer Fredericks\A Good Storm\Sawyer Fredricks - Shots Fired.mp3
+headroom available, max volume: -2.00 dB
+peak leveling adjustment: -1.00 dB to target peak: -3.00 dB
+rms clipping amount: 15.00 dB with mean volume: -19.00 dB, max volume: -2.00 dB and rms adjustment: +17.00 dB
+ebu dynamic leveling required for +0.45 dB adjustment: linear gain would exceed the true-peak target by 0.60 dB
+
+d:\MusicProcessing\tests\Music\The Lord of the Rings\The Return of the King\Annie Lennox - Into the West.mp3
+headroom available, max volume: -3.00 dB
+already at target peak: -3.00 dB, peak normalization not needed
+rms clipping amount: 16.00 dB with mean volume: -21.00 dB, max volume: -3.00 dB and rms adjustment: +19.00 dB
+ebu dynamic leveling required for +0.71 dB adjustment: linear gain would exceed the true-peak target by 0.52 dB; input loudness range 13.40 LU exceeds the 11.00 LU target
+
+d:\MusicProcessing\tests\Music\The Lord of the Rings\The Two Towers\Howard Shore-The Taming Of Smeagol.mp3
+headroom available, max volume: -1.00 dB
+peak leveling adjustment: -2.00 dB to target peak: -3.00 dB
+rms leveling adjustment: -1.00 dB
+ebu dynamic leveling required for +9.72 dB adjustment: linear gain would exceed the true-peak target by 11.56 dB; input loudness range 13.60 LU exceeds the 11.00 LU target
+
+d:\MusicProcessing\tests\Music\X Ambassadors\VHS\X Ambassadors-Renegades.mp3
+no headroom (already clipping), max volume: 0.00 dB
+peak leveling adjustment: -3.00 dB to target peak: -3.00 dB
+rms clipping amount: 7.00 dB with mean volume: -9.00 dB, max volume: 0.00 dB and rms adjustment: +7.00 dB
+ebu linear leveling adjustment: -9.05 dB to target integrated loudness: -16.00 LUFS
