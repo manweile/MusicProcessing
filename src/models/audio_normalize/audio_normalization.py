@@ -455,9 +455,9 @@ class AudioNormalization():
                 max_volume = float(math.floor(volume_info['max_volume']))
 
                 if max_volume >= 0.0:
-                    vol_text = f"no headroom (already clipping), max volume: {max_volume:.2f} dB"
+                    vol_text = f"no headroom: (already clipping), max volume {max_volume:.2f} dB"
                 else:
-                    vol_text = f"headroom available, max volume: {max_volume:.2f} dB"
+                    vol_text = f"headroom available: max volume {max_volume:.2f} dB"
 
                 data.append(vol_text)
 
@@ -467,13 +467,13 @@ class AudioNormalization():
 
                 # peak normalization lands on the target peak, so only a target above 0.0 dBFS can clip
                 if target_tp > 0.0:
-                    peak_text = f"peak clipping amount: {target_tp:.2f} dB with target peak above digital full scale"
+                    peak_text = f"above target peak: peak clipping amount {target_tp:.2f} dB with target peak above digital full scale"
                 elif math.isclose(max_volume, target_tp, abs_tol=TOLERANCE):
                     peak_text = f"already at target peak: {max_volume:.2f} dB, peak normalization not needed"
                 else:
                     # can be peak leveled
                     peak_adjustment = target_tp - max_volume
-                    peak_text = f"peak leveling adjustment: {peak_adjustment:+.2f} dB to target peak: {target_tp:.2f} dB"
+                    peak_text = f"below target peak: peak leveling adjustment {peak_adjustment:+.2f} dB to target peak {target_tp:.2f} dB"
 
                 data.append(peak_text)
 
@@ -487,13 +487,14 @@ class AudioNormalization():
                     # Determine if the RMS adjustment will cause clipping
                     if rms_clip_amount > 0.0:
                         rms_text = (
-                            f"rms clipping amount: {rms_clip_amount:.2f} dB "
-                            f"with mean volume: {mean_volume:.2f} dB, max volume: {max_volume:.2f} dB "
-                            f"and rms adjustment: {rms_adjustment:+.2f} dB"
+                            "above target rms: "
+                            f"rms clipping amount {rms_clip_amount:.2f} dB "
+                            f"with mean volume {mean_volume:.2f} dB, max volume {max_volume:.2f} dB "
+                            f"and rms adjustment {rms_adjustment:+.2f} dB"
                         )
                     else:
                         # can be rms leveled
-                        rms_text = f"rms leveling adjustment: {rms_adjustment:+.2f} dB"
+                        rms_text = f"below target rms: rms leveling adjustment {rms_adjustment:+.2f} dB"
 
                 data.append(rms_text)
 
@@ -530,15 +531,14 @@ class AudioNormalization():
 
                     if dynamic_reasons:
                         ebu_text = (
-                            f"ebu dynamic leveling required for {ebu_adjustment:+.2f} dB adjustment: "
-                            f"{'; '.join(dynamic_reasons)}"
+                            f"ebu dynamic leveling required for {ebu_adjustment:+.2f} dB adjustment:\n\t"
+                            f"{'\n'.join(dynamic_reasons)}"
                         )
                     elif math.isclose(ebu_adjustment, 0.0, abs_tol=0.2):
                         ebu_text = f"already at target ebu loudness: {integrated_loudness:.2f} LUFS"
                     else:
                         ebu_text = (
-                            f"ebu linear leveling adjustment: {ebu_adjustment:+.2f} dB "
-                            f"to target integrated loudness: {target_loudness:.2f} LUFS"
+                            f"ebu linear leveling adjustment: {ebu_adjustment:+.2f} dB to target integrated loudness {target_loudness:.2f} LUFS"
                         )
 
                 data.append(ebu_text)
@@ -693,9 +693,7 @@ class AudioNormalization():
                 "-hide_banner",
                 "-i", file_path,
                 "-vn",
-                "-af", (f"loudnorm=I={ILT}:TP={TP}:LRA={LRA}:"
-                        f"print_format=json"
-                        ),
+                "-af", f"loudnorm=I={ILT}:TP={TP}:LRA={LRA}:print_format=json",
                 "-f", "null", "-"
             ]
 
@@ -866,18 +864,21 @@ class AudioNormalization():
 
             # Peak normalization lands the peak on the target, so only a target above 0.0 dBFS can clip
             if target_tp > 0.0:
-                clip_text = (
-                    f"peak normalizing to target peak {target_tp:.2f} dB "
-                    f"clips by {target_tp:.1f} dB in {export_path}"
-                )
-                logger.warning(clip_text)
+                clip_text = f"peak normalizing to target peak {target_tp:.2f} dB clips by {target_tp:.1f} dB in {export_path}"
+                data.append(clip_text)
+                directory.create_txt(txt_filename, data, None, None)
                 return
+                # logger.warning(clip_text)
+                # return
 
             # Check if file is already at your optimized target volume level
             if math.isclose(max_volume, target_tp, abs_tol=TOLERANCE):
                 max_text = f"{input_path_basename} is already at target peak: {max_volume:.2f} dB, peak normalization not needed"
-                logger.info(max_text)
+                data.append(max_text)
+                directory.create_txt(txt_filename, data, None, None)
                 return
+                # logger.info(max_text)
+                # return
             else:
                 data.append(f"max volume: {max_volume:.2f} dB")
 
@@ -1000,7 +1001,10 @@ class AudioNormalization():
             # Skip processing if the average root mean square is already hitting the target window
             if math.isclose(mean_volume, TARGET_RMS, abs_tol=TOLERANCE):
                 mean_text = f"{input_path_basename} is already at target rms: {mean_volume:.2f} dB, rms normalization not needed."
-                logger.info(mean_text)
+                # logger.info(mean_text)
+                # return
+                data.append(mean_text)
+                directory.create_txt(txt_filename, data, None, None)
                 return
             else:
                 data.append(f"mean volume: {mean_volume:.2f} dB")
@@ -1016,7 +1020,10 @@ class AudioNormalization():
                     f"rms normalizing by {TARGET_RMS} minus {mean_volume:.2f} equals {adjustment:+.2f}dB; "
                     f"max peak {max_volume:.2f} plus {adjustment:+.2f} clips by {expected_peak:.2f} dB in {export_path}"
                 )
-                logger.warning(clip_text)
+                # logger.warning(clip_text)
+                # return
+                data.append(clip_text)
+                directory.create_txt(txt_filename, data, None, None)
                 return
             else:
                 data.append(f"adjustment: {adjustment:+.2f} dB")

@@ -270,10 +270,10 @@ class TestCliAudioLeveling(TestCase):
         '''
         @brief Test for potential clipping and headroom analysis over a directory walk.
 
-        @details Verifies the utility processes all audio fixtures in the top-level music directory.
+        @details Verifies all audio files analyzed for potential clipping and headroom.
 
-        @note Test coupled to actual ffmpeg loudnorm and volumedetect filter results for test fixtures.<br>
-        Test fixtures must be mp3 audio files with valid headroom, leveling, and clipping characteristics.
+        @note Test coupled to actual ffmpeg loudnorm and volumedetect filter results for test fixture.<br>
+        Test fixture must be mp3 audio file with valid headroom, leveling, and clipping characteristics.
 
         @test Happy path.
 
@@ -308,6 +308,7 @@ class TestCliAudioLeveling(TestCase):
         self.assertIn("ebu dynamic leveling required", content)
         self.assertIn("ebu linear leveling adjustment", content)
 
+    # @todo import test models audio utilities clip check edge & error test cases here
 
     def test_clip_check_file_non_mp3(self):
         '''
@@ -328,13 +329,15 @@ class TestCliAudioLeveling(TestCase):
             normalization.clip_check_file(TEST_WAV_NONE)
 
 
-    def test_ebu_normalize_dynamic(self):
+    def test_ebu_level_dynamic(self):
         '''
         @brief Test dynamic EBU normalization for an audio file.
 
         @details Verifies dynamic EBU normalization creates the expected output file.
 
-        @note Test fixture must be mp3 file with headroom and leveling characteristics requiring EBU normalization.<br>
+        @note Test fixture requires dynamic ebu leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the normalization process.<br>
         Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
@@ -365,13 +368,15 @@ class TestCliAudioLeveling(TestCase):
         self.assertIn(f"Successful dynamic normalization on {input_path_basename}", content)
 
 
-    def test_ebu_normalize_linear(self):
+    def test_ebu_level_linear(self):
         '''
         @brief Test linear EBU normalization for an audio file.
 
         @details Verifies linear EBU normalization creates the expected output file.
 
-        @note Test fixture must be mp3 file with headroom and leveling characteristics requiring linear EBU normalization.<br>
+        @note Test fixture requires linear ebu leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the normalization process.<br>
         Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
@@ -401,187 +406,45 @@ class TestCliAudioLeveling(TestCase):
 
         self.assertIn(f"Successful linear normalization on {input_path_basename}", content)
 
+    # @todo add ebu edge & error cases
 
-    def test_normalization_methods_non_mp3_files(self):
-        '''
-        @brief Tests all normalization methods reject files that are not MP3s.
-
-        @details Verifies each MP3-only normalization method raises ValueError for unsupported input.
-
-        @note Test fixture must not be an MP3 file.<br>
-        Test is coupled to function raised error and logged message.<br>
-        Uses assertRaisesRegex to verify the ValueError and expected error message is raised for non-MP3 files.
-
-        @test Error case.
-
-        @param self {TestCliAudioLeveling} The instance of the test class.
-        '''
-
-        methods = [
-            normalization.ebu_normalize_file,
-            normalization.peak_normalize_file,
-            normalization.rms_normalize_file
-        ]
-
-        for method in methods:
-            with self.subTest(method=method.__name__):
-                with self.assertRaisesRegex(ValueError, "is not an mp3"):
-                    method(TEST_WAV_NONE, show_spinner=False)
-
-    # @todo use fixtures pattern
-    def test_normalize_file_with_target(self):
-        '''
-        @brief Test normalization for an audio file with a specified target directory.
-
-        @details Verifies that normalization correctly exports the file to the target directory.
-
-        @test Happy path.
-
-        @param self {TestCliAudioLeveling} The instance of the test class.
-        '''
-
-        # create temp tld and add it to post cleanup
-        temp_dir = tempfile.TemporaryDirectory(prefix="musicprocessing-unittest--")
-        self.addCleanup(temp_dir.cleanup)
-
-        # create temp target directory inside the temp tld
-        temp_target = os.path.join(temp_dir.name, "Leveled")
-        os.makedirs(temp_target, exist_ok=True)
-
-        normalization.peak_normalize_file(self.peak_src, temp_target, show_spinner=False)
-
-        leveled_file = os.path.join(temp_target, "Crush", "Here", "Crush-Live.mp3")
-        audio_exists = os.path.exists(leveled_file)
-        self.assertTrue(audio_exists)
-
-
-    def test_normalize_walk_with_target(self):
-        '''
-        @brief Test normalization for all audio files in a directory with a specified target directory.
-
-        @details Verifies that three source files are exported under their artist and album directories.
-
-        @test Happy path.
-
-        @param self {TestCliAudioLeveling} The instance of the test class.
-        '''
-
-        # test_fixtures = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
-        test_fixtures = [TEST_MP3_ABBA]
-
-        # populate the converted source directory with the source files and track expected files and directories paths
-        expected_files = set()
-        expected_dirs = set()
-
-        for audio_file in test_fixtures:
-            # determine the relative path of the source file with respect to the test root directory
-            relative_file_path = os.path.relpath(audio_file, TESTS_TLD)
-            # track the expected files
-            expected_files.add(Path(relative_file_path))
-
-            # split out folder levels
-            path_parts = relative_file_path.split(os.sep)
-
-            # only one audio test fixture without an artist (fld) level, and it's not relevant here
-            # so will ALWAYS have artist (fld) level; no point to have guard on parts length
-            artist = path_parts[0]
-            expected_dirs.add(Path(artist))
-
-            # album (sld) is optional; still need proper target directory structure
-            if len(path_parts) == 3:
-                album = path_parts[1]
-                expected_dirs.add(Path(os.path.join(artist, album)))
-                target_dir = os.path.join(self.converted, artist, album)
-            elif len(path_parts) == 2:
-                target_dir = os.path.join(self.converted, artist)
-
-            # now make the target directory if it doesn't exist
-            os.makedirs(target_dir, exist_ok=True)
-            shutil.copy2(audio_file, os.path.join(target_dir, os.path.basename(audio_file)))
-
-        normalization.level_normalize_walk(self.converted, LEVEL_PEAK, self.leveled, show_spinner=False)
-
-        # collect all files and directories under the target path after normalization
-        target_path = Path(self.leveled)
-        # list all entries under the target path recursively
-        entries = list(target_path.rglob("*"))
-        # separate the entries into files and directories relative to the target path
-        leveled_files = {entry.relative_to(target_path) for entry in entries if entry.is_file()}
-        leveled_dirs = {entry.relative_to(target_path) for entry in entries if entry.is_dir()}
-
-        # verify the number of files and directories matches the expected count
-        self.assertEqual(len(leveled_files), len(expected_files))
-        self.assertEqual(len(leveled_dirs), len(expected_dirs))
-        # verify the actual files and directories match the expected ones
-        self.assertEqual(leveled_files, expected_files)
-        self.assertEqual(leveled_dirs, expected_dirs)
-
-    # @todo use fixtures pattern
-    def test_normalize_walk_ebu(self):
-        '''
-        @brief Test EBU normalization for all audio files in a directory.
-
-        @details Verifies directory-walk EBU normalization creates every expected output file.
-
-        @test Happy path.
-
-        @param self {TestCliAudioLeveling} The instance of the test class.
-        '''
-
-        normalization.level_normalize_walk(self.normalized, LEVEL_EBU, None, show_spinner=False)
-
-        for audio_file in self.normalized_results:
-            audio_exists = os.path.exists(audio_file)
-            self.assertTrue(audio_exists)
-
-    # @todo use fixtures pattern
-    def test_normalize_walk_peak(self):
-        '''
-        @brief Test peak normalization for all audio files in a directory.
-
-        @details Verifies directory-walk peak normalization creates the expected output file.
-
-        @test Happy path.
-
-        @param self {TestCliAudioLeveling} The instance of the test class.
-        '''
-
-        normalization.level_normalize_walk(self.normalized, LEVEL_PEAK, None, show_spinner=False)
-
-        audio_exists = os.path.exists(self.peak_res)
-        self.assertTrue(audio_exists)
-
-    # @todo use fixtures pattern
-    def test_normalize_walk_rms(self):
-        '''
-        @brief Test RMS normalization for all audio files in a directory.
-
-        @details Verifies directory-walk RMS normalization creates the expected output file.
-
-        @test Happy path.
-
-        @param self {TestCliAudioLeveling} The instance of the test class.
-        '''
-
-        normalization.level_normalize_walk(self.normalized, LEVEL_RMS, None, show_spinner=False)
-
-        audio_exists = os.path.exists(self.rms_res)
-        self.assertTrue(audio_exists)
-
-    # @todo use fixtures pattern
-    def test_peak_normalize_file(self):
+    def test_peak_level_file(self):
         '''
         @brief Test peak normalization for an audio file.
 
-        @details Verifies peak normalization creates the expected output file.
+        @details Verify peak normalization creates the expected output file.
+
+        @note Test fixture requires peak leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the normalization process.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
 
         @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
-        normalization.peak_normalize_file(self.peak_src, None, show_spinner=False)
-        self.assertTrue(os.path.exists(self.peak_res))
+        test_fixtures = [TEST_MP3_ABBA]
+        copy_fixtures(test_fixtures, self.converted)
+
+        relative_file_path = os.path.relpath(TEST_MP3_ABBA, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
+
+        leveled_file = os.path.join(self.music_dir, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.peak_normalize_file_name}{RESULT_EXT}")
+        input_path_basename = os.path.basename(source)
+
+        normalization.peak_normalize_file(source, target=None, show_spinner=False, progress=None)
+
+        # verify leveled file and report file exist
+        self.assertTrue(os.path.exists(leveled_file))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says peak leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn(f"Successful peak normalization on {input_path_basename}", content)
 
     # @todo use fixtures pattern
     @patch("src.models.audio_normalize.audio_normalization.TP", "2.0")
@@ -632,20 +495,44 @@ class TestCliAudioLeveling(TestCase):
         mock_get_volume_info.assert_called_once_with(self.max_vol_src)
         self.assertIn(self.peak_max_vol_res, cm.output[0])
 
-    # @todo use fixtures pattern
-    def test_rms_normalize_file(self):
+
+    def test_rms_level_file(self):
         '''
         @brief Test RMS normalization for an audio file.
 
-        @details Verifies RMS normalization creates the expected output file.
+        @details Simulates user interaction and verifies RMS normalization creates the expected output file.
+
+        @note Test fixture requires rms leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the normalization process.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
 
         @test Happy path.
 
         @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
-        normalization.rms_normalize_file(self.rms_src, None, show_spinner=False)
-        self.assertTrue(os.path.exists(self.rms_res))
+        test_fixtures = [TEST_MP3_SHORE]
+        copy_fixtures(test_fixtures, self.converted)
+
+        relative_file_path = os.path.relpath(TEST_MP3_SHORE, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
+
+        leveled_file = os.path.join(self.music_dir, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.rms_normalize_file_name}{RESULT_EXT}")
+        input_path_basename = os.path.basename(source)
+
+        normalization.rms_normalize_file(source, target=None, show_spinner=False, progress=None)
+
+        # verify leveled file and report file exist
+        self.assertTrue(os.path.exists(leveled_file))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says RMS leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn(f"Successful rms normalization on {input_path_basename}", content)
 
     # @todo use fixtures pattern
     def test_rms_normalize_file_clipping(self):
@@ -694,6 +581,230 @@ class TestCliAudioLeveling(TestCase):
 
         mock_get_volume_info.assert_called_once_with(self.max_vol_src)
         self.assertIn(self.rms_max_vol_res, cm.output[0])
+
+
+    def test_level_file_with_target(self):
+        '''
+        @brief Test normalization for an audio file with a specified target directory.
+
+        @details Verifies that peak normalization creates the expected output file.
+
+        @note Test fixture requires peak leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the normalization process.<br>
+        Does create a leveled mp3 file in the optional target directory and creates a report file in default output directory.
+
+        @test Happy path.
+
+        @param self {TestCliAudioLeveling} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_MP3_ABBA]
+        copy_fixtures(test_fixtures, self.converted)
+
+        relative_file_path = os.path.relpath(TEST_MP3_ABBA, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
+
+        leveled_file = os.path.join(self.leveled, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.peak_normalize_file_name}{RESULT_EXT}")
+        input_path_basename = os.path.basename(source)
+
+        normalization.peak_normalize_file(source, self.leveled, show_spinner=False, progress=None)
+
+        # verify leveled file and report file exist
+        self.assertTrue(os.path.exists(leveled_file))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says peak leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertIn(f"Successful peak normalization on {input_path_basename}", content)
+
+
+    def test_level_methods_non_mp3_files(self):
+        '''
+        @brief Tests all normalization methods reject files that are not MP3s.
+
+        @details Verifies each MP3-only normalization method raises ValueError for unsupported input.
+
+        @note Test fixture must not be an MP3 file.<br>
+        Test is coupled to function raised error and logged message.<br>
+        Uses assertRaisesRegex to verify the ValueError and expected error message is raised for non-MP3 files.
+
+        @test Error case.
+
+        @param self {TestCliAudioLeveling} The instance of the test class.
+        '''
+
+        methods = [
+            normalization.ebu_normalize_file,
+            normalization.peak_normalize_file,
+            normalization.rms_normalize_file
+        ]
+
+        for method in methods:
+            with self.subTest(method=method.__name__):
+                with self.assertRaisesRegex(ValueError, "is not an mp3"):
+                    method(TEST_WAV_NONE, show_spinner=False)
+
+
+    def test_ebu_level_walk(self):
+        '''
+        @brief Test EBU normalization for all audio files in a directory.
+
+        @details Verifies directory-walk EBU normalization creates every expected output file.
+
+        @note Test fixtures must be mp3 file with valid ebu headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the specified normalization process.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
+
+        @test Happy path.
+
+        @param self {TestCliAudioLeveling} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_MP3_10CC, TEST_MP3_CRUSH]
+        copy_fixtures(test_fixtures, self.converted)
+
+        normalization.level_normalize_walk(self.converted, LEVEL_EBU, target=None, show_spinner=False, progress=None)
+
+        # level walk function will call ebu normalization internally, so need that report file to verify results
+        report_path = os.path.join(self.result_files_dir, f"{self.ebu_normalize_file_name}{RESULT_EXT}")
+
+        # verify leveled files exist
+        for fixture in test_fixtures:
+            relative_file_path = os.path.relpath(fixture, TESTS_TLD)
+            leveled_file = os.path.join(self.music_dir, relative_file_path)
+            self.assertTrue(os.path.exists(leveled_file))
+
+        # report file will only have last processed file information
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says EBU leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        # report will have one of "Successful linear normalization" or "Successful dynamic normalization", depending which file was processed last
+        self.assertRegex(content, r"Successful (linear|dynamic) normalization")
+
+
+    def test_peak_level_walk(self):
+        '''
+        @brief Test peak normalization for all audio files in a directory.
+
+        @details Verifies directory-walk peak normalization creates every expected output file.
+
+        @note Test fixture requires peak leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the specified normalization process.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.  @test Happy path.
+
+        @param self {TestCliAudioLeveling} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_MP3_10CC, TEST_MP3_CRUSH]
+        copy_fixtures(test_fixtures, self.converted)
+
+        normalization.level_normalize_walk(self.converted, LEVEL_PEAK, target=None, show_spinner=False, progress=None)
+
+        # level walk function will call peak normalization internally, so need that report file to verify results
+        report_path = os.path.join(self.result_files_dir, f"{self.peak_normalize_file_name}{RESULT_EXT}")
+
+        # verify leveled files exist
+        for fixture in test_fixtures:
+            relative_file_path = os.path.relpath(fixture, TESTS_TLD)
+            leveled_file = os.path.join(self.music_dir, relative_file_path)
+            self.assertTrue(os.path.exists(leveled_file))
+
+        # report file will only have last processed file information
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says EBU leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertRegex(content, r"Successful peak normalization")
+
+
+    def test_rms_level_walk(self):
+        '''
+        @brief Test RMS normalization for all audio files in a directory.
+
+        @details Verifies directory-walk RMS normalization creates the expected output file.
+
+        @note Test fixtures requires rms leveling.<br>
+        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the specified normalization process.<br>
+        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.  @test Happy path.
+
+        @test Happy path.
+
+        @param self {TestCliAudioLeveling} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_MP3_SHORE]
+        copy_fixtures(test_fixtures, self.converted)
+
+        normalization.level_normalize_walk(self.converted, LEVEL_RMS, target=None, show_spinner=False, progress=None)
+
+        # level walk function will call peak normalization internally, so need that report file to verify results
+        report_path = os.path.join(self.result_files_dir, f"{self.rms_normalize_file_name}{RESULT_EXT}")
+
+        # verify leveled files exist
+        for fixture in test_fixtures:
+            relative_file_path = os.path.relpath(fixture, TESTS_TLD)
+            leveled_file = os.path.join(self.music_dir, relative_file_path)
+            self.assertTrue(os.path.exists(leveled_file))
+
+        # report file will only have last processed file information
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says rms leveling was applied
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        self.assertRegex(content, r"Successful rms normalization")
+
+
+    def test_normalize_walk_with_target(self):
+        '''
+        @brief Test normalization for all audio files in a directory with a specified target directory.
+
+        @details Verifies directory-walk normalization creates every expected output file.
+
+        @note Using peak leveling for best test case execution time.<br>
+        Test fixtures must be mp3 file with valid peak headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the specified normalization process.<br>
+        Does create a leveled mp3 file in the optional target directory and creates a report file in default output directory.
+
+        @test Happy path.
+
+        @param self {TestCliAudioLeveling} The instance of the test class.
+        '''
+
+        test_fixtures = [TEST_MP3_ABBA, TEST_MP3_CRUSH, TEST_MP3_SHORE]
+        expected_files, expected_dirs = copy_fixtures_with_sets(test_fixtures, self.converted)
+
+        normalization.level_normalize_walk(self.converted, LEVEL_PEAK, self.leveled, show_spinner=False)
+
+        # collect all files and directories under the target path after normalization
+        target_path = Path(self.leveled)
+
+        # list all entries under the target path recursively
+        entries = list(target_path.rglob("*"))
+
+        # separate the entries into files and directories relative to the target path
+        leveled_files = {entry.relative_to(target_path) for entry in entries if entry.is_file()}
+        leveled_dirs = {entry.relative_to(target_path) for entry in entries if entry.is_dir()}
+
+        # verify the number of files and directories matches the expected count
+        self.assertEqual(len(leveled_files), len(expected_files))
+        self.assertEqual(len(leveled_dirs), len(expected_dirs))
+
+        # verify the actual files and directories match the expected ones
+        self.assertEqual(leveled_files, expected_files)
+        self.assertEqual(leveled_dirs, expected_dirs)
 
 
 if __name__ == "__main__":
