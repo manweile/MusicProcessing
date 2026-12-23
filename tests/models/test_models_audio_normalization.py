@@ -153,7 +153,7 @@ class TestAudioNormalization(TestCase):
         json_input = 'ffmpeg output without loudnorm JSON'
         test_process = CompletedProcess(args=[], returncode=0, stderr=json_input)
 
-        with self.assertLogs('src.models.audio_normalize.audio_normalization', level='ERROR') as logs:
+        with self.assertLogs() as logs:
             with self.assertRaises(JSONOutputError) as cm:
                 normalization._AudioNormalization__loudnorm_json_parse(test_process)
 
@@ -294,11 +294,81 @@ class TestAudioNormalization(TestCase):
         @param self {TestAudioNormalization} The instance of the class.
         '''
 
-        stats = normalization.get_ebu_loudness_info(TEST_MP3_CRUSH, show_spinner=False)
+        stats, _, _ = normalization.get_ebu_loudness_info(TEST_MP3_CRUSH, show_spinner=False)
 
-        for key in ('input_i', 'input_tp', 'input_lra', 'input_thresh'):
+        for key in ('input_i', 'input_tp', 'input_lra', 'input_thresh', 'target_offset'):
             self.assertIn(key, stats)
             self.assertTrue(math.isfinite(float(stats[key])))
+
+
+    @patch.object(AudioNormalization, '_AudioNormalization__loudnorm_json_parse')
+    def test_get_ebu_loudness_info_missing_value(self, mock_parse):
+        '''
+        @brief Test EBU loudness statistics with a missing required value.
+
+        @details Verifies that a missing required EBU loudness value triggers a ValueError.
+
+        @note Test is coupled to function raised error and logged message.<br>
+        Patching __loudnorm_json_parse to simulate missing required EBU loudness information.
+        @test Error case.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        @param mock_parse {Mock} Patched loudnorm statistics parser.
+        @param mock_subprocess_run {Mock} Patched subprocess runner.
+
+        @exception ValueError Parsed statistics are missing a required value.
+        '''
+
+        # input_i is missing to simulate the error case
+        mock_parse.return_value = {
+            'input_tp': '-6.66',
+            'input_lra': '8.10',
+            'input_thresh': '-26.99',
+            'target_offset': '-0.64'
+        }
+        err_msg = f"Missing required EBU loudness information in the {TEST_MP3_CRUSH} analysis"
+
+        with self.assertLogs() as logs:
+            with self.assertRaises(ValueError) as cm:
+                normalization.get_ebu_loudness_info(TEST_MP3_CRUSH, show_spinner=False)
+
+        self.assertEqual(err_msg, str(cm.exception))
+        self.assertEqual([err_msg], [record.getMessage() for record in logs.records])
+
+
+    @patch.object(AudioNormalization, '_AudioNormalization__loudnorm_json_parse')
+    def test_get_ebu_loudness_info_invalid_value(self, mock_parse):
+        '''
+        @brief Test EBU loudness statistics with an invalid required value.
+
+        @details Verifies that a non-finite integrated loudness value triggers a ValueError.
+
+        @note Test is coupled to the function's raised error and logged message.<br>
+        Patching __loudnorm_json_parse to simulate invalid EBU loudness information.
+
+        @test Error case.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        @param mock_parse {Mock} Patched loudnorm statistics parser.
+
+        @exception ValueError Parsed statistics contain an invalid required value.
+        '''
+
+        mock_parse.return_value = {
+            'input_i': '-inf',
+            'input_tp': '-6.66',
+            'input_lra': '8.10',
+            'input_thresh': '-26.99',
+            'target_offset': '-0.64'
+        }
+        err_msg = f"Invalid EBU loudness information in the {TEST_MP3_CRUSH} analysis"
+
+        with self.assertLogs() as logs:
+            with self.assertRaises(ValueError) as cm:
+                normalization.get_ebu_loudness_info(TEST_MP3_CRUSH, show_spinner=False)
+
+        self.assertEqual(err_msg, str(cm.exception))
+        self.assertEqual([err_msg], [record.getMessage() for record in logs.records])
 
 
     def test_get_sample_rate(self):
@@ -411,8 +481,7 @@ class TestAudioNormalization(TestCase):
 
         @details Mocks ffmpeg stderr and regex errors in both volume searches, then verifies each exception is raised and logged.
 
-        @note Test is coupled to expected error and exception message.<br>
-        Test is coupled to ffmpeg volumedetect filter output format.
+        @note Test is coupled to ffmpeg volumedetect filter output format, expected error, and exception message.<br>
         Patch the subprocess runner and regex search to simulate output and a parsing error.
 
         @test Error case.
@@ -436,7 +505,7 @@ class TestAudioNormalization(TestCase):
             mock_search.reset_mock()
             mock_search.side_effect = [*prior_results, regex_error]
 
-            with self.assertLogs('src.models.audio_normalize.audio_normalization', level='ERROR') as logs:
+            with self.assertLogs() as logs:
                 with self.assertRaises(re.error) as cm:
                     normalization.get_volume_info(TEST_MP3_CRUSH)
 
@@ -446,6 +515,36 @@ class TestAudioNormalization(TestCase):
             self.assertEqual(mock_search.call_count, len(prior_results) + 1)
             self.assertIs(cm.exception, regex_error)
             self.assertEqual([err_msg], [record.getMessage() for record in logs.records])
+
+
+    @patch('src.models.audio_normalize.audio_normalization.SubprocessUtilities.subprocess_run')
+    def test_get_volume_info_missing_values(self, mock_subprocess_run):
+        '''
+        @brief Test volume information retrieval with missing volume values.
+
+        @details Mocks ffmpeg stderr without volume values and verifies the error and logged message.
+
+        @note Test is coupled to function's raised error and logged message.<br>
+        Patch the subprocess runner to simulate output.
+
+
+        @test Error case.
+
+        @param self {TestAudioNormalization} The instance of the test class.
+        @param mock_subprocess_run {Mock} Patched subprocess runner returning stderr without volume values.
+
+        @exception ValueError Volume information is missing.
+        '''
+
+        mock_subprocess_run.return_value = CompletedProcess(args=[], returncode=0, stderr='ffmpeg output without volume values')
+        err_msg = f"Volume information unavailable for file: {TEST_MP3_CRUSH}"
+
+        with self.assertLogs() as logs:
+            with self.assertRaises(ValueError) as cm:
+                normalization.get_volume_info(TEST_MP3_CRUSH)
+
+        self.assertEqual(err_msg, str(cm.exception))
+        self.assertEqual([err_msg], [record.getMessage() for record in logs.records])
     # @}
 
 

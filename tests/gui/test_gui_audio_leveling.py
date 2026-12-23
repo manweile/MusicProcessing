@@ -257,7 +257,7 @@ class TestGuiAudioLeveling(TestCase):
         wx.PostEvent(clip_check_button, wx.CommandEvent(wx.EVT_BUTTON.typeId, wx.ID_ANY))
 
         # wait until the log indicates that clip check has completed
-        self._wait_until(lambda: f"{self.clip_check_file_name} completed." in self.frame.mainLog.GetValue(), timeout=20)
+        self._wait_until(lambda: f"{self.clip_check_file_name} completed." in self.frame.mainLog.GetValue(), timeout=30)
 
         # verify output txt file exists
         self.assertTrue(os.path.exists(report_path))

@@ -243,13 +243,13 @@ class TestAudioArt(TestCase):
         invalid_utf = struct.pack('<bi', 3, 0) + b'\x00\xdc\x00\x00\x00\x00'
 
         cases = (
-            (bytearray(b'\xff'), "missing its header"),
+            (bytearray(b'\xff'), "data is missing its header"),
             (bytearray(negative_size), "image size cannot be negative"),
             (bytearray(mime_missing_term), "MIME type is missing its terminator"),
             (bytearray(desc_missing_term), "description is missing its terminator"),
             (bytearray(trunc_payload), "image payload is truncated"),
-            (bytearray(trail_bytes), "unexpected trailing bytes"),
-            (bytearray(invalid_utf), "not valid UTF-16-LE")
+            (bytearray(trail_bytes), "data has unexpected trailing bytes"),
+            (bytearray(invalid_utf), "text fields are not valid UTF-16-LE")
         )
 
         for data, error_message in cases:

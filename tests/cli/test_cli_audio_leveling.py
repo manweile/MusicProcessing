@@ -15,6 +15,7 @@
 
 # Standard Modules
 import logging                                              # for warning-log assertions
+import math                                                 # for floor and isclose operations
 import os                                                   # for file and directory operations
 import shutil                                               # for high-level file operations
 import tempfile                                             # for creating temporary directories
@@ -23,16 +24,15 @@ from pathlib import Path                                    # for object-oriente
 from unittest import TestCase                               # for creating test cases
 from unittest.mock import patch                             # for patched subprocess calls
 
+# Local Modules
+from src.models.audio_normalize import audio_normalization  # for access to the patched target peak
+
 # Local Module Methods
 from tests.support import copy_fixtures                     # for copying test fixture files
 from tests.support import copy_fixtures_with_sets           # for copying test fixture files with sets
 from tests.support import get_method_names                  # for direct test-suite construction
 
 # Local Module Constants
-# from src.core.constants import FLAC_EXT                     # file extension for FLAC audio files
-# from src.core.constants import FOLDER_ART                   # directory containing folder art images
-# from src.core.constants import M3U_EXT                      # file extension for M3U playlist files
-# from src.core.constants import MP3_EXT                      # file extension for MP3 audio files
 from src.core.constants import MUSIC_TLD                    # top level directory for music files
 from src.core.constants import LEVEL_EBU                    # EBU level for normalization
 from src.core.constants import LEVEL_RMS                    # RMS level for normalization
@@ -47,6 +47,7 @@ from tests import TEST_MP3_CRUSH                            # for linear normali
 from tests import TEST_MP3_DIAMOND_RIO                      # for additional test coverage
 from tests import TEST_MP3_LENNOX                           # for at-target-peak clip-check input
 from tests import TEST_MP3_SHORE                            # for RMS leveling test input
+from tests import TEST_MP3_X                                # for max volume test input
 from tests import TEST_WAV_NONE                             # for extant test input
 from tests import TEST_TEMP_ROOT                            # temporary root directory for tests
 from tests import TEST_TEMP_GENERATED                       # temporary generated directory for tests
@@ -287,7 +288,7 @@ class TestCliAudioLeveling(TestCase):
         report_path = os.path.join(self.result_files_dir, f"{self.clip_check_file_name}{RESULT_EXT}")
 
         # call the function
-        normalization.clip_check_walk(self.converted)
+        normalization.clip_check_walk(self.converted, progress=None)
 
         # verify output txt file exists
         self.assertTrue(os.path.exists(report_path))
@@ -318,22 +319,26 @@ class TestCliAudioLeveling(TestCase):
 
         @note Test fixture must not be an MP3 file.<br>
         Test is coupled to function raised error and logged message.<br>
-        Uses assertRaisesRegex to verify the ValueError and expected error message is raised for non-MP3 files.
 
         @test Error case.
 
         @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
-        with self.assertRaisesRegex(ValueError, "is not an mp3"):
-            normalization.clip_check_file(TEST_WAV_NONE)
+        err_msg = f"{TEST_WAV_NONE} is not an mp3"
+        with self.assertLogs() as logs:
+            with self.assertRaises(ValueError) as cm:
+                normalization.clip_check_file(TEST_WAV_NONE)
+
+        self.assertEqual(err_msg, str(cm.exception))
+        self.assertEqual([err_msg], [record.getMessage() for record in logs.records])
 
 
     def test_ebu_level_dynamic(self):
         '''
-        @brief Test dynamic EBU normalization for an audio file.
+        @brief Test dynamic EBU leveling for an audio file.
 
-        @details Verifies dynamic EBU normalization creates the expected output file.
+        @details Verifies dynamic EBU leveling creates the expected output file.
 
         @note Test fixture requires dynamic ebu leveling.<br>
         Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
@@ -370,9 +375,9 @@ class TestCliAudioLeveling(TestCase):
 
     def test_ebu_level_linear(self):
         '''
-        @brief Test linear EBU normalization for an audio file.
+        @brief Test linear EBU leveling for an audio file.
 
-        @details Verifies linear EBU normalization creates the expected output file.
+        @details Verifies linear EBU leveling creates the expected output file.
 
         @note Test fixture requires linear ebu leveling.<br>
         Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
@@ -400,24 +405,22 @@ class TestCliAudioLeveling(TestCase):
         self.assertTrue(os.path.exists(leveled_file))
         self.assertTrue(os.path.exists(report_path))
 
-        # verify the report says dynamic EBU leveling was applied
+        # verify the report says linear EBU leveling was applied successfully
         with open(report_path, "r") as f:
             content = f.read()
 
         self.assertIn(f"Successful linear normalization on {input_path_basename}", content)
 
-    # @todo add ebu edge & error cases
 
     def test_peak_level_file(self):
         '''
-        @brief Test peak normalization for an audio file.
+        @brief Test peak leveling for an audio file.
 
-        @details Verify peak normalization creates the expected output file.
+        @details Verify peak leveling creates the expected output file.
 
-        @note Test fixture requires peak leveling.<br>
-        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
-        Test report file is coupled to the expected output of the normalization process.<br>
-        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
+        @note Test fixture must be mp3 file with valid headroom and leveling characteristics for peak leveling.<br>
+        Function creates a leveled mp3 file report file in the default output directories.<br>
+        Test is coupled to the expected output of the leveling process.
 
         @test Happy path.
 
@@ -440,45 +443,66 @@ class TestCliAudioLeveling(TestCase):
         self.assertTrue(os.path.exists(leveled_file))
         self.assertTrue(os.path.exists(report_path))
 
-        # verify the report says peak leveling was applied
+        # verify the report says peak leveling was applied successfully
         with open(report_path, "r") as f:
             content = f.read()
 
         self.assertIn(f"Successful peak normalization on {input_path_basename}", content)
 
-    # @todo use fixtures pattern
-    @patch("src.models.audio_normalize.audio_normalization.TP", "2.0")
-    def test_peak_normalize_file_clipping(self):
-        '''
-        @brief Test peak normalization when an unsafe target would clip.
 
-        @details Verifies peak normalization logs a clipping warning.<br>
+    @patch("src.models.audio_normalize.audio_normalization.TP", "2.0")
+    def test_peak_level_file_clips(self):
+        '''
+        @brief Test peak leveling when an unsafe target would clip.
+
+        @details Verifies peak leveling writes a clipping warning to report file.
+
+        @note Test fixture does not trigger clipping on its own.<br>
+        Test is coupled to the expected output of the leveling process.<br>
         Patching TP from -2.0 to +2.0 to simulate an unsafe target that would cause clipping.<br>
-        Ensures peak normalization refuses a target that would cause clipping, regardless of the file's volume.
+        Ensures peak leveling refuses a target that would cause clipping, regardless of the file's volume.
 
         @test Edge case.
 
         @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
-        module = f"{normalization.__module__}"
-        logger = logging.getLogger(module)
+        test_fixtures = [TEST_MP3_CRUSH]
+        copy_fixtures(test_fixtures, self.converted)
 
-        with self.assertLogs(logger, level=logging.WARNING) as cm:
-            normalization.peak_normalize_file(self.peak_src, None, show_spinner=False)
+        relative_file_path = os.path.relpath(TEST_MP3_CRUSH, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
 
-        # Normalize the case of the file paths for comparison
-        self.assertIn(os.path.normcase(self.peak_clipping_res), os.path.normcase(cm.output[0]))
+        export_path = os.path.join(self.music_dir, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.peak_normalize_file_name}{RESULT_EXT}")
 
-    # @todo use fixtures pattern
+        normalization.peak_normalize_file(source, target=None, show_spinner=False, progress=None)
+
+        # verify leveled file not created and report file does exist
+        self.assertFalse(os.path.exists(export_path))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says peak leveling would cause clipping
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        # account for the implicit 1.0 dB buffer applied to the mocked TP
+        target_tp = float(audio_normalization.TP) - 1.0
+        clip_text = f"peak normalizing to target peak {target_tp:.2f} dB clips by {target_tp:.1f} dB in {export_path}"
+        self.assertIn(clip_text, content)
+
+
     @patch.object(AudioNormalization, "get_volume_info", return_value={"max_volume": float(TP) - 1.0})
-    def test_peak_normalize_file_max_volume(self, mock_get_volume_info):
+    def test_peak_level_file_at_max(self, mock_get_volume_info):
         '''
-        @brief Test peak normalization when maximum volume is already reached.
+        @brief Test peak leveling when maximum volume is already reached.
 
-        @details Verifies a mocked target peak causes peak normalization to log that no adjustment is needed.<br>
-        Patch object AudioNormalization's get_volume_info method to simulate returning a maximum volume just below the target peak.<br>
-        Ensures peak normalization detects that the file is already at maximum volume and logs an informational message.
+        @details Verifies peak leveling writes a not needed message to report file.
+
+        @note Test fixture not at target peak on its own.<br>
+        Test is coupled to the expected output of the leveling process.<br>
+        Patching the get volume info return value to simulate the audio file already being at the target peak.<br>
+        Ensures peak leveling refuses a target that would require adjustment when the file is already at the target peak.
 
         @test Edge case.
 
@@ -486,26 +510,41 @@ class TestCliAudioLeveling(TestCase):
         @param mock_get_volume_info {Mock} Mocked volume-information provider returning the target peak.
         '''
 
-        module = f"{normalization.__module__}"
-        logger = logging.getLogger(module)
+        test_fixtures = [TEST_MP3_X]
+        copy_fixtures(test_fixtures, self.converted)
 
-        with self.assertLogs(logger, level=logging.INFO) as cm:
-            normalization.peak_normalize_file(self.max_vol_src, None, show_spinner=False)
+        relative_file_path = os.path.relpath(TEST_MP3_X, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
+        input_path_basename = os.path.basename(relative_file_path)
 
-        mock_get_volume_info.assert_called_once_with(self.max_vol_src)
-        self.assertIn(self.peak_max_vol_res, cm.output[0])
+        export_path = os.path.join(self.music_dir, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.peak_normalize_file_name}{RESULT_EXT}")
+
+        normalization.peak_normalize_file(source, target=None, show_spinner=False, progress=None)
+
+        # verify leveled file not created and report file does exist
+        self.assertFalse(os.path.exists(export_path))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says peak leveling was not needed
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        # get max volume from patch
+        max_volume = mock_get_volume_info.return_value['max_volume']
+        max_text = f"{input_path_basename} is already at target peak: {max_volume:.2f} dB, peak normalization not needed"
+        self.assertIn(max_text, content)
 
 
     def test_rms_level_file(self):
         '''
-        @brief Test RMS normalization for an audio file.
+        @brief Test RMS leveling for an audio file.
 
         @details Simulates user interaction and verifies RMS normalization creates the expected output file.
 
-        @note Test fixture requires rms leveling.<br>
-        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
-        Test report file is coupled to the expected output of the normalization process.<br>
-        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
+        @note Test fixture must be mp3 file with valid headroom and leveling characteristics for rms leveling.<br>
+        Function creates a leveled mp3 file report file in the default output directories.<br>
+        Test is coupled to the expected output of the leveling process.
 
         @test Happy path.
 
@@ -528,71 +567,111 @@ class TestCliAudioLeveling(TestCase):
         self.assertTrue(os.path.exists(leveled_file))
         self.assertTrue(os.path.exists(report_path))
 
-        # verify the report says RMS leveling was applied
+        # verify the report says rms leveling was applied
         with open(report_path, "r") as f:
             content = f.read()
 
         self.assertIn(f"Successful rms normalization on {input_path_basename}", content)
 
-    # @todo use fixtures pattern
-    def test_rms_normalize_file_clipping(self):
+
+    def test_rms_level_file_clips(self):
         '''
-        @brief Test RMS normalization when output would clip.
+        @brief Test rms leveling when output would clip.
 
-        @details Verifies RMS normalization logs a clipping warning.
+        @details Verifies rms leveling writes a clipping warning to report file.
 
-        @note The fixed bugs in rms normalize function still pass the test fixture, so mocking was not necessary.
+        @note Test fixture must trigger rms clipping.<br>
+        Test report file is coupled to the expected output of the leveling process.
 
         @test Edge case.
 
         @param self {TestCliAudioLeveling} The instance of the test class.
         '''
 
-        module = f"{normalization.__module__}"
-        logger = logging.getLogger(module)
+        test_fixtures = [TEST_MP3_CRUSH]
+        copy_fixtures(test_fixtures, self.converted)
 
-        with self.assertLogs(logger, level=logging.WARNING) as cm:
-            normalization.rms_normalize_file(self.rms_clipping_src, None, show_spinner=False)
+        relative_file_path = os.path.relpath(TEST_MP3_CRUSH, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
 
-        # Normalize the case of the file paths for comparison
-        self.assertIn(os.path.normcase(self.rms_clipping_res), os.path.normcase(cm.output[0]))
+        export_path = os.path.join(self.music_dir, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.rms_normalize_file_name}{RESULT_EXT}")
 
-    # @todo use fixtures pattern
+        normalization.rms_normalize_file(source, target=None, show_spinner=False, progress=None)
+
+        # verify leveled file not created and report file does exist
+        self.assertFalse(os.path.exists(export_path))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says rms normalization would cause clipping
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        target_rms = float(TP)
+        mean_volume = -20
+        max_volume = -7
+        adjustment = target_rms - float(mean_volume)
+        expected_peak = float(max_volume) + adjustment
+        clip_text = (
+            f"rms normalizing by {target_rms} minus {mean_volume:.2f} equals {adjustment:+.2f}dB; "
+            f"max peak {max_volume:.2f} plus {adjustment:+.2f} clips by {expected_peak:.2f} dB in {export_path}"
+        )
+        self.assertIn(clip_text, content)
+
+
     @patch.object(AudioNormalization, "get_volume_info", return_value={"mean_volume": float(TP), "max_volume": float(TP) - 1.0})
-    def test_rms_normalize_max_volume(self, mock_get_volume_info):
+    def test_rms_level_at_mean(self, mock_get_volume_info):
         '''
-        @brief Test RMS normalization when maximum volume is already reached.
+        @brief Test rms leveling when mean volume is already reached.
 
-        @details Verifies mocked RMS and peak levels cause normalization to log that no adjustment is needed.<br>
-        Patch object AudioNormalization's get_volume_info method to simulate returning mean volume and maximum volume for the audio file.<br>
-        Ensures the RMS normalization process detects that the file is already at target and logs an informational message.
+        @details Verifies rms leveling writes a not needed message to report file.
+
+        @note Test fixture not at target rms on its own.<br>
+        Test is coupled to the expected output of the leveling process.<br>
+        Patching the get volume info return value to simulate the audio file already being at the target rms.<br>
+        Ensures rms leveling refuses a target that would require adjustment when the file is already at the target rms.
 
         @test Edge case.
 
         @param self {TestCliAudioLeveling} The instance of the test class.
-        @param mock_get_volume_info {Mock} Mocked volume-information provider.
+        @param mock_get_volume_info {Mock} Mocked volume-information provider returning the target rms.
         '''
 
-        module = f"{normalization.__module__}"
-        logger = logging.getLogger(module)
+        test_fixtures = [TEST_MP3_X]
+        copy_fixtures(test_fixtures, self.converted)
 
-        with self.assertLogs(logger, level=logging.INFO) as cm:
-            normalization.rms_normalize_file(self.max_vol_src, None, show_spinner=False)
+        relative_file_path = os.path.relpath(TEST_MP3_X, TESTS_TLD)
+        source = os.path.join(self.converted, relative_file_path)
+        input_path_basename = os.path.basename(relative_file_path)
 
-        mock_get_volume_info.assert_called_once_with(self.max_vol_src)
-        self.assertIn(self.rms_max_vol_res, cm.output[0])
+        export_path = os.path.join(self.music_dir, relative_file_path)
+        report_path = os.path.join(self.result_files_dir, f"{self.rms_normalize_file_name}{RESULT_EXT}")
+
+        normalization.rms_normalize_file(source, target=None, show_spinner=False, progress=None)
+
+        # verify leveled file not created and report file does exist
+        self.assertFalse(os.path.exists(export_path))
+        self.assertTrue(os.path.exists(report_path))
+
+        # verify the report says peak leveling was not needed
+        with open(report_path, "r") as f:
+            content = f.read()
+
+        # get mean volume from patch
+        mean_volume = mock_get_volume_info.return_value['mean_volume']
+        mean_text = f"{input_path_basename} is already at target rms: {mean_volume:.2f} dB, rms normalization not needed."
+        self.assertIn(mean_text, content)
 
 
     def test_level_file_with_target(self):
         '''
         @brief Test normalization for an audio file with a specified target directory.
 
-        @details Verifies that peak normalization creates the expected output file.
+        @details Verifies that leveling process creates the expected output file in the specified target directory.
 
-        @note Test fixture requires peak leveling.<br>
-        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
-        Test report file is coupled to the expected output of the normalization process.<br>
-        Does create a leveled mp3 file in the optional target directory and creates a report file in default output directory.
+        @note Test fixture must be mp3 file with valid peak headroom and leveling characteristics.<br>
+        Creates leveled mp3 file in target directory and report file in default output directory.<br>
+        Test report file is coupled to the expected output of the leveling process.
 
         @test Happy path.
 
@@ -629,7 +708,7 @@ class TestCliAudioLeveling(TestCase):
         @details Verifies each MP3-only normalization method raises ValueError for unsupported input.
 
         @note Test fixture must not be an MP3 file.<br>
-        Test is coupled to function raised error and logged message.<br>
+        Test is coupled to function raised error and error message.<br>
         Uses assertRaisesRegex to verify the ValueError and expected error message is raised for non-MP3 files.
 
         @test Error case.
@@ -656,8 +735,8 @@ class TestCliAudioLeveling(TestCase):
         @details Verifies directory-walk EBU normalization creates every expected output file.
 
         @note Test fixtures must be mp3 file with valid ebu headroom and leveling characteristics.<br>
-        Test report file is coupled to the expected output of the specified normalization process.<br>
-        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.
+        Test report file is coupled to the expected output of the leveling process.<br>
+        Creates a leveled mp3 file and report file in the default output directories.
 
         @test Happy path.
 
@@ -695,10 +774,9 @@ class TestCliAudioLeveling(TestCase):
 
         @details Verifies directory-walk peak normalization creates every expected output file.
 
-        @note Test fixture requires peak leveling.<br>
-        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
-        Test report file is coupled to the expected output of the specified normalization process.<br>
-        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.  @test Happy path.
+        @note Test fixtures must be mp3 file with valid peak headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the leveling process.<br>
+        Creates a leveled mp3 file and report file in the default output directories.
 
         @param self {TestCliAudioLeveling} The instance of the test class.
         '''
@@ -733,10 +811,9 @@ class TestCliAudioLeveling(TestCase):
 
         @details Verifies directory-walk RMS normalization creates the expected output file.
 
-        @note Test fixtures requires rms leveling.<br>
-        Test fixture must be mp3 file with valid headroom and leveling characteristics.<br>
-        Test report file is coupled to the expected output of the specified normalization process.<br>
-        Does create a leveled mp3 file in the default target directory and creates a report file in default output directory.  @test Happy path.
+        @note Test fixtures must be mp3 file with valid rms headroom and leveling characteristics.<br>
+        Test report file is coupled to the expected output of the leveling process.<br>
+        Creates a leveled mp3 file and report file in the default output directories
 
         @test Happy path.
 
@@ -767,7 +844,7 @@ class TestCliAudioLeveling(TestCase):
         self.assertRegex(content, r"Successful rms normalization")
 
 
-    def test_normalize_walk_with_target(self):
+    def test_level_walk_with_target(self):
         '''
         @brief Test normalization for all audio files in a directory with a specified target directory.
 
@@ -776,7 +853,7 @@ class TestCliAudioLeveling(TestCase):
         @note Using peak leveling for best test case execution time.<br>
         Test fixtures must be mp3 file with valid peak headroom and leveling characteristics.<br>
         Test report file is coupled to the expected output of the specified normalization process.<br>
-        Does create a leveled mp3 file in the optional target directory and creates a report file in default output directory.
+        Creates a leveled mp3 file in the optional target directory and a report file in default output directory.
 
         @test Happy path.
 

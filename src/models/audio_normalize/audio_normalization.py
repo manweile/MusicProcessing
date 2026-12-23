@@ -223,7 +223,7 @@ class AudioNormalization():
             return bit_rate
 
 
-    def get_ebu_loudness_info(self, file_path: str, show_spinner: bool = True, progress: ProgressReporter | None = None) -> dict:
+    def get_ebu_loudness_info(self, file_path: str, show_spinner: bool = True, progress: ProgressReporter | None = None) -> tuple[dict, str, float]:
         '''
         @brief Gets EBU loudness statistics from an audio file.
 
@@ -254,8 +254,9 @@ class AudioNormalization():
         @param show_spinner {bool} Whether to display a spinner while retrieving statistics.
         @param progress {ProgressReporter | None} Optional progress reporter.
 
-        @retval stats_data {dict} FFmpeg's input integrated loudness, true peak, loudness range, and threshold.
+        @retval tuple[dict, str, float] A tuple containing the loudnorm statistics dictionary, post-analysis message, and analysis time.
 
+        @exception v_error {ValueError} If required EBU loudness information is missing or invalid.
         @exception e_error {Exception} A generic exception if an unexpected error occurs during the retrieval of loudnorm statistics.
         '''
 
@@ -265,24 +266,49 @@ class AudioNormalization():
                 "-hide_banner",
                 "-i", file_path,
                 "-vn",
-                "-af", (f"loudnorm=I={ILT}:TP={TP}:LRA={LRA}:"
-                        f"print_format=json"
-                        ),
+                "-af", f"loudnorm=I={ILT}:TP={TP}:LRA={LRA}:print_format=json",
                 "-f", "null", "-"
             ]
 
+            stats_time = None
+
             if show_spinner:
                 stats_text = "Retrieving loudnorm statistics"
-                stats_process, _ = subprocess_utils.spinner_subprocess_run(stats_command, stats_text, progress)
+                stats_process, stats_time = subprocess_utils.spinner_subprocess_run(stats_command, stats_text, progress)
+                if progress is not None:
+                    stats_post_text = f"Analyzed loudnorm stats in {stats_time:.2f} secs"
+                else:
+                    stats_post_text = "Analyzed loudnorm stats"
             else:
                 stats_process = subprocess_utils.subprocess_run(stats_command)
+                stats_post_text = "Analyzed loudnorm stats"
 
+            # even though hide banner & json is specified in ffmpeg cli, output will still have garbage, and needs parsing
             stats_data = self.__loudnorm_json_parse(stats_process)
-            return stats_data
 
+            # check if EBU loudness information is available before proceeding with ebu analysis
+            required_ebu_values = ('input_i', 'input_tp', 'input_lra', 'input_thresh', 'target_offset')
+            if not all(value in stats_data for value in required_ebu_values):
+                logger.error(f"Missing required EBU loudness information in the {file_path} analysis", exc_info=True)
+                raise ValueError(f"Missing required EBU loudness information in the {file_path} analysis")
+
+            # check if ebu loudness information is valid
+            integrated_loudness = float(stats_data['input_i'])
+            ebu_true_peak = float(stats_data['input_tp'])
+            loudness_range = float(stats_data['input_lra'])
+            measured_thresh = float(stats_data['input_thresh'])
+            offset = float(stats_data['target_offset'])
+            if not all(math.isfinite(value) for value in (integrated_loudness, ebu_true_peak, loudness_range, measured_thresh, offset)):
+                logger.error(f"Invalid EBU loudness information in the {file_path} analysis", exc_info=True)
+                raise ValueError(f"Invalid EBU loudness information in the {file_path} analysis")
+
+        except ValueError as v_error:
+            raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} getting loudnorm stats for file {file_path}", stack_info=True)
             raise e_error
+        else:
+            return stats_data, stats_post_text, stats_time
 
 
     def get_sample_rate(self, file_path: str) -> int | None:
@@ -393,15 +419,20 @@ class AudioNormalization():
             mean_volume_match = re.search(r'mean_volume: ([-]?\d+\.\d+) dB', output_str)
             max_volume_match = re.search(r'max_volume: ([-]?\d+\.\d+) dB', output_str)
 
-            if mean_volume_match and max_volume_match:
-                mean_volume = float(mean_volume_match.group(1))
-                max_volume = float(max_volume_match.group(1))
-                volumes['mean_volume'] = mean_volume
-                volumes['max_volume'] = max_volume
+            if not mean_volume_match or not max_volume_match:
+                logger.error(f"Volume information unavailable for file: {file_path}")
+                raise ValueError(f"Volume information unavailable for file: {file_path}")
+
+            mean_volume = float(mean_volume_match.group(1))
+            max_volume = float(max_volume_match.group(1))
+            volumes['mean_volume'] = mean_volume
+            volumes['max_volume'] = max_volume
 
         except re.error as re_error:
             logger.error(f"Regex error processing {output_str}", exc_info=True)
             raise re_error
+        except ValueError as v_error:
+            raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} getting volume for file {file_path}", stack_info=True)
             raise e_error
@@ -433,118 +464,108 @@ class AudioNormalization():
         true_peak = float(TP)
 
         try:
-            # @todo should log not mp3 error before raising ValueError and needs exception handler; test suite will need change too
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
+                logger.error(f"{file_path} is not an mp3")
                 raise ValueError(f"{file_path} is not an mp3")
 
             file_text = f"\n{file_path}"
             data.append(file_text)
 
-            # Retrieve volume and loudness information for the audio file
+            # Retrieve volume information for the audio file
             volume_info = self.get_volume_info(file_path)
-            ebu_info = self.get_ebu_loudness_info(file_path, progress=progress)
 
-            # Check if volume information is available before proceeding with peak/rms analysis
-            if 'mean_volume' not in volume_info or 'max_volume' not in volume_info:
-                vol_text = "volume information unavailable"
-                data.append(vol_text)
+            # Check if for headroom, want the floor so don't inadvertently cause clipping (more negative dbs are quieter)
+            mean_volume = float(math.floor(volume_info['mean_volume']))
+            max_volume = float(math.floor(volume_info['max_volume']))
+
+            if max_volume >= 0.0:
+                vol_text = f"no headroom: (already clipping), max volume {max_volume:.2f} dB"
             else:
-                # want the floor so don't inadvertently cause clipping (more negative dbs are quieter)
-                mean_volume = float(math.floor(volume_info['mean_volume']))
-                max_volume = float(math.floor(volume_info['max_volume']))
+                vol_text = f"headroom available: max volume {max_volume:.2f} dB"
 
-                if max_volume >= 0.0:
-                    vol_text = f"no headroom: (already clipping), max volume {max_volume:.2f} dB"
-                else:
-                    vol_text = f"headroom available: max volume {max_volume:.2f} dB"
+            data.append(vol_text)
 
-                data.append(vol_text)
+            # check for peak, apply an implicit 1.0 dB buffer pad to TP target to counter mp3 lossy compression overshoots
+            target_tp = true_peak - 1.0
+            tolerance = 0.2
 
-                # Apply an implicit 1.0 dB buffer pad to TP target to counter mp3 lossy compression overshoots
-                target_tp = true_peak - 1.0
-                TOLERANCE = 0.2
-
-                # peak normalization lands on the target peak, so only a target above 0.0 dBFS can clip
-                if target_tp > 0.0:
-                    peak_text = f"above target peak: peak clipping amount {target_tp:.2f} dB with target peak above digital full scale"
-                elif math.isclose(max_volume, target_tp, abs_tol=TOLERANCE):
-                    peak_text = f"already at target peak: {max_volume:.2f} dB, peak normalization not needed"
-                else:
-                    # can be peak leveled
-                    peak_adjustment = target_tp - max_volume
-                    peak_text = f"below target peak: peak leveling adjustment {peak_adjustment:+.2f} dB to target peak {target_tp:.2f} dB"
-
-                data.append(peak_text)
-
-                # Skip processing if the average root mean square is already hitting the target window
-                if math.isclose(mean_volume, true_peak, abs_tol=TOLERANCE):
-                    rms_text = f"already at target rms: {mean_volume:.2f} dB, rms normalization not needed"
-                else:
-                    rms_adjustment = true_peak - mean_volume
-                    rms_clip_amount = max_volume + rms_adjustment
-
-                    # Determine if the RMS adjustment will cause clipping
-                    if rms_clip_amount > 0.0:
-                        rms_text = (
-                            "above target rms: "
-                            f"rms clipping amount {rms_clip_amount:.2f} dB "
-                            f"with mean volume {mean_volume:.2f} dB, max volume {max_volume:.2f} dB "
-                            f"and rms adjustment {rms_adjustment:+.2f} dB"
-                        )
-                    else:
-                        # can be rms leveled
-                        rms_text = f"below target rms: rms leveling adjustment {rms_adjustment:+.2f} dB"
-
-                data.append(rms_text)
-
-            # Check if EBU loudness information is available before proceeding with ebu analysis
-            required_ebu_values = ('input_i', 'input_tp', 'input_lra')
-            if not all(value in ebu_info for value in required_ebu_values):
-                ebu_text = "ebu loudness information unavailable"
-                data.append(ebu_text)
+            # peak normalization lands on the target peak, so only a target above 0.0 dBFS can clip
+            if target_tp > 0.0:
+                peak_text = f"above target peak: peak clipping amount {target_tp:.2f} dB with target peak above digital full scale"
+            elif math.isclose(max_volume, target_tp, abs_tol=tolerance):
+                peak_text = f"already at target peak: {max_volume:.2f} dB, peak normalization not needed"
             else:
-                integrated_loudness = float(ebu_info['input_i'])
-                ebu_true_peak = float(ebu_info['input_tp'])
-                loudness_range = float(ebu_info['input_lra'])
+                # can be peak leveled
+                peak_adjustment = target_tp - max_volume
+                peak_text = f"below target peak: peak leveling adjustment {peak_adjustment:+.2f} dB to target peak {target_tp:.2f} dB"
 
-                if not all(math.isfinite(value) for value in (integrated_loudness, ebu_true_peak, loudness_range)):
-                    ebu_text = "ebu loudness information unavailable"
-                    data.append(ebu_text)
+            data.append(peak_text)
+
+            # check for rms, skip processing if the average root mean square is already hitting the target window
+            if math.isclose(mean_volume, true_peak, abs_tol=tolerance):
+                rms_text = f"already at target rms: {mean_volume:.2f} dB, rms normalization not needed"
+            else:
+                rms_adjustment = true_peak - mean_volume
+                rms_clip_amount = max_volume + rms_adjustment
+
+                # Determine if the RMS adjustment will cause clipping
+                if rms_clip_amount > 0.0:
+                    rms_text = (
+                        "above target rms: "
+                        f"rms clipping amount {rms_clip_amount:.2f} dB "
+                        f"with mean volume {mean_volume:.2f} dB, max volume {max_volume:.2f} dB "
+                        f"and rms adjustment {rms_adjustment:+.2f} dB"
+                    )
                 else:
-                    target_loudness = float(ILT)
-                    target_true_peak = float(TP)
-                    target_loudness_range = float(LRA)
-                    ebu_adjustment = target_loudness - integrated_loudness
-                    projected_true_peak = ebu_true_peak + ebu_adjustment
+                    # can be rms leveled
+                    rms_text = f"below target rms: rms leveling adjustment {rms_adjustment:+.2f} dB"
 
-                    # Determine if dynamic leveling is required based on projected true peak and loudness range
-                    dynamic_reasons = []
-                    if projected_true_peak > target_true_peak:
-                        true_peak_excess = projected_true_peak - target_true_peak
-                        dynamic_reasons.append(f"linear gain would exceed the true-peak target by {true_peak_excess:.2f} dB")
+            data.append(rms_text)
 
-                    if loudness_range > target_loudness_range:
-                        dynamic_reasons.append(
-                            f"input loudness range {loudness_range:.2f} LU exceeds the {target_loudness_range:.2f} LU target"
-                        )
+            # check for ebu, retrieve ebu information for the audio file, don't care about the post text or analysis time, not using them here
+            ebu_info, _, _ = self.get_ebu_loudness_info(file_path, progress=progress)
 
-                    if dynamic_reasons:
-                        ebu_text = (
-                            f"ebu dynamic leveling required for {ebu_adjustment:+.2f} dB adjustment:\n\t"
-                            f"{'\n'.join(dynamic_reasons)}"
-                        )
-                    elif math.isclose(ebu_adjustment, 0.0, abs_tol=0.2):
-                        ebu_text = f"already at target ebu loudness: {integrated_loudness:.2f} LUFS"
-                    else:
-                        ebu_text = (
-                            f"ebu linear leveling adjustment: {ebu_adjustment:+.2f} dB to target integrated loudness {target_loudness:.2f} LUFS"
-                        )
+            # extract the relevant EBU loudness values
+            integrated_loudness = float(ebu_info['input_i'])
+            ebu_true_peak = float(ebu_info['input_tp'])
+            loudness_range = float(ebu_info['input_lra'])
 
-                data.append(ebu_text)
+            # extract the target EBU loudness values from the provided constants
+            target_loudness = float(ILT)
+            target_true_peak = float(TP)
+            target_loudness_range = float(LRA)
+
+            # calculate the required EBU adjustment to reach the target integrated loudness
+            ebu_adjustment = target_loudness - integrated_loudness
+            projected_true_peak = ebu_true_peak + ebu_adjustment
+
+            # initialize dynamic reasons list to track any required dynamic leveling adjustments
+            dynamic_reasons = []
+
+            # check if projected true peak exceeds the target true peak
+            if projected_true_peak > target_true_peak:
+                true_peak_excess = projected_true_peak - target_true_peak
+                dynamic_reasons.append(f"linear gain would exceed the true-peak target by {true_peak_excess:.2f} dB")
+
+            # check if loudness range exceeds the target loudness range
+            if loudness_range > target_loudness_range:
+                dynamic_reasons.append(f"input loudness range {loudness_range:.2f} LU exceeds the {target_loudness_range:.2f} LU target")
+
+            if dynamic_reasons:
+                joined_reasons = '\n'.join(dynamic_reasons)
+                ebu_text = f"ebu dynamic leveling required for {ebu_adjustment:+.2f} dB adjustment:\n\t{joined_reasons}"
+            elif math.isclose(ebu_adjustment, 0.0, abs_tol=0.2):
+                ebu_text = f"already at target ebu loudness: {integrated_loudness:.2f} LUFS"
+            else:
+                ebu_text = f"ebu linear leveling adjustment: {ebu_adjustment:+.2f} dB to target integrated loudness {target_loudness:.2f} LUFS"
+
+            data.append(ebu_text)
 
             directory.create_txt(txt_filename, data, None, text_mode)
 
+        except ValueError as v_error:
+            raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} checking clipping and headroom for file {file_path}", stack_info=True)
             raise e_error
@@ -607,15 +628,7 @@ class AudioNormalization():
         EBU R128 focuses on perceived loudness, needing sample rate and bit rate for the normalization.
 
         @code{.text}
-        1st pass stats command to get loudnorm statistics
-        ffmpeg -hide_banner -i file_path -vn -af loudnorm=I={ILT}:TP={TP}:LRA={LRA}:print_format=json -f null -
-
-        -hide_banner; to reduce output clutter
-        -i; input file path
-        -vn; to save cycles by not dealing with video stream
-        -af loudnorm=I={ILT}:TP={TP}:LRA={LRA}:; apply loudnorm filter with constants for ILT, TP and LRA
-        print_format=json; output in json format
-        -f null -; Output to null to avoid creating an actual output file
+        refer to get_ebu_loudness_info for 1st pass stats command to get loudnorm statistics
 
         2nd pass normalize command to apply loudnorm statistics
         ffmpeg -hide_banner -i file_path -id3v2_version 3
@@ -685,35 +698,12 @@ class AudioNormalization():
             target_bitrate = min(original_bitrate, 192000)
             data.append(f"Source bitrate: {original_bitrate} bps -> Target bitrate: {target_bitrate} bps")
 
-            stats_text = "Getting loudnorm stats"
-            data.append(stats_text)
-
-            stats_command = [
-                "ffmpeg",
-                "-hide_banner",
-                "-i", file_path,
-                "-vn",
-                "-af", f"loudnorm=I={ILT}:TP={TP}:LRA={LRA}:print_format=json",
-                "-f", "null", "-"
-            ]
-
             stats_pre_text = "Pre-normalization stats:"
             data.append(stats_pre_text)
 
-            if show_spinner:
-                stats_process, stats_time = subprocess_utils.spinner_subprocess_run(stats_command, stats_text, progress)
-                if progress is not None:
-                    stats_post_text = f"Analyzed loudnorm stats in {stats_time:.2f} secs"
-                else:
-                    stats_post_text = "Analyzed loudnorm stats"
-            else:
-                stats_process = subprocess_utils.subprocess_run(stats_command)
-                stats_post_text = "Analyzed loudnorm stats"
-
-            # Even though hide banner & json is specified in ffmpeg cli, output will still have garbage, and needs parsing
-            stats_data = self.__loudnorm_json_parse(stats_process)
+            # Retrieve ebu information for the audio file, do care about the post text here
+            stats_data, stats_post_text, stats_time = self.get_ebu_loudness_info(file_path, show_spinner=show_spinner, progress=progress)
             data.append(json.dumps(stats_data, indent=4))
-
             data.append(stats_post_text)
 
             # Access the loudnorm results needed for 2nd pass
@@ -753,7 +743,13 @@ class AudioNormalization():
                 )
                 if progress is not None:
                     apply_post_text = f"Applied loudnorm stats in {normalization_time:.2f} secs"
-                    total_time = normalization_time + stats_time
+
+                    # just in case get_ebu_loudness_info returned None for stats_time
+                    if stats_time is not None:
+                        total_time = normalization_time + stats_time
+                    else:
+                        total_time = normalization_time
+
                     total_time_text = f" in total time {total_time:.2f} secs\n "
                 else:
                     apply_post_text = "Applied loudnorm stats"
@@ -770,7 +766,6 @@ class AudioNormalization():
 
             normalization_type = normalize_data.get("normalization_type")
             if normalization_type == "dynamic":
-                # result_type_text = f"FFMPEG used {normalization_type} normalization on {input_path_basename}"
                 result_type_text = f"Successful {normalization_type} normalization on {input_path_basename}"
             elif normalization_type == "linear":
                 result_type_text = f"Successful {normalization_type} normalization on {input_path_basename}"
@@ -860,7 +855,7 @@ class AudioNormalization():
 
             # Apply an implicit 1.0 dB buffer pad to TP target to counter mp3 lossy compression overshoots
             target_tp = float(TP) - 1.0
-            TOLERANCE = 0.2
+            tolerance = 0.2
 
             # Peak normalization lands the peak on the target, so only a target above 0.0 dBFS can clip
             if target_tp > 0.0:
@@ -868,17 +863,13 @@ class AudioNormalization():
                 data.append(clip_text)
                 directory.create_txt(txt_filename, data, None, None)
                 return
-                # logger.warning(clip_text)
-                # return
 
             # Check if file is already at your optimized target volume level
-            if math.isclose(max_volume, target_tp, abs_tol=TOLERANCE):
+            if math.isclose(max_volume, target_tp, abs_tol=tolerance):
                 max_text = f"{input_path_basename} is already at target peak: {max_volume:.2f} dB, peak normalization not needed"
                 data.append(max_text)
                 directory.create_txt(txt_filename, data, None, None)
                 return
-                # logger.info(max_text)
-                # return
             else:
                 data.append(f"max volume: {max_volume:.2f} dB")
 
@@ -995,11 +986,11 @@ class AudioNormalization():
             data.append(f"floor max volume: {max_volume:.2f}")
 
             # Define your global target RMS baseline (typically between -16.0 and -20.0 for mixed content)
-            TARGET_RMS = float(TP)
-            TOLERANCE = 0.2
+            target_rms = float(TP)
+            tolerance = 0.2
 
             # Skip processing if the average root mean square is already hitting the target window
-            if math.isclose(mean_volume, TARGET_RMS, abs_tol=TOLERANCE):
+            if math.isclose(mean_volume, target_rms, abs_tol=tolerance):
                 mean_text = f"{input_path_basename} is already at target rms: {mean_volume:.2f} dB, rms normalization not needed."
                 # logger.info(mean_text)
                 # return
@@ -1010,14 +1001,14 @@ class AudioNormalization():
                 data.append(f"mean volume: {mean_volume:.2f} dB")
 
             # Calculate adjustment required to map current average up to your target average
-            adjustment = TARGET_RMS - float(mean_volume)
+            adjustment = target_rms - float(mean_volume)
 
             # Predict the final peak location to block digital ceiling clipping (0.0 dBFS)
             expected_peak = float(max_volume) + adjustment
 
             if expected_peak > 0.0:
                 clip_text = (
-                    f"rms normalizing by {TARGET_RMS} minus {mean_volume:.2f} equals {adjustment:+.2f}dB; "
+                    f"rms normalizing by {target_rms} minus {mean_volume:.2f} equals {adjustment:+.2f}dB; "
                     f"max peak {max_volume:.2f} plus {adjustment:+.2f} clips by {expected_peak:.2f} dB in {export_path}"
                 )
                 # logger.warning(clip_text)
