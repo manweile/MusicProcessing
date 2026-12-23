@@ -668,9 +668,9 @@ class AudioNormalization():
         txt_filename = inspect.currentframe().f_code.co_name
 
         try:
-            # @todo should log not mp3 error before raising ValueError and needs exception handler; test suite will need change too
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
+                logger.error(f"{file_path} is not an mp3")
                 raise ValueError(f"{file_path} is not an mp3")
 
             export_path = directory.path_info(file_path, target)
@@ -777,6 +777,8 @@ class AudioNormalization():
 
         except PathInfoError as pi_error:
             raise pi_error
+        except ValueError as v_error:
+            raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} while ebu normalizing audio file: {file_path}", stack_info=True)
             raise e_error
@@ -823,9 +825,9 @@ class AudioNormalization():
         txt_filename = inspect.currentframe().f_code.co_name
 
         try:
-            # @todo should log not mp3 error before raising ValueError and needs exception handler; test suite will need change too
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
+                logger.error(f"{file_path} is not an mp3")
                 raise ValueError(f"{file_path} is not an mp3")
 
             export_path = directory.path_info(file_path, target)
@@ -907,6 +909,8 @@ class AudioNormalization():
 
         except PathInfoError as pi_error:
             raise pi_error
+        except ValueError as v_error:
+            raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} while peak normalizing audio file: {file_path}", stack_info=True)
             raise e_error
@@ -953,9 +957,9 @@ class AudioNormalization():
         txt_filename = inspect.currentframe().f_code.co_name
 
         try:
-            # @todo should log not mp3 error before raising ValueError and needs exception handler; test suite will need change too
             _, input_file_ext = os.path.splitext(file_path)
             if input_file_ext.lower() != MP3_EXT:
+                logger.error(f"{file_path} is not an mp3")
                 raise ValueError(f"{file_path} is not an mp3")
 
             export_path = directory.path_info(file_path, target)
@@ -1050,6 +1054,8 @@ class AudioNormalization():
 
         except PathInfoError as pi_error:
             raise pi_error
+        except ValueError as v_error:
+            raise v_error
         except Exception as e_error:
             logger.exception(f"Exception {type(e_error).__name__} while rms normalizing audio file: {file_path}", stack_info=True)
             raise e_error

@@ -39,7 +39,6 @@ from tests import TEST_M4A_DAVIS                            # for M4A album-art 
 from tests import TEST_MP3_ABBA                             # for MP3 album-art extraction tests
 from tests import TEST_MP3_COLLINS                          # for MP3 album-art extraction tests
 from tests import TEST_MP3_CRUSH                            # for MP3 album-art extraction tests
-from tests import TEST_MP3_NO_METADATA                      # for audio file without metadata tests
 from tests import TEST_MP3_NO_ART                           # for audio file without embedded art tests
 from tests import TEST_WMA_JOHN                             # for WMA stream album-art tests
 from tests import TEST_M3U                                  # for invalid audio input tests

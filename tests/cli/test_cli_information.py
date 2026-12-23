@@ -29,7 +29,6 @@ from tests.support import get_method_names                  # for direct test-su
 # Local Module Constants
 from src.core.constants import M3U_EXT                      # for the M3U playlist file extension
 from src.core.constants import MP3_EXT                      # for the generic file extension
-from src.core.constants import MUSIC_TLD                    # top level directory for music files
 from src.core.constants import RESULT_DIR                   # for the result text directory
 from src.core.constants import RESULT_EXT                   # for the result text file extension
 
@@ -375,7 +374,6 @@ class TestCliInformation(TestCase):
         self.assertEqual(file_size, 0)
 
 
-
 if __name__ == "__main__":
     '''
     @brief Run the TestCliInformation test suite directly.
@@ -395,4 +393,3 @@ if __name__ == "__main__":
 
     runner = unittest.TextTestRunner(verbosity=2)
     runner.run(suite)
-

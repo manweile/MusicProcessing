@@ -181,6 +181,11 @@ TEST_MP3_10CC_TITLE = "Donna"
 # @details This mp3 has a co-located Folder.jpg file.
 TEST_MP3_ABBA = os.path.join(TESTS_TLD, "Abba", "Waterloo", "ABBA-Waterloo.mp3")
 
+## @var TEST_MP3_BSG
+# @brief Path to BSG Gayatri Mantra Theme Song MP3 audio file for tests.
+# @details Use this when needing a mp3 audio file for audio art tests.
+TEST_MP3_BSG = os.path.join(TESTS_TLD, "Bear McCreary", "Battlestar Galactica", "Bear McCreary - BSG Gayatri Mantra Theme Song.mp3")
+
 ## @var TEST_MP3_COLLINS
 # @brief Path to Collins MP3 audio file for tests.
 # @details Use this when needing a mp3 audio file for audio art tests.
@@ -315,6 +320,7 @@ __all__ = [
     "TEST_MP3_10CC_ALBUM_ARTIST",
     "TEST_MP3_10CC_TITLE",
     "TEST_MP3_ABBA",
+    "TEST_MP3_BSG",
     "TEST_MP3_COLLINS",
     "TEST_MP3_CREAM",
     "TEST_MP3_CRUSH",
